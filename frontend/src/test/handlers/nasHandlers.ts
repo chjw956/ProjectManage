@@ -31,6 +31,7 @@ export const nasHandlers = [
         mode: 'edit',
         callbackUrl: 'http://localhost:8080/api/v1/onlyoffice/callback?key=uuid-excel-001',
       },
+      token: 'header.payload.signature',
     })
   }),
 

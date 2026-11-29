@@ -47,6 +47,21 @@ export const projectsFixture: ProjectSummaryResponse[] = [
   },
 ]
 
+/** 기밀 사업 마스킹 행 (비참여 소관 팀장·관리자에게 내려가는 형태, docs/api.md) */
+export const maskedProjectFixture: ProjectSummaryResponse = {
+  projectId: 7,
+  name: '가상 소재 공정 고도화 과제',
+  type: undefined,
+  phase: undefined,
+  startDate: undefined,
+  endDate: undefined,
+  progress: undefined,
+  openIssueCount: undefined,
+  statusSignal: { status: 'CAUTION', reasons: [] },
+  nextMilestone: undefined,
+  masked: true,
+}
+
 /** D-day가 양수(기한 초과)인 프로젝트 픽스처 */
 export const overdueProjectFixture: ProjectSummaryResponse = {
   projectId: 99,

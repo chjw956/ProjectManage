@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpResponse, http } from 'msw'
 import { server } from '@/test/setup'
-import { overdueProjectFixture } from '@/test/fixtures/projects'
+import { maskedProjectFixture, overdueProjectFixture, projectsFixture } from '@/test/fixtures/projects'
 import { Dashboard } from './index'
 import type { CreateProjectRequest } from './api'
 
@@ -214,5 +214,26 @@ describe('Dashboard', () => {
     renderDashboard()
     const zeroButtons = await screen.findAllByRole('button', { name: '열린 이슈 0건 보기' })
     zeroButtons.forEach((b) => expect(b).toBeDisabled())
+  })
+
+  it('기밀 마스킹 행은 이름·상태만 표시하고 진척률·이슈·이동 링크가 없다', async () => {
+    server.use(
+      http.get('/api/v1/projects', () => HttpResponse.json([projectsFixture[0], maskedProjectFixture])),
+    )
+    renderDashboard()
+
+    const card = await screen.findByTestId('masked-project-card')
+    expect(within(card).getByText('가상 소재 공정 고도화 과제')).toBeInTheDocument()
+    expect(within(card).getByText('주의')).toBeInTheDocument()
+    expect(within(card).getByText('기밀')).toBeInTheDocument()
+    expect(within(card).queryByText('진척률')).not.toBeInTheDocument()
+    expect(within(card).queryByText(/열린 이슈/)).not.toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
+    // 사내/정부 라벨을 추측해 그리지 않는다
+    expect(within(card).queryByText('사내')).not.toBeInTheDocument()
+
+    // 일반 카드는 그대로
+    expect(screen.getByText('스마트 팩토리 구축 사업')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /WBS/ })).toHaveLength(1)
   })
 })

@@ -98,6 +98,8 @@ describe('FileViewer (OnlyOffice)', () => {
 
     await waitFor(() => expect(created).toHaveLength(1))
     expect(created[0].config).toMatchObject({ documentType: 'cell', document: { key: 'uuid-excel-001' } })
+    // 서버가 서명한 JWT를 DocEditor 설정에 넘긴다 (문서 서버 JWT 검증)
+    expect(created[0].config.token).toBe('header.payload.signature')
     expect(screen.getByTestId('oo-editor').querySelector(`#${CSS.escape(created[0].id)}`)).not.toBeNull()
     expect(screen.queryByText('파일을 불러오는 중...')).not.toBeInTheDocument()
     restore()

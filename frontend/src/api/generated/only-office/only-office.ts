@@ -26,8 +26,8 @@ import type {
 import type {
   GetConfigParams,
   OnlyOfficeCallback200,
+  OnlyOfficeCallbackBody,
   OnlyOfficeCallbackParams,
-  OnlyOfficeCallbackPayload,
   OnlyOfficeConfigResponse
 } from '../openAPIDefinition.schemas';
 
@@ -54,10 +54,10 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * @summary OnlyOffice 저장 콜백 — NAS 파일 덮어쓰기
+ * @summary OnlyOffice 저장 콜백 — JWT 검증 후 NAS 파일 덮어쓰기
  */
 export const onlyOfficeCallback = (
-    onlyOfficeCallbackPayload: OnlyOfficeCallbackPayload,
+    onlyOfficeCallbackBody: OnlyOfficeCallbackBody,
     params: OnlyOfficeCallbackParams,
  options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
 ) => {
@@ -66,7 +66,7 @@ export const onlyOfficeCallback = (
       return axiosInstance<OnlyOfficeCallback200>(
       {url: `/api/v1/onlyoffice/callback`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
-      data: onlyOfficeCallbackPayload,
+      data: onlyOfficeCallbackBody,
         params, signal
     },
       options);
@@ -105,11 +105,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type OnlyOfficeCallbackMutationResult = NonNullable<Awaited<ReturnType<typeof onlyOfficeCallback>>>
-    export type OnlyOfficeCallbackMutationBody = OnlyOfficeCallbackPayload
+    export type OnlyOfficeCallbackMutationBody = OnlyOfficeCallbackBody
     export type OnlyOfficeCallbackMutationError = unknown
-    export type OnlyOfficeCallbackMutationVariables = {data: OnlyOfficeCallbackPayload;params: OnlyOfficeCallbackParams}
+    export type OnlyOfficeCallbackMutationVariables = {data: OnlyOfficeCallbackBody;params: OnlyOfficeCallbackParams}
 
-    /** @summary OnlyOffice 저장 콜백 — NAS 파일 덮어쓰기 */
+    /** @summary OnlyOffice 저장 콜백 — JWT 검증 후 NAS 파일 덮어쓰기 */
 export const useOnlyOfficeCallback = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof onlyOfficeCallback>>, TError,OnlyOfficeCallbackMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -121,7 +121,7 @@ export const useOnlyOfficeCallback = <TError = unknown,
       return useMutation(getOnlyOfficeCallbackMutationOptions(options), queryClient);
     }
     /**
- * @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit)
+ * @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit). view는 조회 권한, edit은 쓰기 권한 필요
  */
 export const getConfig = (
     params: GetConfigParams,
@@ -168,7 +168,7 @@ export type GetConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getConf
 export type GetConfigQueryError = unknown
 
 
-/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit) */
+/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit). view는 조회 권한, edit은 쓰기 권한 필요 */
 export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = unknown>(
  params: GetConfigParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -179,7 +179,7 @@ export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TErr
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit) */
+/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit). view는 조회 권한, edit은 쓰기 권한 필요 */
 export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = unknown>(
  params: GetConfigParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -190,12 +190,12 @@ export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TErr
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit) */
+/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit). view는 조회 권한, edit은 쓰기 권한 필요 */
 export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = unknown>(
  params: GetConfigParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit) */
+/** @summary OnlyOffice 에디터 설정 반환 (key=UUID, mode=view|edit). view는 조회 권한, edit은 쓰기 권한 필요 */
 export function useGetConfig<TData = Awaited<ReturnType<typeof getConfig>>, TError = unknown>(
  params: GetConfigParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfig>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient

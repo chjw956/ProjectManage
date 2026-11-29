@@ -219,7 +219,7 @@ export const useCreateFile = <TError = unknown,
       return useMutation(getCreateFileMutationOptions(options), queryClient);
     }
     /**
- * @summary 파일 스트리밍 (key=UUID)
+ * @summary 파일 스트리밍 (key=UUID). 브라우저는 사업 조회 권한, OnlyOffice 문서 서버는 JWT로 검사
  */
 export const streamFile = (
     params: StreamFileParams,
@@ -266,7 +266,7 @@ export type StreamFileQueryResult = NonNullable<Awaited<ReturnType<typeof stream
 export type StreamFileQueryError = unknown
 
 
-/** @summary 파일 스트리밍 (key=UUID) */
+/** @summary 파일 스트리밍 (key=UUID). 브라우저는 사업 조회 권한, OnlyOffice 문서 서버는 JWT로 검사 */
 export function useStreamFile<TData = Awaited<ReturnType<typeof streamFile>>, TError = unknown>(
  params: StreamFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamFile>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -277,7 +277,7 @@ export function useStreamFile<TData = Awaited<ReturnType<typeof streamFile>>, TE
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 파일 스트리밍 (key=UUID) */
+/** @summary 파일 스트리밍 (key=UUID). 브라우저는 사업 조회 권한, OnlyOffice 문서 서버는 JWT로 검사 */
 export function useStreamFile<TData = Awaited<ReturnType<typeof streamFile>>, TError = unknown>(
  params: StreamFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamFile>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -288,12 +288,12 @@ export function useStreamFile<TData = Awaited<ReturnType<typeof streamFile>>, TE
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 파일 스트리밍 (key=UUID) */
+/** @summary 파일 스트리밍 (key=UUID). 브라우저는 사업 조회 권한, OnlyOffice 문서 서버는 JWT로 검사 */
 export function useStreamFile<TData = Awaited<ReturnType<typeof streamFile>>, TError = unknown>(
  params: StreamFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamFile>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 파일 스트리밍 (key=UUID) */
+/** @summary 파일 스트리밍 (key=UUID). 브라우저는 사업 조회 권한, OnlyOffice 문서 서버는 JWT로 검사 */
 export function useStreamFile<TData = Awaited<ReturnType<typeof streamFile>>, TError = unknown>(
  params: StreamFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamFile>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient

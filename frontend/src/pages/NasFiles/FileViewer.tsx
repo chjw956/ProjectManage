@@ -57,6 +57,7 @@ export function FileViewer({ file, mode, onClose }: FileViewerProps) {
           documentType: config.documentType,
           document: config.document,
           editorConfig: config.editorConfig,
+          ...(config.token ? { token: config.token } : {}),
           width: '100%',
           height: '100%',
           events: {

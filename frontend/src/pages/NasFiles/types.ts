@@ -27,6 +27,8 @@ export interface OnlyOfficeConfig {
     mode: string
     callbackUrl: string
   }
+  /** 서버가 설정을 서명한 JWT. DocEditor 설정에 그대로 넘긴다 (비밀키 미설정 시 null) */
+  token?: string | null
 }
 
 export interface CreateFileRequest {

@@ -114,6 +114,7 @@ export interface ProjectSummaryResponse {
   openIssueCount?: number;
   statusSignal?: StatusSignalInfo;
   nextMilestone?: NextMilestoneInfo;
+  masked?: boolean;
 }
 
 export interface CreateTaskRequest {
@@ -143,9 +144,18 @@ export interface CreateFileRequest {
   type: string;
 }
 
-export interface OnlyOfficeCallbackPayload {
-  status?: number;
-  url?: string;
+export interface EhrSyncRunResponse {
+  runId?: number;
+  startedAt?: string;
+  finishedAt?: string;
+  status?: string;
+  fetchedCount?: number;
+  createdCount?: number;
+  updatedCount?: number;
+  revokedCount?: number;
+  deptChangedCount?: number;
+  failedCount?: number;
+  message?: string;
 }
 
 export interface ChangeStatusRequest {
@@ -274,6 +284,26 @@ export interface OnlyOfficeConfigResponse {
   documentType?: string;
   document?: Document;
   editorConfig?: EditorConfig;
+  token?: string;
+}
+
+export interface NotificationResponse {
+  notificationId?: number;
+  projectId?: number;
+  type?: string;
+  message?: string;
+  createdAt?: string;
+  readAt?: string;
+}
+
+export interface MeResponse {
+  userId?: number;
+  username?: string;
+  displayName?: string;
+  deptName?: string;
+  deptHead?: boolean;
+  employmentStatus?: string;
+  roles?: string[];
 }
 
 export interface DeleteRequest {
@@ -287,6 +317,8 @@ export type OnlyOfficeCallbackParams = {
   key: string;
 };
 
+export type OnlyOfficeCallbackBody = {[key: string]: unknown};
+
 export type OnlyOfficeCallback200 = {[key: string]: number};
 
 export type ListIssuesParams = {
@@ -297,6 +329,10 @@ export type ListIssuesParams = {
 export type GetConfigParams = {
   key: string;
   mode?: string;
+};
+
+export type ListParams = {
+  unread?: boolean;
 };
 
 export type StreamFileParams = {
