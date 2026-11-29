@@ -6,7 +6,12 @@ import com.example.projtrack.history.dto.IssueResponse;
 import com.example.projtrack.project.domain.Project;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import com.example.projtrack.auth.domain.AppUser;
+import com.example.projtrack.support.AuthFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.springframework.security.access.AccessDeniedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +36,19 @@ class IssueServiceTest {
 
     @Autowired IssueService issueService;
     @PersistenceContext EntityManager em;
+
+    AppUser me;
+
+    @BeforeEach
+    void login() {
+        me = AuthFixture.activeUser(em, "issue-tester", "D300");
+        AuthFixture.loginAs(me);
+    }
+
+    @AfterEach
+    void logout() {
+        AuthFixture.logout();
+    }
 
     @Test
     @DisplayName("listOpenIssues: CLOSED 제외, OPEN·IN_PROGRESS만 반환")
@@ -93,15 +111,42 @@ class IssueServiceTest {
             .isInstanceOf(NoSuchElementException.class);
     }
 
-    // TODO(권한 슬라이스): ProjectAccessChecker 실제 구현 후 비참여자 조회 거부, 기밀 사업 이슈 차단 테스트 추가
+    @Test
+    @DisplayName("listOpenIssues: 비참여자 → AccessDeniedException(403)")
+    void nonMemberDenied() {
+        Project p = persistProject();
+        em.persist(issue(p, "열린 이슈", "MID", "OPEN", FUTURE));
+        em.flush();
+        AuthFixture.loginAs(AuthFixture.activeUser(em, "outsider", "D900"));
+
+        assertThatThrownBy(() -> issueService.listOpenIssues(p.getProjectId()))
+            .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("listOpenIssues: 기밀 사업 → 비참여 소관 팀장도 차단, 참여자는 조회")
+    void secretProjectBlocked() {
+        Project p = AuthFixture.project(em, "가상 기밀 사업", "INTERNAL", "SECRET", "D100");
+        AuthFixture.member(em, p, me, "MEMBER");
+        em.persist(issue(p, "기밀 이슈", "HIGH", "OPEN", FUTURE));
+        em.flush();
+
+        assertThat(issueService.listOpenIssues(p.getProjectId())).hasSize(1);
+
+        AuthFixture.loginAs(AuthFixture.user(em, "head", "D100", true, "ACTIVE"));
+        assertThatThrownBy(() -> issueService.listOpenIssues(p.getProjectId()))
+            .isInstanceOf(AccessDeniedException.class);
+    }
 
     // =========================================================================
 
+    /** 사업 생성 + 현재 사용자(me)를 MEMBER로 등록 */
     private Project persistProject() {
         Project p = new Project();
         p.setName("가상 이슈 테스트 사업");
         p.setType("INTERNAL");
         em.persist(p);
+        AuthFixture.member(em, p, me, "MEMBER");
         return p;
     }
 

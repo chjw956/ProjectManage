@@ -40,5 +40,9 @@ public class Project extends AuditableEntity {
     private String summary;
 
     @Column(name = "security_level", nullable = false)
-    private String securityLevel = "NORMAL"; // NORMAL, CONFIDENTIAL, SECRET
+    private String securityLevel = "NORMAL"; // NORMAL, CONFIDENTIAL(대외비), SECRET(기밀)
+
+    /** 주관 부서 코드. 팀장 조회 범위 판정에 쓴다. null이면 팀장 조회 대상 아님 */
+    @Column(name = "owner_dept_code")
+    private String ownerDeptCode;
 }

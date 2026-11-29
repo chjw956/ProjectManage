@@ -115,7 +115,7 @@ public class NasService {
                 .filter(Files::isRegularFile)
                 .sorted()
                 .map(p -> {
-                    String key = registry.register(p);
+                    String key = registry.register(projectId, p);
                     String ext = getExtension(p.getFileName().toString());
                     long size = fileSize(p);
                     String modified = fileModified(p);
@@ -160,7 +160,22 @@ public class NasService {
             throw new RuntimeException("Failed to create file: " + target, e);
         }
 
-        return registry.register(target);
+        return registry.register(projectId, target);
+    }
+
+    // -------------------------------------------------------------------------
+    // 파일 키 → 경로 (브라우저 스트리밍)
+    // -------------------------------------------------------------------------
+
+    /** 브라우저의 파일 열기: 키에 연결된 사업의 조회 권한을 확인한다. */
+    public Path openFileForRead(String key) {
+        NasFileRegistry.Entry entry = registry.resolve(key);
+        if (entry == null) {
+            throw new NoSuchElementException("File not found for key: " + key);
+        }
+        accessChecker.checkRead(entry.projectId());
+        validatePath(entry.path().toString());
+        return entry.path();
     }
 
     // -------------------------------------------------------------------------

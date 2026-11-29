@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -17,8 +18,9 @@ import java.util.NoSuchElementException;
  * 전역 예외 처리기.
  * RFC 7807 ProblemDetail 형식으로 응답한다 (spring.mvc.problemdetails.enabled=true).
  *
- * <p>Spring Security의 AccessDeniedException(403)과 인증 실패(401)는
- * SecurityFilterChain의 exceptionHandling에서 처리되므로 여기서 다루지 않는다.</p>
+ * <p>서비스의 ProjectAccessChecker가 던지는 AccessDeniedException은 컨트롤러 예외로 전파되므로
+ * 여기서 403으로 바꾼다. (없으면 아래 Exception 핸들러가 잡아 500이 된다.)
+ * 인증 실패(401)는 SecurityFilterChain에서 처리된다.</p>
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -28,6 +30,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({EntityNotFoundException.class, NoSuchElementException.class})
     ProblemDetail handleNotFound(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleForbidden(AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

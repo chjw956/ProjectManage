@@ -14,7 +14,14 @@ import com.example.projtrack.wbs.domain.Milestone;
 import com.example.projtrack.wbs.repository.MilestoneRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import com.example.projtrack.auth.domain.AppUser;
+import com.example.projtrack.auth.repository.AppUserRepository;
+import com.example.projtrack.project.repository.ProjectMemberRepository;
+import com.example.projtrack.support.AuthFixture;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.springframework.security.access.AccessDeniedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,7 +46,28 @@ class ProjectServiceTest {
     @Autowired IssueRepository issueRepo;
     @Autowired MilestoneRepository milestoneRepo;
     @Autowired ProjectFolderRepository folderRepo;
+    @Autowired ProjectMemberRepository memberRepo;
+    @Autowired AppUserRepository userRepo;
     @PersistenceContext EntityManager em;
+
+    AppUser me;
+
+    @BeforeEach
+    void login() {
+        // 트랜잭션 테스트에서는 롤백되고, NOT_SUPPORTED 테스트에서는 커밋된다 (해당 테스트가 직접 지운다)
+        me = userRepo.save(AuthFixture.newUser("project-tester", "D300", false, "ACTIVE"));
+        AuthFixture.loginAs(me);
+    }
+
+    @AfterEach
+    void logout() {
+        AuthFixture.logout();
+    }
+
+    private static ProjectService.ProjectSummaryData find(List<ProjectService.ProjectSummaryData> list, Project p) {
+        return list.stream().filter(d -> d.project().getProjectId().equals(p.getProjectId()))
+            .findFirst().orElseThrow();
+    }
 
     // =========================================================================
 
@@ -48,6 +76,7 @@ class ProjectServiceTest {
     void getHome_returnsAggregatedData() {
         Project p = project("홈 테스트 사업");
         em.persist(p);
+        AuthFixture.member(em, p, me, "MEMBER");
         em.flush();
 
         // 타임라인 이벤트 3건
@@ -80,16 +109,103 @@ class ProjectServiceTest {
         assertThat(home.statusSignal().reasons()).isNotEmpty();
     }
 
+    // =========================================================================
+    // listProjectSummaries — 권한 필터 + 기밀 마스킹
+    // =========================================================================
+
     @Test
-    @DisplayName("listProjects: 사업 전체 반환 (현재 접근 제어 미적용)")
-    void listProjects_returnsAll() {
-        em.persist(project("사업A"));
-        em.persist(project("사업B"));
-        em.persist(project("사업C"));
+    @DisplayName("목록: 참여 사업만 보이고, 비참여 사업은 빠진다")
+    void list_onlyVisibleProjects() {
+        Project mine = AuthFixture.project(em, "가상 내 사업", "INTERNAL", "NORMAL", "D100");
+        Project others = AuthFixture.project(em, "가상 남의 사업", "INTERNAL", "NORMAL", "D900");
+        AuthFixture.member(em, mine, me, "MEMBER");
+
+        List<Long> ids = projectService.listProjectSummaries().stream()
+            .map(d -> d.project().getProjectId()).toList();
+
+        assertThat(ids).contains(mine.getProjectId()).doesNotContain(others.getProjectId());
+    }
+
+    @Test
+    @DisplayName("목록: 비참여자에게는 아무 사업도 보이지 않는다")
+    void list_outsiderSeesNothing() {
+        AuthFixture.project(em, "가상 사업", "INTERNAL", "NORMAL", "D100");
+        AuthFixture.loginAs(AuthFixture.activeUser(em, "outsider", "D777"));
+
+        assertThat(projectService.listProjectSummaries()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("목록: 기밀 사업 — 소관 팀장에게 이름·상태만 (사유·진척률·이슈 수·마일스톤 없음)")
+    void list_secretMaskedForDeptHead() {
+        Project secret = AuthFixture.project(em, "가상 기밀 사업", "INTERNAL", "SECRET", "D100");
+        AuthFixture.member(em, secret, me, "PM");
+        em.persist(issue(secret, "HIGH", "OPEN"));                       // 사유가 생기는 조건
+        em.persist(milestone(secret, LocalDate.of(2099, 1, 1), "PENDING"));
         em.flush();
 
-        List<Project> projects = projectService.listProjects();
-        assertThat(projects.size()).isGreaterThanOrEqualTo(3);
+        // 참여자: 전체
+        var forMember = find(projectService.listProjectSummaries(), secret);
+        assertThat(forMember.masked()).isFalse();
+        assertThat(forMember.statusSignal().reasons()).isNotEmpty();
+
+        // 소관 팀장(비참여): 마스킹
+        AuthFixture.loginAs(AuthFixture.user(em, "head", "D100", true, "ACTIVE"));
+        var forHead = find(projectService.listProjectSummaries(), secret);
+        assertThat(forHead.masked()).isTrue();
+        assertThat(forHead.project().getName()).isEqualTo("가상 기밀 사업");
+        assertThat(forHead.statusSignal().status()).isEqualTo(forMember.statusSignal().status());
+        assertThat(forHead.statusSignal().reasons()).isEmpty();
+        assertThat(forHead.progress()).isNull();
+        assertThat(forHead.openIssueCount()).isNull();
+        assertThat(forHead.nextMilestone()).isNull();
+
+        // 무관한 사용자: 목록에도 없음
+        AuthFixture.loginAs(AuthFixture.activeUser(em, "unrelated", "D100"));
+        assertThat(projectService.listProjectSummaries())
+            .noneMatch(d -> d.project().getProjectId().equals(secret.getProjectId()));
+    }
+
+    @Test
+    @DisplayName("사업 홈: 기밀 사업 비참여 팀장 → AccessDeniedException(403)")
+    void getHome_secretDeniedForDeptHead() {
+        Project secret = AuthFixture.project(em, "가상 기밀 사업", "INTERNAL", "SECRET", "D100");
+        AuthFixture.loginAs(AuthFixture.user(em, "head", "D100", true, "ACTIVE"));
+
+        assertThatThrownBy(() -> projectService.getHome(secret.getProjectId()))
+            .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("사업 홈: 비참여자 → AccessDeniedException(403)")
+    void getHome_nonMemberDenied() {
+        Project p = AuthFixture.project(em, "가상 사업", "INTERNAL", "NORMAL", "D100");
+        AuthFixture.loginAs(AuthFixture.activeUser(em, "outsider", "D777"));
+
+        assertThatThrownBy(() -> projectService.getHome(p.getProjectId()))
+            .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("createProject: 등록자가 PM으로 자동 등록되고 주관 부서 = 등록자 부서 (D3)")
+    void createProject_creatorBecomesPm() {
+        var data = projectService.createProject(request(null, null));
+        Long id = data.project().getProjectId();
+
+        assertThat(projectRepo.findById(id).orElseThrow().getOwnerDeptCode()).isEqualTo("D300");
+        assertThat(memberRepo.findByProjectProjectIdAndUserId(id, me.getUserId()))
+            .singleElement().satisfies(m -> assertThat(m.getRole()).isEqualTo("PM"));
+        // 등록 직후 본인 목록에 나온다
+        assertThat(projectService.listProjectSummaries())
+            .anyMatch(d -> d.project().getProjectId().equals(id));
+    }
+
+    @Test
+    @DisplayName("createProject: 퇴사자는 등록 불가 → AccessDeniedException")
+    void createProject_retiredDenied() {
+        AuthFixture.loginAs(AuthFixture.user(em, "retired", "D300", false, "RETIRED"));
+        assertThatThrownBy(() -> projectService.createProject(request(null, null)))
+            .isInstanceOf(AccessDeniedException.class);
     }
 
     // =========================================================================
@@ -129,12 +245,18 @@ class ProjectServiceTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("createProject: 허용 루트 밖 경로 → InvalidNasPathException, 사업 등록도 롤백")
     void createProject_pathOutsideAllowedRoots_rollsBack() {
+        AppUser committed = me;
         long before = projectRepo.count();
+        long membersBefore = memberRepo.count();
+        try {
+            assertThatThrownBy(() -> projectService.createProject(request("증적자료", "/etc/가상사업")))
+                .isInstanceOf(InvalidNasPathException.class);
 
-        assertThatThrownBy(() -> projectService.createProject(request("증적자료", "/etc/가상사업")))
-            .isInstanceOf(InvalidNasPathException.class);
-
-        assertThat(projectRepo.count()).isEqualTo(before);
+            assertThat(projectRepo.count()).isEqualTo(before);
+            assertThat(memberRepo.count()).isEqualTo(membersBefore);
+        } finally {
+            userRepo.delete(committed);
+        }
     }
 
     // =========================================================================

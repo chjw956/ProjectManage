@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -73,6 +74,50 @@ class ProjectControllerTest {
             .andExpect(jsonPath("$.progress").value(30))
             .andExpect(jsonPath("$.statusSignal.status").value("CAUTION"))
             .andExpect(jsonPath("$.openIssueCount").value(1));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/projects → 기밀 마스킹 행: masked=true, ID·이름·상태만, 나머지 null")
+    void listProjects_maskedRow() throws Exception {
+        Project p = project(7L, "가상 기밀 사업");
+        p.setPhase("실행");
+        var data = ProjectService.ProjectSummaryData.masked(p,
+            new ProjectStatusCalculator.StatusSignal("CAUTION", List.of("열린 HIGH 이슈")));
+        when(projectService.listProjectSummaries()).thenReturn(List.of(data));
+
+        mockMvc.perform(get("/api/v1/projects"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].projectId").value(7))
+            .andExpect(jsonPath("$[0].name").value("가상 기밀 사업"))
+            .andExpect(jsonPath("$[0].masked").value(true))
+            .andExpect(jsonPath("$[0].statusSignal.status").value("CAUTION"))
+            .andExpect(jsonPath("$[0].statusSignal.reasons").isEmpty())
+            .andExpect(jsonPath("$[0].type").isEmpty())
+            .andExpect(jsonPath("$[0].phase").isEmpty())
+            .andExpect(jsonPath("$[0].progress").isEmpty())
+            .andExpect(jsonPath("$[0].openIssueCount").isEmpty())
+            .andExpect(jsonPath("$[0].nextMilestone").isEmpty());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/projects → 일반 행은 masked=false")
+    void listProjects_unmaskedFlag() throws Exception {
+        var data = new ProjectService.ProjectSummaryData(project(1L, "가상 사업"), 10, 0L,
+            new ProjectStatusCalculator.StatusSignal("NORMAL", List.of()), null);
+        when(projectService.listProjectSummaries()).thenReturn(List.of(data));
+
+        mockMvc.perform(get("/api/v1/projects"))
+            .andExpect(jsonPath("$[0].masked").value(false));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/projects/{id} 권한 없음 → 403 ProblemDetail (500 아님)")
+    void getHome_forbidden_returns403() throws Exception {
+        when(projectService.getHome(5L)).thenThrow(new AccessDeniedException("사업 접근 권한이 없습니다: 5"));
+
+        mockMvc.perform(get("/api/v1/projects/5"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403));
     }
 
     @Test

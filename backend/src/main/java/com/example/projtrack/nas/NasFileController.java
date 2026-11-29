@@ -28,7 +28,7 @@ import java.util.Map;
 public class NasFileController {
 
     private final NasService nasService;
-    private final NasFileRegistry registry;
+    private final OnlyOfficeService onlyOfficeService;
 
     // -------------------------------------------------------------------------
     // 파일 목록
@@ -59,11 +59,16 @@ public class NasFileController {
     // 파일 스트리밍 (브라우저 미리보기 + OnlyOffice 다운로드 공용)
     // -------------------------------------------------------------------------
 
-    @Operation(summary = "파일 스트리밍 (key=UUID)")
+    @Operation(summary = "파일 스트리밍 (key=UUID). 브라우저는 사업 조회 권한, OnlyOffice 문서 서버는 JWT로 검사")
     @GetMapping("/api/files/stream")
-    public void streamFile(@RequestParam String key, HttpServletResponse response) throws IOException {
-        Path path = registry.resolve(key);
-        if (path == null || !Files.exists(path)) {
+    public void streamFile(@RequestParam String key,
+                           @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+                           HttpServletResponse response) throws IOException {
+        // Bearer 토큰이 있으면 문서 서버 요청으로 보고 서명만 검사한다 (실패해도 사용자 권한으로 넘어가지 않음)
+        Path path = OnlyOfficeJwt.bearer(authorization) != null
+            ? onlyOfficeService.pathForDocumentServer(key, authorization)
+            : nasService.openFileForRead(key);
+        if (!Files.exists(path)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found for key: " + key);
         }
 

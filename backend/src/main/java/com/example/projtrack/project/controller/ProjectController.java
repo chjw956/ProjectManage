@@ -65,8 +65,16 @@ public class ProjectController {
     // -------------------------------------------------------------------------
 
     private ProjectSummaryResponse toSummaryResponse(ProjectService.ProjectSummaryData d, LocalDate today) {
-        ProjectSummaryResponse.NextMilestoneInfo nextMs = toNextMilestoneInfo(d.nextMilestone(), today);
         ProjectStatusCalculator.StatusSignal sig = d.statusSignal();
+        if (d.masked()) {
+            // 기밀 사업 마스킹 행: ID·이름·상태만 (docs/api.md GET /api/v1/projects)
+            return new ProjectSummaryResponse(
+                d.project().getProjectId(), d.project().getName(),
+                null, null, null, null, null, null,
+                new ProjectSummaryResponse.StatusSignalInfo(sig.status(), List.of()),
+                null, true);
+        }
+        ProjectSummaryResponse.NextMilestoneInfo nextMs = toNextMilestoneInfo(d.nextMilestone(), today);
 
         return new ProjectSummaryResponse(
             d.project().getProjectId(),
@@ -78,7 +86,8 @@ public class ProjectController {
             d.progress(),
             d.openIssueCount(),
             new ProjectSummaryResponse.StatusSignalInfo(sig.status(), sig.reasons()),
-            nextMs
+            nextMs,
+            false
         );
     }
 

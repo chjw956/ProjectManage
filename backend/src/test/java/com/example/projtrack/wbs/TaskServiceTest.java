@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.example.projtrack.auth.ProjectAccessChecker;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -39,6 +41,9 @@ class TaskServiceTest {
 
     @MockitoSpyBean
     TimelineEventRepository timelineEventSpy;
+
+    /** 업무 로직 검증용 — 권한 판정은 ProjectAccessCheckerTest·AccessPolicyTest에서 검증한다. */
+    @MockitoBean ProjectAccessChecker accessChecker;
 
     @AfterEach
     void resetSpy() {

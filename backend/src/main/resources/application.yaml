@@ -26,3 +26,22 @@ nas:
 onlyoffice:
   server-url: http://localhost:8081
   callback-host: http://localhost:8080
+  # 문서 서버와 공유하는 JWT 비밀키 (32바이트 이상). 커밋하지 않는다: 환경변수 또는 application-local.yml
+  # 비어 있으면 문서 서버의 다운로드·저장 요청을 모두 거부한다.
+  jwt-secret: ${ONLYOFFICE_JWT_SECRET:}
+  # 저장 콜백 다운로드 URL로 허용할 호스트. 비우면 server-url의 호스트만 허용
+  allowed-download-hosts: []
+
+# local 프로필 개발 사용자 (X-Dev-User 헤더로 전환, local 외 프로필에서는 쓰이지 않음)
+local:
+  dev-user: kminj
+
+# e-HR 연동 (docs/plans/slice-auth-ehr.md §4). 실제 구현 전까지 기본은 꺼 둔다.
+ehr:
+  client: none            # none | fake
+  sync:
+    enabled: false
+    cron: "0 0 2 * * *"
+    abort-if-shrink-ratio: 0.3
+    abort-if-revoke-over: 10
+    abort-if-revoke-ratio: 0.03

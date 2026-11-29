@@ -46,6 +46,23 @@ public class HistoryRecorder {
     public void record(Long projectId, String type, String summary,
                        Object before, Object after,
                        String reason, String refType, Long refEntityId) {
+        save(projectId, type, summary, before, after, reason, refType, refEntityId, "MANUAL");
+    }
+
+    /**
+     * 시스템이 자동으로 만든 변경(e-HR 동기화 등) 기록. {@code source = AUTO}.
+     * 자동 변경도 사유를 반드시 넘긴다 (예: "e-HR 재직상태 변경: ACTIVE → RETIRED").
+     */
+    public void recordAuto(Long projectId, String type, String summary,
+                           Object before, Object after,
+                           String reason, String refType, Long refEntityId) {
+        Objects.requireNonNull(reason, "자동 기록도 사유가 필요합니다");
+        save(projectId, type, summary, before, after, reason, refType, refEntityId, "AUTO");
+    }
+
+    private void save(Long projectId, String type, String summary,
+                      Object before, Object after,
+                      String reason, String refType, Long refEntityId, String source) {
         String beforeJson = toJson(before);
         String afterJson  = toJson(after);
 
@@ -64,7 +81,7 @@ public class HistoryRecorder {
         event.setReason(reason);
         event.setRefType(refType);
         event.setRefEntityId(refEntityId);
-        event.setSource("MANUAL");
+        event.setSource(source);
         event.setAuthor(currentUser());
         eventRepo.save(event);
     }
