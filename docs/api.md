@@ -6,8 +6,25 @@ Base URL: `/api/v1`
 
 ## 프로젝트 (Project)
 
+### 공통: 인증·권한
+
+- 모든 API는 로그인 사용자 기준으로 **사업 단위 권한**을 검사한다 (설계: `docs/plans/slice-auth-ehr.md` §2).
+- 권한은 `project_member`의 활성 참여(`left_at`이 없거나 오늘 이후)가 기준이다. 재직상태가 `ACTIVE`가 아닌 사용자(휴직·퇴사)는 모든 사업에서 거부된다.
+- 사업이 없으면 `404`, 사업은 있는데 권한이 없으면 `403` (ProblemDetail).
+- local 프로필에서만 `X-Dev-User: {username}` 헤더로 사용자를 바꿀 수 있다. 다른 프로필에서는 무시된다.
+
+---
+
 ### GET /api/v1/projects
-포트폴리오 대시보드용 사업 목록 조회.
+포트폴리오 대시보드용 사업 목록 조회. **사용자가 볼 수 있는 사업만** 반환한다.
+
+| 사용자와 사업의 관계 | 목록 |
+|------|------|
+| 활성 참여자 | 전체 필드 |
+| 소관 팀장(사업 주관 부서 = 본인 부서), 정부사업의 정부사업 관리자, 시스템 관리자 | 전체 필드. **기밀 사업이면 마스킹 행** |
+| 그 외 | 나오지 않음 (기밀 사업 포함) |
+
+대외비 사업은 지금 일반 사업과 같은 규칙이다 (추후 기준이 정해지면 분리).
 
 **응답 `200 OK`**
 ```json
@@ -29,7 +46,21 @@ Base URL: `/api/v1`
       "name": "전문위원회(2차)",
       "plannedDate": "2026-11-30",
       "dDay": -9
-    }
+    },
+    "masked": false
+  },
+  {
+    "projectId": 7,
+    "name": "가상 소재 공정 고도화 과제",
+    "type": null,
+    "phase": null,
+    "startDate": null,
+    "endDate": null,
+    "progress": null,
+    "openIssueCount": null,
+    "statusSignal": { "status": "CAUTION", "reasons": [] },
+    "nextMilestone": null,
+    "masked": true
   }
 ]
 ```
@@ -40,20 +71,21 @@ Base URL: `/api/v1`
 |------|------|------|
 | `projectId` | number | 사업 ID |
 | `name` | string | 사업명 |
-| `type` | `INTERNAL` \| `GOV` | 사업 유형 (사내/정부) |
-| `phase` | string | 현재 단계 |
-| `startDate` | string (ISO date) | 사업 시작일 |
-| `endDate` | string (ISO date) | 사업 종료일 |
-| `progress` | number (0–100) | 진척률 (%) |
-| `openIssueCount` | number | 열린 이슈 수 |
-| `statusSignal.status` | `NORMAL` \| `CAUTION` \| `DANGER` | 상태 신호 |
-| `statusSignal.reasons` | string[] | 상태 판단 사유 목록 |
-| `nextMilestone` | object \| null | 다음 마일스톤 요약 |
+| `type` | `INTERNAL` \| `GOV` \| null | 사업 유형 (사내/정부). 마스킹 행은 null |
+| `phase` | string \| null | 현재 단계 |
+| `startDate` | string (ISO date) \| null | 사업 시작일 |
+| `endDate` | string (ISO date) \| null | 사업 종료일 |
+| `progress` | number (0–100) \| null | 진척률 (%). 마스킹 행은 null |
+| `openIssueCount` | number \| null | 열린 이슈 수. 마스킹 행은 null |
+| `statusSignal.status` | `NORMAL` \| `CAUTION` \| `DANGER` | 상태 신호 (마스킹 행에도 있음) |
+| `statusSignal.reasons` | string[] | 상태 판단 사유 목록. 마스킹 행은 빈 배열 |
+| `nextMilestone` | object \| null | 다음 마일스톤 요약. 마스킹 행은 null |
+| `masked` | boolean | `true`면 기밀 사업의 비참여자용 행. `projectId`·`name`·`statusSignal.status`만 의미가 있고, 사업 홈·하위 리소스는 403 |
 
 ---
 
 ### POST /api/v1/projects
-신규 사업 등록. 증적자료 폴더 경로를 함께 보내면 해당 경로를 사업의 NAS 폴더로 같은 트랜잭션에서 등록한다.
+신규 사업 등록. 재직 중인 사용자 누구나 등록할 수 있고, **등록자가 PM으로 자동 등록**되며 주관 부서는 등록자 부서가 된다. 증적자료 폴더 경로를 함께 보내면 해당 경로를 사업의 NAS 폴더로 같은 트랜잭션에서 등록한다.
 폴더 등록이 실패하면 사업 등록도 롤백된다.
 
 **요청 본문**
@@ -88,6 +120,7 @@ Base URL: `/api/v1`
 | 코드 | 설명 |
 |------|------|
 | `400 Bad Request` | 필수값 누락, 경로는 있는데 폴더 이름이 없음, 경로가 허용 루트 밖 |
+| `403 Forbidden` | 미등록 계정 또는 재직 중이 아닌 사용자 |
 
 ---
 
@@ -155,7 +188,7 @@ Base URL: `/api/v1`
 
 | 코드 | 설명 |
 |------|------|
-| `403 Forbidden` | 접근 권한 없음 (보안등급 "기밀" 사업은 참여자만 조회 가능) |
+| `403 Forbidden` | 접근 권한 없음. 기밀 사업은 참여자만 조회 가능 (목록의 마스킹 행 사업도 403) |
 | `404 Not Found` | 존재하지 않는 사업 ID |
 
 ---
@@ -326,3 +359,115 @@ Base URL: `/api/v1`
 | `400 Bad Request` | 지원하지 않는 `status` 값 |
 | `403 Forbidden` | 사업 조회 권한 없음 |
 | `404 Not Found` | 존재하지 않는 사업 ID |
+
+---
+
+## 현재 사용자 (Me)
+
+### GET /api/v1/me
+로그인 사용자 정보. 등록된 사용자면 재직상태와 관계없이 반환한다 (퇴사·휴직 안내용).
+
+```json
+{
+  "userId": 4,
+  "username": "choisj",
+  "displayName": "최수진",
+  "deptName": "디지털혁신팀",
+  "deptHead": true,
+  "employmentStatus": "ACTIVE",
+  "roles": []
+}
+```
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| `employmentStatus` | `ACTIVE` \| `LEAVE` \| `RETIRED` | e-HR 동기화 값 |
+| `roles` | string[] | 전역 역할 (`ADMIN`, `FINANCE`, `GOV_MANAGER`) |
+
+**`403`**: app_user에 없는 계정
+
+---
+
+## 알림 (Notification)
+
+e-HR 동기화가 만든 앱 내 알림. 본인 알림만 조회·처리한다.
+
+### GET /api/v1/notifications?unread=true
+| 파라미터 | 타입 | 설명 |
+|------|------|------|
+| `unread` | boolean | `true`면 읽지 않은 알림만 (기본 `false`) |
+
+```json
+[
+  {
+    "notificationId": 12,
+    "projectId": 1,
+    "type": "MEMBER_DEPT_CHANGED",
+    "message": "박태현(E0003) 부서 변경: 개발팀 → 품질팀. 참여 권한은 유지됩니다. 계속 참여할지 확인해 주세요.",
+    "createdAt": "2026-11-26T02:00:05+09:00",
+    "readAt": null
+  }
+]
+```
+
+| `type` | 설명 |
+|------|------|
+| `MEMBER_DEPT_CHANGED` | 참여자 부서 이동 (받는 사람: 사업 PM, PM 본인이 이동했으면 주관 부서 팀장 → 관리자) |
+| `PM_REVOKED` | 유일한 PM이 퇴사·휴직으로 회수됨 (받는 사람: 주관 부서 팀장 → 관리자) |
+
+### PATCH /api/v1/notifications/{notificationId}/read
+읽음 처리. **응답 `204`** · **`404`**: 없는 알림 또는 다른 사람의 알림
+
+---
+
+## 관리자: e-HR 동기화
+
+`ADMIN`만 호출할 수 있다 (그 외 `403`).
+
+### POST /api/v1/admin/ehr-sync
+동기화 즉시 실행 (매일 02:00 배치와 같은 절차). **응답 `200`**: 실행 결과(아래 형식 1건)
+
+### GET /api/v1/admin/ehr-sync/runs
+최근 실행 이력 20건 (최신순).
+
+```json
+[
+  {
+    "runId": 31,
+    "startedAt": "2026-11-26T02:00:00+09:00",
+    "finishedAt": "2026-11-26T02:00:07+09:00",
+    "status": "SUCCESS",
+    "fetchedCount": 1520,
+    "createdCount": 3,
+    "updatedCount": 12,
+    "revokedCount": 1,
+    "deptChangedCount": 4,
+    "failedCount": 0,
+    "message": "미매칭 2명"
+  }
+]
+```
+
+| `status` | 설명 |
+|------|------|
+| `SUCCESS` | 반영 완료 (`failedCount`가 있으면 일부 사용자 실패) |
+| `FAILED` | e-HR 조회 실패. DB 변경 없음, 플랫폼은 기존 데이터로 계속 동작 |
+| `ABORTED` | 안전장치(빈 목록, 건수 급감, 대량 회수)에 걸려 중단. DB 변경 없음 |
+| `RUNNING` | 실행 중 (다른 실행은 건너뜀) |
+
+---
+
+## NAS 파일·OnlyOffice 접근 권한
+
+| 호출자 | 경로 | 검사 |
+|------|------|------|
+| 브라우저 | `GET /api/files/stream?key=` | 키가 속한 사업 조회 권한 (`403`) |
+| 브라우저 | `GET /api/v1/onlyoffice/config?key=&mode=view\|edit` | `view` → 조회 권한, `edit` → 쓰기 권한. 응답에 설정 전체를 서명한 `token`(JWT) 포함 |
+| OnlyOffice 서버 | `GET /api/files/stream?key=` | `Authorization: Bearer <JWT>` 서명 검증 |
+| OnlyOffice 서버 | `POST /api/v1/onlyoffice/callback?key=` | 본문 `token` 또는 `Authorization` JWT 서명 검증. 서명된 값만 사용, `key` 일치, 다운로드 URL은 `onlyoffice.server-url` 호스트만 허용. 실패 시 `{"error": 1}` |
+
+`GET /api/v1/onlyoffice/config` 응답에 추가되는 필드:
+
+| 필드 | 타입 | 설명 |
+|------|------|------|
+| `token` | string \| null | OnlyOffice `DocEditor` 설정에 그대로 넘기는 JWT. 서버에 비밀키가 없으면 null |
