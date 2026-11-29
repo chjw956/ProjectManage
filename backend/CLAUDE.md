@@ -70,7 +70,8 @@ com.example.projtrack
 
 ## 명령어
 
-- 실행: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`
+- 실행: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (`backend/`에서 실행. `mvnw`는 루트에 없다)
+  - Spring Boot는 `compose.yaml` 서비스가 **하나라도** 떠 있으면 나머지를 띄우지 않는다 (`There are already Docker Compose services running, skipping startup`). OnlyOffice만 떠 있으면 postgres가 안 떠서 `localhost:5432 연결 거부`가 난다 → `docker compose up -d`로 전부 띄우거나, 아무것도 띄우지 않은 상태에서 실행한다
 - 테스트: `./mvnw test` (특정 클래스만: `./mvnw test -Dtest=PaymentCalculatorTest`)
 - 빌드: `./mvnw clean package` (테스트 건너뛰기 금지: `-DskipTests`를 쓰지 않는다)
 - Windows PowerShell에서는 `./mvnw` 대신 `.\mvnw.cmd`
