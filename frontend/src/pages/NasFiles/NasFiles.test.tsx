@@ -44,17 +44,25 @@ describe('NasFiles', () => {
     })
   })
 
-  it('PDF 파일 "보기" 클릭 시 iframe이 렌더링된다', async () => {
+  it('파일 목록에 보기·편집 버튼 대신 파일 이름 버튼만 있다', async () => {
+    renderNasFiles()
+    await waitFor(() => expect(screen.getByText('계약 증적')).toBeInTheDocument())
+    fireEvent.click(screen.getByText('계약 증적'))
+    await waitFor(() => expect(screen.getByText('계약서_v3.xlsx')).toBeInTheDocument())
+
+    const xlsxRow = screen.getByText('계약서_v3.xlsx').closest('tr')!
+    const labels = Array.from(xlsxRow.querySelectorAll('button')).map((b) => b.textContent?.trim())
+    expect(labels).toEqual(['계약서_v3.xlsx'])
+  })
+
+  it('PDF 파일 이름 클릭 시 iframe이 렌더링된다', async () => {
     renderNasFiles()
     await waitFor(() => expect(screen.getByText('계약 증적')).toBeInTheDocument())
 
     fireEvent.click(screen.getByText('계약 증적'))
     await waitFor(() => expect(screen.getByText('계약_최종.pdf')).toBeInTheDocument())
 
-    // PDF 행의 "보기" 버튼 클릭
-    const pdfRow = screen.getByText('계약_최종.pdf').closest('tr')!
-    const viewBtn = pdfRow.querySelector('button')!
-    fireEvent.click(viewBtn)
+    fireEvent.click(screen.getByRole('button', { name: '계약_최종.pdf' }))
 
     await waitFor(() => {
       const iframe = document.querySelector('iframe')
@@ -63,21 +71,22 @@ describe('NasFiles', () => {
     })
   })
 
-  it('Excel 파일 "편집" 클릭 시 OnlyOffice 설정 API를 호출한다', async () => {
-    let configCalled = false
+  it('Excel 파일 이름 클릭 시 읽기(view) 설정을 요청하고, "편집하기"를 누르면 edit을 요청한다', async () => {
+    const modes: string[] = []
     server.use(
-      http.get('/api/v1/onlyoffice/config', () => {
-        configCalled = true
+      http.get('/api/v1/onlyoffice/config', ({ request }) => {
+        const mode = new URL(request.url).searchParams.get('mode') ?? ''
+        modes.push(mode)
         return HttpResponse.json({
           documentType: 'cell',
           document: {
             fileType: 'xlsx',
-            key: 'uuid-excel-001',
+            key: 'sess-xlsx',
             url: 'http://localhost:8080/api/files/stream?key=uuid-excel-001',
             title: '계약서_v3.xlsx',
           },
           editorConfig: {
-            mode: 'edit',
+            mode,
             callbackUrl: 'http://localhost:8080/api/v1/onlyoffice/callback?key=uuid-excel-001',
           },
         })
@@ -89,15 +98,11 @@ describe('NasFiles', () => {
     fireEvent.click(screen.getByText('계약 증적'))
     await waitFor(() => expect(screen.getByText('계약서_v3.xlsx')).toBeInTheDocument())
 
-    const xlsxRow = screen.getByText('계약서_v3.xlsx').closest('tr')!
-    const editBtn = Array.from(xlsxRow.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === '편집',
-    )!
-    fireEvent.click(editBtn)
+    fireEvent.click(screen.getByRole('button', { name: '계약서_v3.xlsx' }))
+    await waitFor(() => expect(modes).toContain('view'))
 
-    await waitFor(() => {
-      expect(configCalled).toBe(true)
-    })
+    fireEvent.click(await screen.findByRole('button', { name: '편집하기' }))
+    await waitFor(() => expect(modes).toContain('edit'))
   })
 
   it('"새 파일 만들기" 클릭 시 모달이 열린다', async () => {

@@ -37,7 +37,7 @@ export const nasHandlers = [
 
   // 신규 파일 생성
   http.post('/api/v1/projects/:projectId/folders/:folderId/files', () => {
-    return HttpResponse.json({ fileKey: 'uuid-new-file-999' }, { status: 201 })
+    return HttpResponse.json({ fileKey: 'uuid-new-file-999', path: '/mnt/nas/가상사업/계약/새 파일.xlsx' }, { status: 201 })
   }),
 
   // 폴더 등록

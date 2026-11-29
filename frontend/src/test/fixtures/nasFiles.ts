@@ -26,6 +26,7 @@ export const filesFixture: NasFileInfo[] = [
     size: 24576,
     lastModified: '2026-11-15T10:30:00',
     extension: 'xlsx',
+    path: '/mnt/nas/가상사업/계약/계약서_v3.xlsx',
   },
   {
     name: '계약_최종.pdf',
@@ -33,6 +34,7 @@ export const filesFixture: NasFileInfo[] = [
     size: 512000,
     lastModified: '2026-11-14T15:00:00',
     extension: 'pdf',
+    path: '/mnt/nas/가상사업/계약/계약_최종.pdf',
   },
   {
     name: '검토의견서.hwp',
@@ -40,6 +42,7 @@ export const filesFixture: NasFileInfo[] = [
     size: 102400,
     lastModified: '2026-11-10T09:00:00',
     extension: 'hwp',
+    path: '/mnt/nas/가상사업/계약/검토의견서.hwp',
   },
 ]
 

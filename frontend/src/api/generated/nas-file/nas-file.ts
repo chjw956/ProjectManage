@@ -24,8 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CreateFile201,
   CreateFileRequest,
+  CreatedFileResponse,
   NasFileInfo,
   StreamFileParams
 } from '../openAPIDefinition.schemas';
@@ -152,7 +152,7 @@ export function useListFiles<TData = Awaited<ReturnType<typeof listFiles>>, TErr
 
 
 /**
- * @summary 신규 빈 파일 생성 → fileKey 반환
+ * @summary 신규 빈 파일 생성 → fileKey·NAS 경로 반환
  */
 export const createFile = (
     projectId: number,
@@ -162,7 +162,7 @@ export const createFile = (
 ) => {
 
 
-      return axiosInstance<CreateFile201>(
+      return axiosInstance<CreatedFileResponse>(
       {url: `/api/v1/projects/${projectId}/folders/${folderId}/files`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createFileRequest, signal
@@ -207,7 +207,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateFileMutationError = unknown
     export type CreateFileMutationVariables = {projectId: number;folderId: number;data: CreateFileRequest}
 
-    /** @summary 신규 빈 파일 생성 → fileKey 반환 */
+    /** @summary 신규 빈 파일 생성 → fileKey·NAS 경로 반환 */
 export const useCreateFile = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFile>>, TError,CreateFileMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient): UseMutationResult<

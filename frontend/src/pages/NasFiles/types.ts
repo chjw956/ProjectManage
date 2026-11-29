@@ -7,28 +7,14 @@ export interface ProjectFolderResponse {
   sortOrder: number
 }
 
+/** NAS 파일 정보 (백엔드 NasFileInfo). path = NAS 전체 경로 */
 export interface NasFileInfo {
   name: string
   fileKey: string
   size: number
   lastModified: string
   extension: string
-}
-
-export interface OnlyOfficeConfig {
-  documentType: string
-  document: {
-    fileType: string
-    key: string
-    url: string
-    title: string
-  }
-  editorConfig: {
-    mode: string
-    callbackUrl: string
-  }
-  /** 서버가 설정을 서명한 JWT. DocEditor 설정에 그대로 넘긴다 (비밀키 미설정 시 null) */
-  token?: string | null
+  path: string
 }
 
 export interface CreateFileRequest {

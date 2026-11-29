@@ -144,6 +144,11 @@ export interface CreateFileRequest {
   type: string;
 }
 
+export interface CreatedFileResponse {
+  fileKey?: string;
+  path?: string;
+}
+
 export interface EhrSyncRunResponse {
   runId?: number;
   startedAt?: string;
@@ -266,6 +271,11 @@ export interface NasFileInfo {
   size?: number;
   lastModified?: string;
   extension?: string;
+  path?: string;
+}
+
+export interface Customization {
+  forcesave?: boolean;
 }
 
 export interface Document {
@@ -275,9 +285,18 @@ export interface Document {
   title?: string;
 }
 
+export interface User {
+  id?: string;
+  name?: string;
+}
+
 export interface EditorConfig {
   mode?: string;
   callbackUrl?: string;
+  lang?: string;
+  region?: string;
+  user?: User;
+  customization?: Customization;
 }
 
 export interface OnlyOfficeConfigResponse {
@@ -310,8 +329,6 @@ export interface DeleteRequest {
   /** @minLength 1 */
   reason: string;
 }
-
-export type CreateFile201 = {[key: string]: string};
 
 export type OnlyOfficeCallbackParams = {
   key: string;

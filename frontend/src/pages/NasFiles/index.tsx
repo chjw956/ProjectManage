@@ -21,7 +21,8 @@ export function NasFilesPage() {
   const pid = Number(projectId)
 
   const [selectedFolder, setSelectedFolder] = useState<ProjectFolderResponse | null>(null)
-  const [viewingFile, setViewingFile] = useState<{ file: NasFileInfo; mode: 'view' | 'edit' } | null>(null)
+  // 파일은 기본 읽기 전용으로 열고, 뷰어의 "편집하기"로 편집 모드로 바꾼다. 새로 만든 파일만 바로 편집으로 연다
+  const [viewingFile, setViewingFile] = useState<{ file: NasFileInfo; initialMode: 'view' | 'edit' } | null>(null)
   const [showNewFileModal, setShowNewFileModal] = useState(false)
   const [showAddFolderForm, setShowAddFolderForm] = useState(false)
   const [newFolderLabel, setNewFolderLabel] = useState('')
@@ -51,8 +52,9 @@ export function NasFilesPage() {
             size: 0,
             lastModified: new Date().toISOString().replace('Z', '').substring(0, 19),
             extension: type,
+            path: data.path,
           }
-          setViewingFile({ file: newFileInfo, mode: 'edit' })
+          setViewingFile({ file: newFileInfo, initialMode: 'edit' })
         },
       },
     )
@@ -245,7 +247,6 @@ export function NasFilesPage() {
                         <th className="text-left px-6 py-2 text-xs font-medium text-slate-500 w-1/2">이름</th>
                         <th className="text-right px-4 py-2 text-xs font-medium text-slate-500">크기</th>
                         <th className="text-left px-4 py-2 text-xs font-medium text-slate-500">수정일</th>
-                        <th className="px-4 py-2 text-xs font-medium text-slate-500 text-center">작업</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -254,7 +255,13 @@ export function NasFilesPage() {
                           <td className="px-6 py-3">
                             <div className="flex items-center gap-2">
                               <FileIcon ext={file.extension} />
-                              <span className="text-slate-800">{file.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setViewingFile({ file, initialMode: 'view' })}
+                                className="text-left text-slate-800 hover:text-blue-600 hover:underline"
+                              >
+                                {file.name}
+                              </button>
                             </div>
                           </td>
                           <td className="px-4 py-3 text-right text-slate-500 text-xs">
@@ -262,24 +269,6 @@ export function NasFilesPage() {
                           </td>
                           <td className="px-4 py-3 text-slate-500 text-xs">
                             {formatDate(file.lastModified)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                onClick={() => setViewingFile({ file, mode: 'view' })}
-                                className="text-xs px-2 py-1 rounded text-blue-600 hover:bg-blue-50 transition-colors"
-                              >
-                                보기
-                              </button>
-                              {file.extension !== 'pdf' && (
-                                <button
-                                  onClick={() => setViewingFile({ file, mode: 'edit' })}
-                                  className="text-xs px-2 py-1 rounded text-slate-600 hover:bg-slate-100 transition-colors"
-                                >
-                                  편집
-                                </button>
-                              )}
-                            </div>
                           </td>
                         </tr>
                       ))}
@@ -304,7 +293,7 @@ export function NasFilesPage() {
       {viewingFile && (
         <FileViewer
           file={viewingFile.file}
-          mode={viewingFile.mode}
+          initialMode={viewingFile.initialMode}
           onClose={() => setViewingFile(null)}
         />
       )}
