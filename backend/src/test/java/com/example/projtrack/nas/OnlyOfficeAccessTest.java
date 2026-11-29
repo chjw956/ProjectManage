@@ -111,10 +111,11 @@ class OnlyOfficeAccessTest {
     }
 
     @Test
-    @DisplayName("stream: 로그인도 토큰도 없음 → 403")
+    @DisplayName("stream: 로그인도 토큰도 없음 → 401 + 로그인 요청(WWW-Authenticate), 브라우저가 자격 증명을 다시 보낼 수 있게")
     void streamAnonymous() throws Exception {
         mockMvc.perform(get("/api/files/stream").param("key", key))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().exists("WWW-Authenticate"));
     }
 
     // ----------------------------------------------------------------- 문서 서버 다운로드
@@ -334,7 +335,7 @@ class OnlyOfficeAccessTest {
     @Test
     @DisplayName("callback: 강제 저장(status 6) → 즉시 저장, 세션 유지 / 최종 저장(status 2) → 저장 후 세션 종료, 다음엔 새 키")
     void forcesaveThenFinalSave() throws Exception {
-        String docKey = sessions.keyFor(file);
+        String docKey = sessions.keyFor(file, true);    // 편집 세션
         URI url1 = URI.create("http://oo.internal:8081/cache/files/force.docx");
         URI url2 = URI.create("http://oo.internal:8081/cache/files/final.docx");
         when(downloader.download(url1)).thenReturn("forced".getBytes());
@@ -342,6 +343,7 @@ class OnlyOfficeAccessTest {
 
         postCallback(Map.of("key", docKey, "status", 6, "url", url1.toString()), 0);
         assertThat(Files.readString(file)).isEqualTo("forced");
+        // 강제 저장으로 파일이 바뀌어도 편집 세션 동안은 같은 키 (읽기로 들어온 사람도 같은 세션)
         assertThat(sessions.keyFor(file)).isEqualTo(docKey);
 
         postCallback(Map.of("key", docKey, "status", 2, "url", url2.toString()), 0);
@@ -386,6 +388,19 @@ class OnlyOfficeAccessTest {
 
         assertThat(files).filteredOn(f -> f.name().equals(file.getFileName().toString()))
             .singleElement().satisfies(f -> assertThat(f.path()).isEqualTo(file.toString()));
+    }
+
+    @Test
+    @DisplayName("callback: 저장본 다운로드 실패(시간 초과 등) → 500이 아닌 error 1, 파일 그대로, 세션 유지")
+    void downloadFailureReturnsError1() throws Exception {
+        String docKey = sessions.keyFor(file, true);
+        URI url = URI.create("http://oo.internal:8081/cache/files/gone.docx");
+        when(downloader.download(url)).thenThrow(new org.springframework.web.client.ResourceAccessException("timeout"));
+
+        postCallback(Map.of("key", docKey, "status", 2, "url", url.toString()), 1);
+
+        assertThat(Files.readString(file)).isEqualTo("original");
+        assertThat(sessions.isActive(file, docKey)).isTrue();
     }
 
     private void postCallback(Map<String, Object> claims, int expectedError) throws Exception {

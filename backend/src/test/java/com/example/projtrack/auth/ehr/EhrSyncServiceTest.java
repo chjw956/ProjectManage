@@ -56,6 +56,7 @@ class EhrSyncServiceTest {
     @Autowired ProjectMemberRepository memberRepo;
     @Autowired ProjectAccessChecker checker;
     @Autowired JdbcTemplate jdbc;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean EhrSyncRunRepository runRepoSpy;
     @Autowired Clock clock;
 
     String tag;
@@ -470,18 +471,63 @@ class EhrSyncServiceTest {
     }
 
     @Test
-    @DisplayName("퇴사 → 투입 예정(미래 투입일) 참여도 함께 종료")
+    @DisplayName("퇴사 → 투입 예정(미래 투입일) 참여는 이탈일 = 투입일로 끝내고 '투입 예정 취소'로 기록")
     void retireEndsFutureMembership() {
         AppUser u = syncedUser("FJ1", "D300", false);
         Project p = project("D100");
         ProjectMember future = member(p, u, "MEMBER");
-        future.setJoinedAt(today.plusMonths(1));
+        LocalDate joinAt = today.plusMonths(1);
+        future.setJoinedAt(joinAt);
         memberRepo.save(future);
         fake.update(no("FJ1"), e -> withStatus(e, RETIRED));
 
         sync.sync();
 
-        assertThat(memberRepo.findById(future.getMemberId()).orElseThrow().getLeftAt()).isEqualTo(today);
+        ProjectMember after = memberRepo.findById(future.getMemberId()).orElseThrow();
+        assertThat(after.getLeftAt()).isEqualTo(joinAt);
+        assertThat(after.getLeftAt()).isAfterOrEqualTo(after.getJoinedAt());
+        assertThat(memberEvents(p)).singleElement()
+            .satisfies(e -> assertThat((String) e.get("summary")).contains("투입 예정 취소").doesNotContain("참여 종료"));
+        // 투입일이 와도 권한은 없다
+        assertThat(memberRepo.findActiveByUserId(u.getUserId(), joinAt)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("같은 회차에 부서 이동 + 퇴사 → 회수만 하고 '권한 유지' 알림은 보내지 않음")
+    void deptChangeAndRetireSameRun() {
+        AppUser pm = syncedUser("DR1PM", "D100", false);
+        AppUser mover = syncedUser("DR1", "D300", false);
+        Project p = project("D100");
+        member(p, pm, "PM");
+        member(p, mover, "MEMBER");
+        fake.update(no("DR1"), e -> withStatus(withDept(e, "D400", "품질팀"), RETIRED));
+
+        var r = sync.sync();
+
+        assertThat(r.revokedCount()).isEqualTo(1);
+        assertThat(r.deptChangedCount()).isEqualTo(1);
+        assertThat(memberRepo.findActiveByUserId(mover.getUserId(), today)).isEmpty();
+        assertThat(notifications(p)).noneMatch(n -> "MEMBER_DEPT_CHANGED".equals(n.get("type")));
+        assertThat(changeTypes(mover)).contains("DEPT_CHANGED", "STATUS_CHANGED");
+    }
+
+    @Test
+    @DisplayName("동시 실행 충돌 직후 상대 실행이 이미 끝났으면 → 오류 대신 가장 최근 실행을 돌려줌")
+    void conflictAfterOtherRunFinished() {
+        // 직전에 끝난 실행
+        jdbc.update("INSERT INTO ehr_sync_run (started_at, finished_at, status, created_by, updated_by) "
+            + "VALUES (now(), now(), 'SUCCESS', 'other', 'other')");
+        // RUNNING 등록이 유일 인덱스 충돌로 실패하는 상황 (그 사이 상대 실행이 끝나 RUNNING 행은 없음)
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataIntegrityViolationException("uq_ehr_sync_run_single_running"))
+            .when(runRepoSpy).saveAndFlush(org.mockito.ArgumentMatchers.argThat(
+                (EhrSyncRun run) -> run != null && run.getRunId() == null && "RUNNING".equals(run.getStatus())));
+        try {
+            var r = sync.sync();
+            assertThat(r.status()).isEqualTo("SUCCESS");
+            assertThat(r.runId()).isNotNull();
+        } finally {
+            org.mockito.Mockito.reset(runRepoSpy);
+        }
     }
 
     @Test

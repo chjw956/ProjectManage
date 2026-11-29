@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 import java.io.IOException;
 import java.net.URI;
@@ -82,7 +83,7 @@ public class OnlyOfficeService {
 
         // document.key = 편집 세션 키 (같은 파일을 연 사람끼리 공유, 저장 완료 후 폐기)
         var document = new OnlyOfficeConfigResponse.Document(
-            ext, sessions.keyFor(entry.path()), callbackHost + "/api/files/stream?key=" + key, filename);
+            ext, sessions.keyFor(entry.path(), "edit".equals(mode)), callbackHost + "/api/files/stream?key=" + key, filename);
         var user = currentUser.currentAppUser()
             .map(u -> new OnlyOfficeConfigResponse.User(u.getUsername(), u.getDisplayName()))
             .orElse(null);
@@ -213,7 +214,14 @@ public class OnlyOfficeService {
         }
         nasService.validatePath(entry.path().toString());
 
-        byte[] bytes = downloader.download(uri);
+        byte[] bytes;
+        try {
+            bytes = downloader.download(uri);
+        } catch (RestClientException e) {
+            // 시간 초과·4xx·5xx: 500 대신 {"error":1}로 응답해 문서 서버가 실패로 인식하게 한다
+            log.warn("OnlyOffice 저장본 다운로드 실패: {} ({})", uri, e.getMessage());
+            return false;
+        }
         if (bytes == null) {
             return false;
         }

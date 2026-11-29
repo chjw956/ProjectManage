@@ -13,4 +13,6 @@ public interface EhrSyncRunRepository extends JpaRepository<EhrSyncRun, Long> {
     Optional<EhrSyncRun> findFirstByStatusOrderByStartedAtDesc(String status);
 
     List<EhrSyncRun> findTop20ByOrderByStartedAtDesc();
+
+    Optional<EhrSyncRun> findFirstByOrderByStartedAtDesc();
 }

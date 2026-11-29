@@ -461,7 +461,7 @@ e-HR 동기화가 만든 앱 내 알림. 본인 알림만 조회·처리한다.
 
 | 호출자 | 경로 | 검사 |
 |------|------|------|
-| 브라우저 | `GET /api/files/stream?key=` | 키가 속한 사업 조회 권한 (`403`) |
+| 브라우저 | `GET /api/files/stream?key=` | 키가 속한 사업 조회 권한 (`403`). 자격 증명이 없으면 `401` + `WWW-Authenticate` (Bearer 토큰이 있는 문서 서버 요청만 인증 없이 통과) |
 | 브라우저 | `GET /api/v1/onlyoffice/config?key=&mode=view\|edit` | `view` → 조회 권한, `edit` → 쓰기 권한. 응답에 설정 전체를 서명한 `token`(JWT) 포함 |
 | OnlyOffice 서버 | `GET /api/files/stream?key=` | `Authorization: Bearer <JWT>` 서명 검증 (키 조회보다 먼저 → 실패는 항상 `403`). 서명된 `url`이 있어야 하고 그 URL의 `key` 파라미터가 요청 키와 **정확히** 같아야 한다. 브라우저용 설정 토큰은 쓸 수 없다 |
 | OnlyOffice 서버 | `POST /api/v1/onlyoffice/callback?key=` | 본문 `token` 또는 `Authorization` JWT 서명 검증. 서명된 값만 사용, `key` 일치. 다운로드 URL 호스트는 `onlyoffice.allowed-download-hosts`에 있어야 한다 (비어 있으면 `onlyoffice.server-url`의 호스트만). 실패 시 `{"error": 1}` |
@@ -492,7 +492,7 @@ e-HR 동기화가 만든 앱 내 알림. 본인 알림만 조회·처리한다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
-| `document.key` | string | **편집 세션 키** (파일 키와 다름). 같은 파일을 연 사람끼리 공유하고, 최종 저장(2)·변경 없이 닫힘(4) 콜백 뒤 폐기된다. 다음에 열면 새 키 |
+| `document.key` | string | **세션 키** (파일 키와 다름). 편집 세션은 저장으로 파일이 바뀌어도 유지되고 같은 파일을 연 사람끼리 공유하며, 최종 저장(2)·변경 없이 닫힘(4) 콜백 뒤 폐기된다. 읽기 전용 세션은 파일 상태(수정 시각·크기)에 묶여, NAS에서 파일이 바뀌면 다음에 열 때 새 키를 받는다 |
 | `editorConfig.lang` / `region` | string | 편집기 언어 `ko`, 날짜·숫자 형식 `ko-KR` |
 | `editorConfig.user` | object \| null | 편집기에 표시할 사용자 (`id` = 로그인 계정, `name` = 표시 이름) |
 | `editorConfig.customization.forcesave` | boolean | `true`: 저장 버튼(Ctrl+S)을 누르면 즉시 NAS 파일에 저장 |
@@ -507,6 +507,8 @@ e-HR 동기화가 만든 앱 내 알림. 본인 알림만 조회·처리한다.
 | 4 | 변경 없이 닫음 | 세션 종료 |
 | 6 | 강제 저장 (저장 버튼) | 저장본을 받아 NAS에 쓰고 세션 유지 |
 | 3, 7 | 저장 오류 | 경고 로그 |
+
+- 저장본 다운로드가 실패하면(시간 초과·4xx·5xx) `{"error": 1}`을 돌려주고 세션은 유지한다.
 
 - 서명된 `key`가 그 파일의 **현재 세션 키**여야 한다. 끝난 세션이나 다른 파일의 키는 `{"error": 1}`.
 - 콜백마다 `fileKey`·`status`를 INFO 로그로 남긴다.

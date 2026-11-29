@@ -1,5 +1,6 @@
 package com.example.projtrack.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,8 +36,12 @@ public class SecurityConfig {
      * local 외 프로필: springdoc·actuator health는 공개, 나머지는 인증 필요.
      * X-Dev-User 헤더를 읽는 필터가 없으므로 헤더는 무시된다.
      *
-     * <p>OnlyOffice 문서 서버가 호출하는 두 경로는 사용자 세션이 없으므로 Spring Security 인증을 열고,
-     * 애플리케이션에서 검사한다: 사용자 요청은 사업 권한, 문서 서버 요청은 JWT 서명.</p>
+     * <p>OnlyOffice 문서 서버 요청은 사용자 세션이 없으므로 Spring Security 인증을 열고 애플리케이션에서 JWT 서명을 검사한다.</p>
+     * <ul>
+     *   <li>저장 콜백: 문서 서버만 호출하므로 항상 열어 둔다</li>
+     *   <li>파일 스트리밍: <b>Bearer 토큰이 있는 요청(문서 서버)만</b> 연다. 브라우저 요청은 그대로 인증을 요구해
+     *       자격 증명이 없으면 401 + 로그인 요청(WWW-Authenticate)을 받는다 (PDF 미리보기 iframe)</li>
+     * </ul>
      * TODO: AD/LDAP SSO로 교체 예정.
      */
     @Bean
@@ -50,12 +55,19 @@ public class SecurityConfig {
                     "/swagger-ui/**",
                     "/swagger-ui.html",
                     "/actuator/health",
-                    "/api/files/stream",
                     "/api/v1/onlyoffice/callback"
                 ).permitAll()
+                .requestMatchers(SecurityConfig::isDocumentServerStream).permitAll()
                 .anyRequest().authenticated()
             )
             .httpBasic(Customizer.withDefaults());
         return http.build();
+    }
+
+    /** /api/files/stream + Authorization: Bearer → 문서 서버 요청 (서명 검증은 OnlyOfficeService) */
+    static boolean isDocumentServerStream(HttpServletRequest request) {
+        String auth = request.getHeader("Authorization");
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return "/api/files/stream".equals(path) && auth != null && auth.startsWith("Bearer ");
     }
 }

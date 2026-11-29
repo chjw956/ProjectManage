@@ -97,8 +97,11 @@ public class EhrSyncService {
             });
         } catch (DataIntegrityViolationException e) {
             log.warn("e-HR 동기화 건너뜀: 실행 중인 동기화가 있음");
+            // 충돌 직후 상대 실행이 끝났을 수 있다 → RUNNING이 없으면 가장 최근 실행을 돌려준다
             return tx.execute(s -> runRepo.findFirstByStatusOrderByStartedAtDesc("RUNNING")
-                .map(EhrSyncRunResponse::of).orElseThrow());
+                .or(runRepo::findFirstByOrderByStartedAtDesc)
+                .map(EhrSyncRunResponse::of)
+                .orElseThrow(() -> new IllegalStateException("동기화 실행 기록을 찾을 수 없습니다")));
         }
 
         // 이후 어떤 예외가 나도 RUNNING으로 남기지 않는다 (남으면 6시간 동안 동기화가 막힌다)
@@ -251,18 +254,23 @@ public class EhrSyncService {
         }
 
         Outcome o = new Outcome(false, true, false, false);
-        if (!Objects.equals(before.deptCode(), after.deptCode())) {
-            log(runId, u, "DEPT_CHANGED", before, after);
-            notifyDeptChange(u, oldDeptName, u.getDept(), today);
-            o = o.withDeptChanged();
-        }
+        // 재직상태를 먼저 처리한다: 같은 회차에 부서 이동 + 퇴사가 오면 "권한 유지" 알림을 보내면 안 된다
+        boolean revoked = false;
         if (!Objects.equals(before.status(), after.status())) {
             log(runId, u, "STATUS_CHANGED", before, after);
             if ("ACTIVE".equals(before.status()) && !"ACTIVE".equals(after.status())) {
                 revoke(u, before.status(), after.status(), today);
                 o = o.withRevoked();
+                revoked = true;
             }
             // 복직(→ ACTIVE)은 참여를 되살리지 않는다 (D4)
+        }
+        if (!Objects.equals(before.deptCode(), after.deptCode())) {
+            log(runId, u, "DEPT_CHANGED", before, after);
+            if (!revoked) {
+                notifyDeptChange(u, oldDeptName, u.getDept(), today);
+            }
+            o = o.withDeptChanged();
         }
         if (!Objects.equals(before.positionCode(), after.positionCode()) || before.deptHead() != after.deptHead()) {
             log(runId, u, "POSITION_CHANGED", before, after);
@@ -307,11 +315,16 @@ public class EhrSyncService {
         for (ProjectMember m : memberRepo.findNotEndedByUserId(u.getUserId(), today)) {
             Project p = m.getProject();
             Map<String, Object> before = memberState(u, m);
-            m.setLeftAt(today);
+            // 아직 투입 전이면 이탈일 = 투입일(기간 0)로 두고 "투입 예정 취소"로 남긴다 (left_at < joined_at 방지)
+            boolean notStarted = m.getJoinedAt() != null && m.getJoinedAt().isAfter(today);
+            m.setLeftAt(notStarted ? m.getJoinedAt() : today);
             memberRepo.saveAndFlush(m);
             historyRecorder.recordAuto(p.getProjectId(), "MEMBER_CHANGED",
-                u.getDisplayName() + " 참여 종료 (e-HR: " + label + ")",
+                u.getDisplayName() + (notStarted ? " 투입 예정 취소" : " 참여 종료") + " (e-HR: " + label + ")",
                 before, memberState(u, m), reason, "MEMBER", m.getMemberId());
+            if (notStarted) {
+                continue;   // 시작 전 참여는 PM 공백 판정 대상이 아니다
+            }
 
             if ("PM".equals(m.getRole())
                     && memberRepo.findActiveByProjectAndRole(p.getProjectId(), "PM", today).isEmpty()) {
