@@ -116,6 +116,20 @@ class ProjectAccessCheckerTest {
     }
 
     @Test
+    @DisplayName("투입일이 미래인 참여자 → 아직 거부 (기밀 사업 포함)")
+    void futureMemberDenied() {
+        AppUser future = activeUser(em, "future", "D300");
+        var m = member(em, secret, future, "PM");
+        m.setJoinedAt(LocalDate.now().plusYears(1));
+        em.flush();
+        loginAs(future);
+        assertThatThrownBy(() -> checker.checkRead(secret.getProjectId()))
+            .isInstanceOf(AccessDeniedException.class);
+        assertThat(checker.scopeOf(List.of(secret)))
+            .containsEntry(secret.getProjectId(), ProjectScope.NONE);
+    }
+
+    @Test
     @DisplayName("APPROVER → 조회는 되지만 쓰기는 거부")
     void approverReadOnly() {
         AppUser approver = activeUser(em, "approver", "D300");

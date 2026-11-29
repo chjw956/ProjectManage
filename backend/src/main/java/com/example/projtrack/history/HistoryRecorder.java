@@ -33,6 +33,8 @@ public class HistoryRecorder {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
+    static final String SYSTEM_AUTHOR = "system";
+
     /**
      * @param projectId   소속 사업 ID
      * @param type        이벤트 유형 (SCHEDULE_CHANGED, STATUS_CHANGED, …)
@@ -46,23 +48,24 @@ public class HistoryRecorder {
     public void record(Long projectId, String type, String summary,
                        Object before, Object after,
                        String reason, String refType, Long refEntityId) {
-        save(projectId, type, summary, before, after, reason, refType, refEntityId, "MANUAL");
+        save(projectId, type, summary, before, after, reason, refType, refEntityId, "MANUAL", currentUser());
     }
 
     /**
      * 시스템이 자동으로 만든 변경(e-HR 동기화 등) 기록. {@code source = AUTO}.
      * 자동 변경도 사유를 반드시 넘긴다 (예: "e-HR 재직상태 변경: ACTIVE → RETIRED").
+     * 작성자는 항상 {@code system}이다. 관리자가 수동으로 실행해도 그 관리자가 변경한 것처럼 남기지 않는다.
      */
     public void recordAuto(Long projectId, String type, String summary,
                            Object before, Object after,
                            String reason, String refType, Long refEntityId) {
         Objects.requireNonNull(reason, "자동 기록도 사유가 필요합니다");
-        save(projectId, type, summary, before, after, reason, refType, refEntityId, "AUTO");
+        save(projectId, type, summary, before, after, reason, refType, refEntityId, "AUTO", SYSTEM_AUTHOR);
     }
 
     private void save(Long projectId, String type, String summary,
                       Object before, Object after,
-                      String reason, String refType, Long refEntityId, String source) {
+                      String reason, String refType, Long refEntityId, String source, String author) {
         String beforeJson = toJson(before);
         String afterJson  = toJson(after);
 
@@ -82,7 +85,7 @@ public class HistoryRecorder {
         event.setRefType(refType);
         event.setRefEntityId(refEntityId);
         event.setSource(source);
-        event.setAuthor(currentUser());
+        event.setAuthor(author);
         eventRepo.save(event);
     }
 

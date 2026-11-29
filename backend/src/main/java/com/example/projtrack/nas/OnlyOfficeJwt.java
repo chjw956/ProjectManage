@@ -10,7 +10,9 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -20,7 +22,8 @@ import java.util.Optional;
  * <ul>
  *   <li>비밀키가 없거나 32바이트 미만이면 비활성: 서명하지 않고, 검증은 항상 실패(fail-closed)</li>
  *   <li>alg는 HS256만 허용 ("none" 등 거부)</li>
- *   <li>exp가 있으면 만료를 확인한다</li>
+ *   <li>서명하는 모든 토큰에 iat·exp를 넣고, 검증 시 <b>exp가 없거나 지난 토큰은 거부</b>한다
+ *       (OnlyOffice 문서 서버가 보내는 토큰에도 exp가 들어 있다: services.CoAuthoring.token.outbox.expires)</li>
  * </ul>
  */
 @Slf4j
@@ -53,11 +56,28 @@ public class OnlyOfficeJwt {
         return secret != null;
     }
 
-    /** 페이로드를 서명한 토큰. 비활성이면 empty. */
+    /** 기본 유효 시간 (테스트·짧은 용도). */
+    public static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
+
+    /** 페이로드를 서명한 토큰 (유효 시간 {@link #DEFAULT_TTL}). 비활성이면 empty. */
     public Optional<String> sign(Object payload) {
+        return sign(payload, DEFAULT_TTL);
+    }
+
+    /**
+     * 페이로드에 iat·exp를 더해 서명한다. 페이로드에 exp가 이미 있으면 그 값을 쓴다.
+     * 비활성이면 empty.
+     */
+    public Optional<String> sign(Object payload, Duration ttl) {
         if (!enabled()) return Optional.empty();
+        Map<String, Object> claims = new LinkedHashMap<>(
+            objectMapper.convertValue(payload, new TypeReference<Map<String, Object>>() {}));
+        long now = clock.instant().getEpochSecond();
+        claims.putIfAbsent("iat", now);
+        claims.putIfAbsent("exp", now + ttl.toSeconds());
+
         String header = ENC.encodeToString(HEADER_JSON.getBytes(StandardCharsets.UTF_8));
-        String body = ENC.encodeToString(objectMapper.writeValueAsBytes(payload));
+        String body = ENC.encodeToString(objectMapper.writeValueAsBytes(claims));
         String signingInput = header + "." + body;
         return Optional.of(signingInput + "." + ENC.encodeToString(hmac(signingInput)));
     }
@@ -78,8 +98,9 @@ public class OnlyOfficeJwt {
             if (!MessageDigest.isEqual(expected, DEC.decode(parts[2]))) return Optional.empty();
 
             Map<String, Object> claims = readMap(DEC.decode(parts[1]));
-            if (claims.get("exp") instanceof Number exp
-                    && exp.longValue() < clock.instant().getEpochSecond()) {
+            // exp 필수: 만료 없는 토큰은 유출되면 비밀키를 바꿀 때까지 계속 쓸 수 있다
+            if (!(claims.get("exp") instanceof Number exp)
+                    || exp.longValue() < clock.instant().getEpochSecond()) {
                 return Optional.empty();
             }
             if (claims.get("payload") instanceof Map<?, ?> inner) {

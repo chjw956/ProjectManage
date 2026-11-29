@@ -119,7 +119,7 @@ public class NasService {
                     String ext = getExtension(p.getFileName().toString());
                     long size = fileSize(p);
                     String modified = fileModified(p);
-                    return new NasFileInfo(p.getFileName().toString(), key, size, modified, ext);
+                    return new NasFileInfo(p.getFileName().toString(), key, size, modified, ext, p.toString());
                 })
                 .toList();
         } catch (IOException e) {
@@ -132,7 +132,7 @@ public class NasService {
     // -------------------------------------------------------------------------
 
     @Transactional(readOnly = true)
-    public String createNewFile(Long projectId, Long folderId, String name, String type) {
+    public CreatedFileResponse createNewFile(Long projectId, Long folderId, String name, String type) {
         accessChecker.checkWrite(projectId);
 
         ProjectFolder folder = folderRepo.findByFolderIdAndProjectProjectId(folderId, projectId)
@@ -160,7 +160,7 @@ public class NasService {
             throw new RuntimeException("Failed to create file: " + target, e);
         }
 
-        return registry.register(projectId, target);
+        return new CreatedFileResponse(registry.register(projectId, target), target.toString());
     }
 
     // -------------------------------------------------------------------------

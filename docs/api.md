@@ -463,11 +463,59 @@ e-HR 동기화가 만든 앱 내 알림. 본인 알림만 조회·처리한다.
 |------|------|------|
 | 브라우저 | `GET /api/files/stream?key=` | 키가 속한 사업 조회 권한 (`403`) |
 | 브라우저 | `GET /api/v1/onlyoffice/config?key=&mode=view\|edit` | `view` → 조회 권한, `edit` → 쓰기 권한. 응답에 설정 전체를 서명한 `token`(JWT) 포함 |
-| OnlyOffice 서버 | `GET /api/files/stream?key=` | `Authorization: Bearer <JWT>` 서명 검증 |
-| OnlyOffice 서버 | `POST /api/v1/onlyoffice/callback?key=` | 본문 `token` 또는 `Authorization` JWT 서명 검증. 서명된 값만 사용, `key` 일치, 다운로드 URL은 `onlyoffice.server-url` 호스트만 허용. 실패 시 `{"error": 1}` |
+| OnlyOffice 서버 | `GET /api/files/stream?key=` | `Authorization: Bearer <JWT>` 서명 검증 (키 조회보다 먼저 → 실패는 항상 `403`). 서명된 `url`이 있어야 하고 그 URL의 `key` 파라미터가 요청 키와 **정확히** 같아야 한다. 브라우저용 설정 토큰은 쓸 수 없다 |
+| OnlyOffice 서버 | `POST /api/v1/onlyoffice/callback?key=` | 본문 `token` 또는 `Authorization` JWT 서명 검증. 서명된 값만 사용, `key` 일치. 다운로드 URL 호스트는 `onlyoffice.allowed-download-hosts`에 있어야 한다 (비어 있으면 `onlyoffice.server-url`의 호스트만). 실패 시 `{"error": 1}` |
 
-`GET /api/v1/onlyoffice/config` 응답에 추가되는 필드:
+**JWT 규칙 (HS256, 비밀키 `onlyoffice.jwt-secret` = 문서 서버 `JWT_SECRET`)**
+
+- 모든 토큰은 `exp`가 있어야 한다. `exp`가 없거나 지난 토큰은 거부한다. 문서 서버가 보내는 토큰에도 `exp`가 들어 있다.
+- 백엔드가 서명하는 설정 토큰(`config.token`)은 `iat`·`exp`를 넣고 8시간 유효하다.
+- 비밀키가 없거나 32바이트 미만이면 문서 서버 요청을 모두 거부한다 (fail-closed).
+
+### GET /api/v1/onlyoffice/config 응답
+
+```json
+{
+  "documentType": "cell",
+  "document": { "fileType": "xlsx", "key": "3f9c0e…", "url": "http://host.docker.internal:8080/api/files/stream?key=<fileKey>", "title": "계약서 초안.xlsx" },
+  "editorConfig": {
+    "mode": "edit",
+    "callbackUrl": "http://host.docker.internal:8080/api/v1/onlyoffice/callback?key=<fileKey>",
+    "lang": "ko",
+    "region": "ko-KR",
+    "user": { "id": "kminj", "name": "김민준" },
+    "customization": { "forcesave": true }
+  },
+  "token": "<JWT>"
+}
+```
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
-| `token` | string \| null | OnlyOffice `DocEditor` 설정에 그대로 넘기는 JWT. 서버에 비밀키가 없으면 null |
+| `document.key` | string | **편집 세션 키** (파일 키와 다름). 같은 파일을 연 사람끼리 공유하고, 최종 저장(2)·변경 없이 닫힘(4) 콜백 뒤 폐기된다. 다음에 열면 새 키 |
+| `editorConfig.lang` / `region` | string | 편집기 언어 `ko`, 날짜·숫자 형식 `ko-KR` |
+| `editorConfig.user` | object \| null | 편집기에 표시할 사용자 (`id` = 로그인 계정, `name` = 표시 이름) |
+| `editorConfig.customization.forcesave` | boolean | `true`: 저장 버튼(Ctrl+S)을 누르면 즉시 NAS 파일에 저장 |
+| `token` | string \| null | 위 설정 전체를 서명한 JWT. `DocEditor` 설정에 그대로 넘긴다. 서버에 비밀키가 없으면 null |
+
+### POST /api/v1/onlyoffice/callback 처리 (status)
+
+| status | 의미 | 처리 |
+|------|------|------|
+| 1 | 편집 중 | 없음 |
+| 2 | 모두 닫음, 저장 준비 | 저장본을 받아 NAS에 쓰고 세션 종료 |
+| 4 | 변경 없이 닫음 | 세션 종료 |
+| 6 | 강제 저장 (저장 버튼) | 저장본을 받아 NAS에 쓰고 세션 유지 |
+| 3, 7 | 저장 오류 | 경고 로그 |
+
+- 서명된 `key`가 그 파일의 **현재 세션 키**여야 한다. 끝난 세션이나 다른 파일의 키는 `{"error": 1}`.
+- 콜백마다 `fileKey`·`status`를 INFO 로그로 남긴다.
+- 세션 키와 파일 키는 서버 메모리에 있다. 편집 중 백엔드가 재시작되면 그 세션의 저장은 거부된다 → 편집기를 닫고 목록에서 다시 연다.
+
+### NAS 파일 응답의 경로
+
+- `GET /api/v1/projects/{projectId}/folders/{folderId}/files` 항목과 `POST …/files`(신규 파일) 응답에 `path`(NAS 전체 경로)가 있다. 편집기 상단에 표시·복사용.
+
+```json
+{ "fileKey": "df2a0bcc-…", "path": "/tmp/nas-mock/erp/contract/계약서 초안.xlsx" }
+```

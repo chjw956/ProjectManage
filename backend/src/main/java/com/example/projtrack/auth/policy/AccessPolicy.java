@@ -18,11 +18,11 @@ public final class AccessPolicy {
 
     private AccessPolicy() {}
 
-    /** 활성 참여 역할: left_at이 없거나 오늘보다 뒤인 행. */
+    /** 활성 참여 역할: 투입일이 지났고(당일 포함) left_at이 없거나 오늘보다 뒤인 행. */
     public static Set<String> activeRoles(Collection<MemberPeriod> memberships, LocalDate today) {
         Set<String> roles = new LinkedHashSet<>();
         for (MemberPeriod m : memberships) {
-            if (m.leftAt() == null || m.leftAt().isAfter(today)) {
+            if (m.activeOn(today)) {
                 roles.add(m.role());
             }
         }

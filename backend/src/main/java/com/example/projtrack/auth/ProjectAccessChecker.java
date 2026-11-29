@@ -136,7 +136,7 @@ public class ProjectAccessChecker {
     }
 
     private static MemberPeriod period(ProjectMember m) {
-        return new MemberPeriod(m.getRole(), m.getLeftAt());
+        return new MemberPeriod(m.getRole(), m.getJoinedAt(), m.getLeftAt());
     }
 
     private static AccessDeniedException denied(Long projectId) {

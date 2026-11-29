@@ -71,6 +71,33 @@ class OnlyOfficeJwtTest {
     }
 
     @Test
+    @DisplayName("서명하면 iat·exp가 들어간다 (기본 5분, 지정한 유효 시간)")
+    void signAddsExpiry() {
+        var j = jwt(SECRET);
+        long now = CLOCK.instant().getEpochSecond();
+        assertThat(j.verify(j.sign(Map.of("key", "k1")).orElseThrow()))
+            .hasValueSatisfying(c -> {
+                assertThat(((Number) c.get("iat")).longValue()).isEqualTo(now);
+                assertThat(((Number) c.get("exp")).longValue()).isEqualTo(now + 300);
+            });
+        assertThat(j.verify(j.sign(Map.of("key", "k1"), java.time.Duration.ofHours(8)).orElseThrow()))
+            .hasValueSatisfying(c -> assertThat(((Number) c.get("exp")).longValue()).isEqualTo(now + 8 * 3600));
+    }
+
+    @Test
+    @DisplayName("exp가 없는 토큰 → 서명이 맞아도 거부")
+    void missingExpRejected() throws Exception {
+        var enc = Base64.getUrlEncoder().withoutPadding();
+        String input = enc.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8))
+            + "." + enc.encodeToString("{\"key\":\"k1\"}".getBytes(StandardCharsets.UTF_8));
+        var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String token = input + "." + enc.encodeToString(mac.doFinal(input.getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(jwt(SECRET).verify(token)).isEmpty();
+    }
+
+    @Test
     @DisplayName("{payload: {...}}로 감싼 헤더 토큰 → 안쪽 클레임 반환")
     void unwrapsPayload() {
         var j = jwt(SECRET);

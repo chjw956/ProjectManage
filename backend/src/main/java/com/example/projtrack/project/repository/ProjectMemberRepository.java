@@ -20,16 +20,25 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Lo
     @Query("select m from ProjectMember m join fetch m.project where m.userId = :userId")
     List<ProjectMember> findByUserIdWithProject(Long userId);
 
-    /** 활성 참여: left_at이 없거나 오늘보다 뒤 */
+    /** 활성 참여: 투입일이 지났고(당일 포함) left_at이 없거나 오늘보다 뒤 (AccessPolicy.activeRoles와 같은 기준) */
+    @Query("""
+        select m from ProjectMember m join fetch m.project
+        where m.userId = :userId and m.joinedAt <= :today
+          and (m.leftAt is null or m.leftAt > :today)
+        """)
+    List<ProjectMember> findActiveByUserId(Long userId, LocalDate today);
+
+    /** 끝나지 않은 참여: left_at이 없거나 오늘보다 뒤 (투입 예정 포함). 권한 회수 대상 */
     @Query("""
         select m from ProjectMember m join fetch m.project
         where m.userId = :userId and (m.leftAt is null or m.leftAt > :today)
         """)
-    List<ProjectMember> findActiveByUserId(Long userId, LocalDate today);
+    List<ProjectMember> findNotEndedByUserId(Long userId, LocalDate today);
 
     @Query("""
         select m from ProjectMember m
         where m.project.projectId = :projectId and m.role = :role
+          and m.joinedAt <= :today
           and (m.leftAt is null or m.leftAt > :today)
         """)
     List<ProjectMember> findActiveByProjectAndRole(Long projectId, String role, LocalDate today);

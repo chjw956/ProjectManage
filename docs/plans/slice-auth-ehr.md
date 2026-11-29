@@ -403,4 +403,26 @@ onlyoffice:
 - 저장 콜백의 다운로드 호스트 허용 목록: `onlyoffice.allowed-download-hosts` (비우면 `server-url`의 호스트만).
 - `compose.yaml`은 `JWT_SECRET=${ONLYOFFICE_JWT_SECRET:-}`로 두었다. 값이 없어도 postgres만 띄우는 명령은 깨지지 않지만, 문서 편집은 비밀키를 설정해야 동작한다(fail-closed).
 - `ProjectService.listProjects()`(사용하지 않던 전체 조회) 삭제.
-- NasFiles 화면의 `OnlyOfficeConfig` 타입은 기존처럼 손으로 쓴 타입(`pages/NasFiles/types.ts`)이다. 생성 타입(`OnlyOfficeConfigResponse`)으로 바꾸는 것은 별도 정리 과제.
+
+### 코드 리뷰 반영 (2026-11-29)
+
+| # | 문제 | 조치 |
+| --- | --- | --- |
+| 1 | 브라우저 설정 토큰으로 다른 파일(기밀 사업 포함) 스트리밍 가능 | 문서 서버 다운로드는 서명된 `url`의 `key`가 요청 키와 정확히 같을 때만 허용 (설정 토큰·접두사 일치 거부) |
+| 2 | `exp` 없는 토큰이 영구 유효 | 서명 시 `iat`·`exp` 추가 (설정 토큰 8시간), 검증 시 `exp` 필수 |
+| 3 | 조회 이후 예외 시 RUNNING으로 남아 6시간 동안 동기화 차단 | 조회 이후 전 단계를 감싸 FAILED로 종료, 6시간 지난 RUNNING은 FAILED로 정리 |
+| 4 | 배치·수동 실행 동시 진입 | V5: `status = 'RUNNING'` 부분 유일 인덱스. 충돌 시 실행 중인 회차를 돌려주고 건너뜀 |
+| 5 | 투입일이 미래인 참여자에게 즉시 권한 | `MemberPeriod.joinedAt` 추가, 활성 = 투입일 ≤ 오늘 < 이탈일. 퇴사 회수는 투입 예정 참여도 종료 |
+| 6 | 인증 없이 키 존재 여부 확인 가능 (404/403 차이) | 토큰 검증을 키 조회보다 먼저 |
+| 7 | 관리자 수동 실행 시 자동 이벤트 작성자가 관리자 | `recordAuto` 작성자를 항상 `system`으로 |
+| 8 | api.md에 `allowed-download-hosts` 누락 | api.md JWT 규칙·허용 호스트 추가 |
+| 9 | 프론트 OnlyOffice 설정 타입을 손으로 작성 | 생성 타입 `OnlyOfficeConfigResponse`·생성 클라이언트 `getConfig` 사용 |
+| 10 | 스트리밍 호출자 분기가 컨트롤러에 있음 | `OnlyOfficeService.resolveStreamPath`로 이동 |
+
+### OnlyOffice 저장 문제·화면 개선 (2026-11-29)
+
+- 원인: 강제 저장이 꺼져 있어 저장 버튼(Ctrl+S)이 파일에 쓰지 않았고(닫은 뒤 약 10초 후에만 저장), `document.key`를 파일 키로 다시 써서 저장 전 캐시가 뜰 수 있었다.
+- 조치: `customization.forcesave = true` + status 6 저장, 편집 세션 키(`DocumentSessions`), 콜백 status별 처리·INFO 로그.
+- 편집기: 한국어(`ko`, `ko-KR`), 로그인 사용자 이름 표시. 모두 서명된 설정에 포함.
+- 화면: 파일 이름을 누르면 읽기 전용으로 열고, 상단 "편집하기"로 편집 모드 전환. 편집 권한이 없으면(403) 읽기 전용 유지 + 안내. 상단에 NAS 경로와 복사 버튼(`NasFileInfo.path`, 신규 파일 응답 `path`).
+- 테스트: 백엔드 204건, 프론트 107건 통과.

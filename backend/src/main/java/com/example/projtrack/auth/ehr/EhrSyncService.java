@@ -12,6 +12,7 @@ import com.example.projtrack.project.domain.ProjectMember;
 import com.example.projtrack.project.repository.ProjectMemberRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -40,7 +41,7 @@ import java.util.stream.Collectors;
 @Service
 public class EhrSyncService {
 
-    /** RUNNING 판정 창 (시간). 이보다 오래된 RUNNING은 비정상 종료로 보고 무시한다. */
+    /** RUNNING 판정 창 (시간). 이보다 오래된 RUNNING은 비정상 종료로 보고 FAILED 처리한다. */
     private static final int RUNNING_WINDOW_HOURS = 6;
 
     private final ObjectProvider<EhrClient> clientProvider;
@@ -84,21 +85,42 @@ public class EhrSyncService {
     public EhrSyncRunResponse sync() {
         OffsetDateTime now = OffsetDateTime.now(clock);
 
-        var running = tx.execute(s -> runRepo.existsByStatusAndStartedAtAfter("RUNNING",
-            now.minusHours(RUNNING_WINDOW_HOURS)));
-        if (Boolean.TRUE.equals(running)) {
+        // 0. RUNNING 등록. DB 부분 유일 인덱스(V5)가 동시 실행을 막는다
+        Long runId;
+        try {
+            runId = tx.execute(s -> {
+                closeStaleRuns(now);
+                EhrSyncRun r = new EhrSyncRun();
+                r.setStartedAt(now);
+                r.setStatus("RUNNING");
+                return runRepo.saveAndFlush(r).getRunId();
+            });
+        } catch (DataIntegrityViolationException e) {
             log.warn("e-HR 동기화 건너뜀: 실행 중인 동기화가 있음");
             return tx.execute(s -> runRepo.findFirstByStatusOrderByStartedAtDesc("RUNNING")
                 .map(EhrSyncRunResponse::of).orElseThrow());
         }
 
-        Long runId = tx.execute(s -> {
-            EhrSyncRun r = new EhrSyncRun();
-            r.setStartedAt(now);
-            r.setStatus("RUNNING");
-            return runRepo.save(r).getRunId();
-        });
+        // 이후 어떤 예외가 나도 RUNNING으로 남기지 않는다 (남으면 6시간 동안 동기화가 막힌다)
+        try {
+            return run(runId);
+        } catch (RuntimeException e) {
+            log.error("e-HR 동기화 중 오류", e);
+            return finish(runId, "FAILED", null, "동기화 중 오류: " + e.getMessage());
+        }
+    }
 
+    /** 6시간이 지난 RUNNING은 비정상 종료로 보고 FAILED 처리한다. */
+    private void closeStaleRuns(OffsetDateTime now) {
+        for (EhrSyncRun stale : runRepo.findByStatusAndStartedAtBefore("RUNNING", now.minusHours(RUNNING_WINDOW_HOURS))) {
+            stale.setStatus("FAILED");
+            stale.setFinishedAt(now);
+            stale.setMessage("비정상 종료로 처리 (" + RUNNING_WINDOW_HOURS + "시간 초과)");
+            runRepo.saveAndFlush(stale);
+        }
+    }
+
+    private EhrSyncRunResponse run(Long runId) {
         // 1. 조회 — 실패해도 DB는 그대로
         List<EhrEmployee> employees;
         List<EhrDept> depts;
@@ -281,7 +303,8 @@ public class EhrSyncService {
         String label = EmploymentStatus.valueOf(toStatus).label();
         String reason = "e-HR 재직상태 변경: " + fromStatus + " → " + toStatus;
 
-        for (ProjectMember m : memberRepo.findActiveByUserId(u.getUserId(), today)) {
+        // 투입 예정인 참여까지 끝낸다 (재입사 후 예전 예정 참여가 되살아나지 않게)
+        for (ProjectMember m : memberRepo.findNotEndedByUserId(u.getUserId(), today)) {
             Project p = m.getProject();
             Map<String, Object> before = memberState(u, m);
             m.setLeftAt(today);

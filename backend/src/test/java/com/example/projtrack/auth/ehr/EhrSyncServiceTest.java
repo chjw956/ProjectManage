@@ -390,6 +390,101 @@ class EhrSyncServiceTest {
     }
 
     @Test
+    @DisplayName("6시간이 지난 RUNNING은 비정상 종료(FAILED)로 정리하고 동기화를 진행")
+    void staleRunningIsClosed() {
+        jdbc.update("INSERT INTO ehr_sync_run (started_at, status, created_by, updated_by) VALUES (?, 'RUNNING', 'test', 'test')",
+            OffsetDateTime.now(clock).minusHours(7));
+        fake.put(emp("ST1", "정리", "D100", false, ACTIVE));
+
+        var r = sync.sync();
+
+        assertThat(r.status()).isEqualTo("SUCCESS");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ehr_sync_run WHERE status = 'RUNNING'", Long.class)).isZero();
+        assertThat(jdbc.queryForObject(
+            "SELECT message FROM ehr_sync_run WHERE status = 'FAILED' ORDER BY run_id LIMIT 1", String.class))
+            .contains("비정상 종료");
+    }
+
+    @Test
+    @DisplayName("조회 이후 단계의 예상 못 한 오류(부서명 누락) → FAILED로 끝나고 RUNNING이 남지 않아 다음 실행이 막히지 않음")
+    void unexpectedErrorDoesNotLeaveRunning() {
+        fake.put(emp("X1", "사원", "D100", false, ACTIVE));
+        fake.putDept(new EhrDept("BAD" + tag, null, null, true));    // dept_name NOT NULL 위반
+
+        var failed = sync.sync();
+
+        assertThat(failed.status()).isEqualTo("FAILED");
+        assertThat(failed.message()).contains("동기화 중 오류");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ehr_sync_run WHERE status = 'RUNNING'", Long.class)).isZero();
+
+        fake.putDept(new EhrDept("BAD" + tag, "정상화된 부서", null, true));
+        assertThat(sync.sync().status()).isEqualTo("SUCCESS");
+    }
+
+    @Test
+    @DisplayName("DB가 RUNNING을 1건만 허용 (배치·수동 실행 동시 진입 차단, V5)")
+    void singleRunningEnforcedByDb() {
+        jdbc.update("INSERT INTO ehr_sync_run (started_at, status, created_by, updated_by) VALUES (now(), 'RUNNING', 'a', 'a')");
+        assertThatThrownBy(() ->
+            jdbc.update("INSERT INTO ehr_sync_run (started_at, status, created_by, updated_by) VALUES (now(), 'RUNNING', 'b', 'b')"))
+            .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("동시에 두 번 실행 → 한쪽만 반영되고 회수 이벤트는 1건")
+    void concurrentSyncAppliesOnce() throws Exception {
+        AppUser u = syncedUser("C1", "D300", false);
+        Project p = project("D100");
+        member(p, u, "MEMBER");
+        fake.update(no("C1"), e -> withStatus(e, RETIRED));
+
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Callable<EhrSyncRunResponse> task = () -> { start.await(); return sync.sync(); };
+        var f1 = pool.submit(task);
+        var f2 = pool.submit(task);
+        start.countDown();
+        var results = List.of(f1.get(), f2.get());
+        pool.shutdown();
+
+        assertThat(results).extracting(EhrSyncRunResponse::status).contains("SUCCESS");
+        assertThat(memberEvents(p)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("관리자가 수동 실행해도 자동 회수 이벤트 작성자는 system")
+    void adminRunAuthorIsSystem() {
+        AppUser adminUser = syncedUser("AU1", "D900", false);
+        roleRepo.save(new AppUserRole(adminUser.getUserId(), "ADMIN"));
+        AppUser u = syncedUser("AU2", "D300", false);
+        Project p = project("D100");
+        member(p, u, "MEMBER");
+        fake.update(no("AU2"), e -> withStatus(e, RETIRED));
+
+        AuthFixture.loginAs(adminUser);
+        admin.runNow();
+
+        assertThat(jdbc.queryForList(
+            "SELECT author FROM timeline_event WHERE project_id = ? AND type = 'MEMBER_CHANGED'", String.class,
+            p.getProjectId())).containsExactly("system");
+    }
+
+    @Test
+    @DisplayName("퇴사 → 투입 예정(미래 투입일) 참여도 함께 종료")
+    void retireEndsFutureMembership() {
+        AppUser u = syncedUser("FJ1", "D300", false);
+        Project p = project("D100");
+        ProjectMember future = member(p, u, "MEMBER");
+        future.setJoinedAt(today.plusMonths(1));
+        memberRepo.save(future);
+        fake.update(no("FJ1"), e -> withStatus(e, RETIRED));
+
+        sync.sync();
+
+        assertThat(memberRepo.findById(future.getMemberId()).orElseThrow().getLeftAt()).isEqualTo(today);
+    }
+
+    @Test
     @DisplayName("한 사용자 반영 실패(이름 누락) → 나머지는 반영, failedCount=1, SUCCESS")
     void partialFailure() {
         fake.put(emp("G1", "정상", "D100", false, ACTIVE));

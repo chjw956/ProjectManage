@@ -45,6 +45,15 @@ class AccessPolicyTest {
         }
 
         @Test
+        @DisplayName("투입일 = 내일 → 아직 참여 아님 / 투입일 = 오늘 → 참여 중")
+        void joinedAtBoundary() {
+            assertThat(AccessPolicy.activeRoles(List.of(new MemberPeriod("PM", TODAY.plusDays(1), null)), TODAY))
+                .isEmpty();
+            assertThat(AccessPolicy.activeRoles(List.of(new MemberPeriod("PM", TODAY, null)), TODAY))
+                .containsExactly("PM");
+        }
+
+        @Test
         @DisplayName("종료된 참여 + 새 참여 → 새 역할만")
         void rejoined() {
             var roles = AccessPolicy.activeRoles(List.of(

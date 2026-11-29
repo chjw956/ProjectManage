@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public interface EhrSyncRunRepository extends JpaRepository<EhrSyncRun, Long> {
 
-    boolean existsByStatusAndStartedAtAfter(String status, OffsetDateTime after);
+    List<EhrSyncRun> findByStatusAndStartedAtBefore(String status, OffsetDateTime before);
 
     Optional<EhrSyncRun> findFirstByStatusOrderByStartedAtDesc(String status);
 

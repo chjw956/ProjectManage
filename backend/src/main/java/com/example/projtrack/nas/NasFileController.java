@@ -1,6 +1,7 @@
 package com.example.projtrack.nas;
 
 import com.example.projtrack.nas.dto.CreateFileRequest;
+import com.example.projtrack.nas.dto.CreatedFileResponse;
 import com.example.projtrack.nas.dto.NasFileInfo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 
 @Tag(name = "NasFile", description = "NAS 파일 목록·스트리밍 API")
 @RestController
@@ -45,14 +45,13 @@ public class NasFileController {
     // 신규 파일 생성
     // -------------------------------------------------------------------------
 
-    @Operation(summary = "신규 빈 파일 생성 → fileKey 반환")
+    @Operation(summary = "신규 빈 파일 생성 → fileKey·NAS 경로 반환")
     @PostMapping("/api/v1/projects/{projectId}/folders/{folderId}/files")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, String> createFile(@PathVariable Long projectId,
-                                           @PathVariable Long folderId,
-                                           @RequestBody @Valid CreateFileRequest req) {
-        String fileKey = nasService.createNewFile(projectId, folderId, req.name(), req.type());
-        return Map.of("fileKey", fileKey);
+    public CreatedFileResponse createFile(@PathVariable Long projectId,
+                                          @PathVariable Long folderId,
+                                          @RequestBody @Valid CreateFileRequest req) {
+        return nasService.createNewFile(projectId, folderId, req.name(), req.type());
     }
 
     // -------------------------------------------------------------------------
@@ -64,10 +63,7 @@ public class NasFileController {
     public void streamFile(@RequestParam String key,
                            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
                            HttpServletResponse response) throws IOException {
-        // Bearer 토큰이 있으면 문서 서버 요청으로 보고 서명만 검사한다 (실패해도 사용자 권한으로 넘어가지 않음)
-        Path path = OnlyOfficeJwt.bearer(authorization) != null
-            ? onlyOfficeService.pathForDocumentServer(key, authorization)
-            : nasService.openFileForRead(key);
+        Path path = onlyOfficeService.resolveStreamPath(key, authorization);
         if (!Files.exists(path)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found for key: " + key);
         }
