@@ -10,6 +10,47 @@
 
 ## [Unreleased]
 
+사업 단위 권한 검사와 e-HR 연동, 파일 접근 보안, OnlyOffice 저장·편집 개선. (`feat/auth-ehr`, 설계: `docs/plans/slice-auth-ehr.md`)
+
+### 추가
+- **사업 단위 권한 검사**: `ProjectAccessChecker`를 실제 검사로 교체 (판정 규칙은 순수 함수 `AccessPolicy`)
+  - 기준은 `project_member` 활성 참여(투입일 ≤ 오늘 < 이탈일). 휴직·퇴사자는 모든 사업 거부
+  - 소관 팀장·정부사업 관리자(정부사업)·시스템 관리자는 조회만
+  - 기밀 사업: 참여자는 전체, 소관 팀장·관리자는 목록에 이름·상태만, 그 외에는 목록에도 노출하지 않음. 대외비는 일반과 같은 규칙
+  - 예산 금액 마스킹 헬퍼 `BudgetAmountMasker` (PM·승인권자·재무·정부사업 관리자만 금액, 그 외 집행률만)
+- **e-HR 연동**: `EhrClient` 인터페이스와 가짜 구현(`FakeEhrClient`), 매일 02:00 동기화
+  - 퇴사·휴직 → 모든 참여 회수 + 타임라인 `MEMBER_CHANGED`(AUTO), 부서 이동 → PM 알림, 복직 → 자동 복구 안 함
+  - 안전장치(빈 목록·급감·대량 회수 시 중단), 요청 중 e-HR 호출 없음(장애 시에도 동작)
+  - 관리자 API `POST /api/v1/admin/ehr-sync`, `GET /api/v1/admin/ehr-sync/runs`
+- 현재 사용자 `GET /api/v1/me`, 앱 내 알림 `GET /api/v1/notifications`, `PATCH /api/v1/notifications/{id}/read`
+- local 프로필 전용 `X-Dev-User` 헤더로 사용자 전환. 시드에 권한 확인용 가상 사용자 6명과 가상 기밀 사업 추가
+- 대시보드 기밀 사업 카드 (이름·상태만 표시)
+- OnlyOffice 편집기 한국어(`ko`, `ko-KR`)와 사용자 이름 표시
+- 파일 뷰어 상단에 NAS 경로와 "경로 복사" 버튼. 파일 목록·신규 파일 응답에 `path` 추가
+- **DB 마이그레이션**
+  - V4 (`V4__auth_ehr.sql`): `app_user` e-HR 필드, `project.owner_dept_code`, `dept`, `app_user_role`, `ehr_sync_run`, `ehr_change_log`, `notification`
+  - V5 (`V5__ehr_sync_single_running.sql`): 동기화 실행 중(RUNNING) 1건만 허용
+- 문서: 기능 안내 `docs/features.md`, `README.md`
+
+### 변경
+- `GET /api/v1/projects`: 볼 수 있는 사업만 반환. `masked` 추가, 마스킹 행은 `progress`·`openIssueCount` 등이 `null`
+- 사업 등록자가 자동으로 PM이 되고, 주관 부서 = 등록자 부서. 재직 중이 아니면 403
+- **파일 뷰어**: 목록의 보기·편집 버튼을 없애고 파일 이름을 누르면 읽기 전용으로 열기, 상단 "편집하기"로 편집 전환. 편집 권한이 없으면 읽기 전용 유지 + 안내
+- OnlyOffice `document.key`를 파일 키 대신 세션 키로 사용 (편집 세션은 닫힐 때까지 유지, 읽기 세션은 파일 상태에 묶임)
+- OnlyOffice 강제 저장 켜기: 저장 버튼(Ctrl+S)을 누르면 즉시 NAS 파일에 저장
+- `compose.yaml`: OnlyOffice `JWT_ENABLED=true`, `JWT_SECRET=${ONLYOFFICE_JWT_SECRET}` (값은 `backend/.env`)
+
+### 수정
+- 권한 거부가 500으로 응답하던 문제 → 403 ProblemDetail
+- 웹에서 편집한 내용이 저장 버튼으로 저장되지 않고, 다시 열면 저장 전 캐시가 뜰 수 있던 문제
+- 저장본 다운로드 실패 시 콜백이 500으로 응답하던 문제 → `{"error": 1}`
+
+### 보안
+- `/api/files/stream`, `/api/v1/onlyoffice/config`가 파일 키만으로 접근되던 문제 → 사업 권한 검사 (편집 모드는 쓰기 권한)
+- 서명 없는 저장 콜백으로 NAS 파일을 덮어쓸 수 있던 문제 → JWT(HS256) 서명 검증, 서명된 값만 사용, 다운로드 호스트 제한
+- 문서 서버 토큰: 만료(`exp`) 필수, 다운로드 토큰은 URL의 파일 키가 요청 키와 정확히 일치해야 함 (설정 토큰 재사용 차단)
+- 비밀키가 없으면 문서 서버 요청을 모두 거부 (fail-closed)
+
 ## [0.4.2] - 2026-11-22
 
 NAS 파일(xlsx·docx 등)이 OnlyOffice에서 열리지 않던 문제 수정.

@@ -6,6 +6,7 @@
 
 - 상세 설계: @docs/design.md
 - API 계약: @docs/api.md
+- 구현된 기능 안내: `docs/features.md` (화면·권한·동작이 바뀌면 함께 갱신)
 
 ## 저장소 구조
 
