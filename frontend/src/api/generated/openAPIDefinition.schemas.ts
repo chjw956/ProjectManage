@@ -8,6 +8,7 @@ export interface UpdateTaskRequest {
   name?: string;
   dept?: string;
   assignee?: string;
+  assigneeUserId?: number;
   reason?: string;
 }
 
@@ -18,6 +19,7 @@ export interface TaskResponse {
   name?: string;
   dept?: string;
   assignee?: string;
+  assigneeUserId?: number;
   progress?: number;
   status?: string;
   delayed?: boolean;
@@ -79,6 +81,21 @@ export interface ProjectFolderResponse {
   sortOrder?: number;
 }
 
+export interface SetRolesRequest {
+  roles: string[];
+  /** @minLength 1 */
+  reason: string;
+}
+
+export interface AdminUserResponse {
+  userId?: number;
+  username?: string;
+  displayName?: string;
+  deptName?: string;
+  employmentStatus?: string;
+  roles?: string[];
+}
+
 export interface CreateProjectRequest {
   /** @minLength 1 */
   name: string;
@@ -126,6 +143,30 @@ export interface CreateTaskRequest {
   plannedEnd?: string;
 }
 
+export interface AddMemberRequest {
+  userId: number;
+  /**
+     * @minLength 1
+     * @pattern PM|MEMBER|APPROVER|EXTERNAL
+     */
+  role: string;
+  joinedAt?: string;
+  reason?: string;
+}
+
+export interface MemberResponse {
+  memberId?: number;
+  userId?: number;
+  username?: string;
+  displayName?: string;
+  deptName?: string;
+  employmentStatus?: string;
+  role?: string;
+  joinedAt?: string;
+  leftAt?: string;
+  active?: boolean;
+}
+
 export interface CreateFolderRequest {
   /** @minLength 1 */
   label: string;
@@ -147,6 +188,38 @@ export interface CreateFileRequest {
 export interface CreatedFileResponse {
   fileKey?: string;
   path?: string;
+}
+
+export interface Create {
+  /** @minLength 1 */
+  reason: string;
+  /**
+     * @minimum 1
+     * @maximum 30
+     */
+  days: number;
+}
+
+export interface AccessGrantResponse {
+  grantId?: number;
+  projectId?: number;
+  granteeUserId?: number;
+  granteeName?: string;
+  requestedReason?: string;
+  requestedDays?: number;
+  status?: string;
+  decidedByName?: string;
+  decidedAt?: string;
+  decisionComment?: string;
+  expiresAt?: string;
+  revokedReason?: string;
+  requestedAt?: string;
+  active?: boolean;
+}
+
+export interface Revoke {
+  /** @minLength 1 */
+  reason: string;
 }
 
 export interface EhrSyncRunResponse {
@@ -189,6 +262,31 @@ export interface ChangeActualDatesRequest {
   actualStart?: string;
   actualEnd?: string;
   reason?: string;
+}
+
+export interface UpdateMemberRequest {
+  /** @pattern PM|MEMBER|APPROVER|EXTERNAL */
+  role?: string;
+  leftAt?: string;
+  /** @minLength 1 */
+  reason: string;
+}
+
+export interface Decide {
+  /**
+     * @minLength 1
+     * @pattern APPROVE|REJECT
+     */
+  decision: string;
+  comment?: string;
+}
+
+export interface UserSummary {
+  userId?: number;
+  username?: string;
+  displayName?: string;
+  deptName?: string;
+  rankName?: string;
 }
 
 export interface RecentEventInfo {
@@ -236,6 +334,7 @@ export interface GanttTaskRow {
   name?: string;
   dept?: string;
   assignee?: string;
+  assigneeUserId?: number;
   progress?: number;
   status?: string;
   delayed?: boolean;
@@ -325,6 +424,32 @@ export interface MeResponse {
   roles?: string[];
 }
 
+export interface WorkItem {
+  taskId?: number;
+  projectId?: number;
+  projectName?: string;
+  processName?: string;
+  name?: string;
+  status?: string;
+  progress?: number;
+  dueDate?: string;
+  dDay?: number;
+  delayed?: boolean;
+}
+
+export interface PmRisk {
+  projectId?: number;
+  projectName?: string;
+  status?: string;
+  reasons?: string[];
+}
+
+export interface MyWorkResponse {
+  assigned?: WorkItem[];
+  dueSoon?: WorkItem[];
+  pmRisks?: PmRisk[];
+}
+
 export interface DeleteRequest {
   /** @minLength 1 */
   reason: string;
@@ -338,6 +463,10 @@ export type OnlyOfficeCallbackBody = {[key: string]: unknown};
 
 export type OnlyOfficeCallback200 = {[key: string]: number};
 
+export type SearchUsersParams = {
+  q?: string;
+};
+
 export type ListIssuesParams = {
   /** 현재 open만 지원 */
   status?: string;
@@ -348,8 +477,12 @@ export type GetConfigParams = {
   mode?: string;
 };
 
-export type ListParams = {
+export type ListNotificationsParams = {
   unread?: boolean;
+};
+
+export type SearchAdminUsersParams = {
+  q?: string;
 };
 
 export type StreamFileParams = {

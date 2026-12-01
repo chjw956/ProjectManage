@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { HttpResponse, http } from 'msw'
 import { server } from '@/test/setup'
 import { maskedProjectFixture, overdueProjectFixture, projectsFixture } from '@/test/fixtures/projects'
+import { pmoMeFixture } from '@/test/handlers/collabHandlers'
 import { Dashboard } from './index'
 import type { CreateProjectRequest } from './api'
 
@@ -235,5 +236,35 @@ describe('Dashboard', () => {
     // 일반 카드는 그대로
     expect(screen.getByText('스마트 팩토리 구축 사업')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /WBS/ })).toHaveLength(1)
+  })
+
+  it('기밀 마스킹 카드: PMO에게만 "열람 요청" 버튼, 사유·기간을 보내면 완료 안내', async () => {
+    let body: unknown
+    server.use(
+      http.get('/api/v1/projects', () => HttpResponse.json([maskedProjectFixture])),
+      http.get('/api/v1/me', () => HttpResponse.json(pmoMeFixture)),
+      http.post('/api/v1/projects/7/access-grants', async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ grantId: 1, status: 'REQUESTED' }, { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderDashboard()
+
+    await user.click(await screen.findByRole('button', { name: '열람 요청' }))
+    await user.type(screen.getByLabelText(/사유/), '분기 점검')
+    await user.clear(screen.getByLabelText(/기간/))
+    await user.type(screen.getByLabelText(/기간/), '14')
+    await user.click(screen.getByRole('button', { name: '요청' }))
+
+    expect(await screen.findByText(/사업 PM이 승인하면 알림으로/)).toBeInTheDocument()
+    expect(body).toEqual({ reason: '분기 점검', days: 14 })
+  })
+
+  it('기밀 마스킹 카드: PMO가 아니면 "열람 요청" 버튼이 없다', async () => {
+    server.use(http.get('/api/v1/projects', () => HttpResponse.json([maskedProjectFixture])))
+    renderDashboard()
+    expect(await screen.findByTestId('masked-project-card')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '열람 요청' })).not.toBeInTheDocument()
   })
 })
