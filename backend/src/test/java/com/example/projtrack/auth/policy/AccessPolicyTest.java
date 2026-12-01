@@ -131,10 +131,10 @@ class AccessPolicyTest {
         }
 
         @Test
-        @DisplayName("퇴사한 ADMIN → NONE")
-        void retiredAdmin() {
+        @DisplayName("퇴사한 PMO → NONE")
+        void retiredPmo() {
             var p = project("NORMAL", "INTERNAL", "D100");
-            assertThat(AccessPolicy.scope(user("RETIRED", "D100", false, "ADMIN"), p)).isEqualTo(NONE);
+            assertThat(AccessPolicy.scope(user("RETIRED", "D100", false, "PMO"), p)).isEqualTo(NONE);
         }
     }
 
@@ -175,20 +175,22 @@ class AccessPolicyTest {
         }
 
         @Test
-        @DisplayName("GOV_MANAGER + 정부사업 → FULL_READ / 사내사업 → NONE")
-        void govManager() {
-            var gm = user("ACTIVE", "D300", false, "GOV_MANAGER");
-            assertThat(AccessPolicy.scope(gm, project("NORMAL", "GOV", "D100"))).isEqualTo(FULL_READ);
-            assertThat(AccessPolicy.scope(gm, project("NORMAL", "INTERNAL", "D100"))).isEqualTo(NONE);
+        @DisplayName("PMO → 사내·정부 사업 모두 FULL_READ, 쓰기 불가 (D-2, D-4)")
+        void pmo() {
+            var pmo = user("ACTIVE", "D300", false, "PMO");
+            for (String type : new String[]{"INTERNAL", "GOV"}) {
+                var p = project("NORMAL", type, "D100");
+                assertThat(AccessPolicy.scope(pmo, p)).isEqualTo(FULL_READ);
+                assertThat(AccessPolicy.canWrite(pmo, p)).isFalse();
+            }
         }
 
         @Test
-        @DisplayName("ADMIN → 일반 사업 FULL_READ, 쓰기 불가")
-        void admin() {
-            var admin = user("ACTIVE", "D900", false, "ADMIN");
-            var p = project("NORMAL", "INTERNAL", "D100");
-            assertThat(AccessPolicy.scope(admin, p)).isEqualTo(FULL_READ);
-            assertThat(AccessPolicy.canWrite(admin, p)).isFalse();
+        @DisplayName("SYS_ADMIN → 사업 내용 없음 (NONE)")
+        void sysAdmin() {
+            var sa = user("ACTIVE", "D900", false, "SYS_ADMIN");
+            assertThat(AccessPolicy.scope(sa, project("NORMAL", "INTERNAL", "D100"))).isEqualTo(NONE);
+            assertThat(AccessPolicy.scope(sa, project("NORMAL", "GOV", "D100"))).isEqualTo(NONE);
         }
 
         @Test
@@ -220,17 +222,17 @@ class AccessPolicyTest {
         }
 
         @Test
-        @DisplayName("ADMIN(비참여) → MASKED")
-        void admin() {
-            assertThat(AccessPolicy.scope(user("ACTIVE", "D900", false, "ADMIN"), project("SECRET", "INTERNAL", "D100")))
+        @DisplayName("PMO(비참여, 열람 권한 없음) → MASKED")
+        void pmo() {
+            assertThat(AccessPolicy.scope(user("ACTIVE", "D300", false, "PMO"), project("SECRET", "GOV", "D100")))
                 .isEqualTo(MASKED);
         }
 
         @Test
-        @DisplayName("GOV_MANAGER + 기밀 정부사업 → MASKED")
-        void govManager() {
-            assertThat(AccessPolicy.scope(user("ACTIVE", "D300", false, "GOV_MANAGER"), project("SECRET", "GOV", "D100")))
-                .isEqualTo(MASKED);
+        @DisplayName("SYS_ADMIN → NONE (목록에도 안 나옴)")
+        void sysAdmin() {
+            assertThat(AccessPolicy.scope(user("ACTIVE", "D900", false, "SYS_ADMIN"), project("SECRET", "INTERNAL", "D100")))
+                .isEqualTo(NONE);
         }
 
         @Test
@@ -301,11 +303,26 @@ class AccessPolicyTest {
         }
 
         @Test
-        @DisplayName("GOV_MANAGER → 정부사업만 가능")
-        void govManager() {
-            var gm = user("ACTIVE", "D300", false, "GOV_MANAGER");
-            assertThat(AccessPolicy.canViewBudgetAmount(gm, project("NORMAL", "GOV", "D100"))).isTrue();
-            assertThat(AccessPolicy.canViewBudgetAmount(gm, project("NORMAL", "INTERNAL", "D100", "MEMBER"))).isFalse();
+        @DisplayName("PMO → 사내·정부 사업 모두 가능 (D-7)")
+        void pmo() {
+            var pmo = user("ACTIVE", "D300", false, "PMO");
+            assertThat(AccessPolicy.canViewBudgetAmount(pmo, project("NORMAL", "GOV", "D100"))).isTrue();
+            assertThat(AccessPolicy.canViewBudgetAmount(pmo, project("NORMAL", "INTERNAL", "D100"))).isTrue();
+        }
+
+        @Test
+        @DisplayName("PMO + 기밀: 열람 권한이 없으면 불가, 있으면 가능")
+        void pmoSecret() {
+            var pmo = user("ACTIVE", "D300", false, "PMO");
+            assertThat(AccessPolicy.canViewBudgetAmount(pmo, project("SECRET", "GOV", "D100"))).isFalse();
+            assertThat(AccessPolicy.canViewBudgetAmount(pmo, granted(project("SECRET", "GOV", "D100")))).isTrue();
+        }
+
+        @Test
+        @DisplayName("SYS_ADMIN → 불가")
+        void sysAdmin() {
+            assertThat(AccessPolicy.canViewBudgetAmount(user("ACTIVE", "D900", false, "SYS_ADMIN", "FINANCE"),
+                project("NORMAL", "INTERNAL", "D100"))).isFalse();
         }
 
         @Test
@@ -316,9 +333,9 @@ class AccessPolicyTest {
         }
 
         @Test
-        @DisplayName("기밀 사업 MASKED 대상 FINANCE 겸 ADMIN → 불가")
+        @DisplayName("기밀 사업 MASKED 대상 FINANCE 겸 PMO(권한 없음) → 불가")
         void maskedFinance() {
-            var u = user("ACTIVE", "D400", false, "FINANCE", "ADMIN");
+            var u = user("ACTIVE", "D400", false, "FINANCE", "PMO");
             assertThat(AccessPolicy.canViewBudgetAmount(u, project("SECRET", "INTERNAL", "D100"))).isFalse();
         }
 
@@ -331,6 +348,111 @@ class AccessPolicyTest {
     }
 
     // =========================================================================
+    @Nested
+    @DisplayName("기밀 열람 권한 (D-3)")
+    class Grant {
+
+        @Test
+        @DisplayName("PMO + 유효한 열람 권한 → FULL_READ, 근거 GRANT, 쓰기·관리 불가")
+        void pmoWithGrant() {
+            var pmo = user("ACTIVE", "D300", false, "PMO");
+            var p = granted(project("SECRET", "INTERNAL", "D100"));
+            var d = AccessPolicy.decide(pmo, p);
+            assertThat(d.scope()).isEqualTo(FULL_READ);
+            assertThat(d.basis()).isEqualTo(AccessBasis.GRANT);
+            assertThat(AccessPolicy.canWrite(pmo, p)).isFalse();
+            assertThat(AccessPolicy.canManage(pmo, p)).isFalse();
+        }
+
+        @Test
+        @DisplayName("PMO가 아닌 사람은 권한 행이 있어도 열람 불가 (역할 해제 후 남은 권한)")
+        void grantRequiresPmo() {
+            var head = user("ACTIVE", "D100", true);
+            assertThat(AccessPolicy.scope(head, granted(project("SECRET", "INTERNAL", "D100")))).isEqualTo(MASKED);
+            assertThat(AccessPolicy.scope(user(), granted(project("SECRET", "INTERNAL", "D100")))).isEqualTo(NONE);
+        }
+
+        @Test
+        @DisplayName("일반 사업에는 열람 권한이 영향 없음 (PMO는 원래 FULL_READ, 근거 PMO)")
+        void grantIrrelevantForNormal() {
+            var d = AccessPolicy.decide(user("ACTIVE", "D300", false, "PMO"), granted(project("NORMAL", "INTERNAL", "D100")));
+            assertThat(d.scope()).isEqualTo(FULL_READ);
+            assertThat(d.basis()).isEqualTo(AccessBasis.PMO);
+        }
+    }
+
+    // =========================================================================
+    @Nested
+    @DisplayName("관리 권한·결정 확정")
+    class Manage {
+
+        @Test
+        @DisplayName("PMO → 일반 사업 관리 가능, 기밀 사업 관리 불가")
+        void pmoManage() {
+            var pmo = user("ACTIVE", "D300", false, "PMO");
+            assertThat(AccessPolicy.canManage(pmo, project("NORMAL", "INTERNAL", "D100"))).isTrue();
+            assertThat(AccessPolicy.canManage(pmo, project("SECRET", "INTERNAL", "D100"))).isFalse();
+        }
+
+        @Test
+        @DisplayName("PMO가 소관 팀장이기도 해도 관리 가능 (근거는 DEPT_HEAD)")
+        void pmoAlsoDeptHead() {
+            var u = user("ACTIVE", "D100", true, "PMO");
+            var p = project("NORMAL", "INTERNAL", "D100");
+            assertThat(AccessPolicy.canManage(u, p)).isTrue();
+            assertThat(AccessPolicy.decide(u, p).basis()).isEqualTo(AccessBasis.DEPT_HEAD);
+        }
+
+        @Test
+        @DisplayName("결정 확정은 활성 PM만 (PMO·MEMBER 불가)")
+        void confirmDecision() {
+            assertThat(AccessPolicy.canConfirmDecision(user(), project("NORMAL", "INTERNAL", "D100", "PM"))).isTrue();
+            assertThat(AccessPolicy.canConfirmDecision(user(), project("NORMAL", "INTERNAL", "D100", "MEMBER"))).isFalse();
+            assertThat(AccessPolicy.canConfirmDecision(user("ACTIVE", "D300", false, "PMO"),
+                project("NORMAL", "INTERNAL", "D100"))).isFalse();
+        }
+
+        @Test
+        @DisplayName("팀장·SYS_ADMIN → 관리 불가")
+        void othersCannotManage() {
+            assertThat(AccessPolicy.canManage(user("ACTIVE", "D100", true), project("NORMAL", "INTERNAL", "D100"))).isFalse();
+            assertThat(AccessPolicy.canManage(user("ACTIVE", "D900", false, "SYS_ADMIN"), project("NORMAL", "INTERNAL", "D100"))).isFalse();
+        }
+    }
+
+    // =========================================================================
+    @Nested
+    @DisplayName("접근 근거 (감사 대상 판정)")
+    class Basis {
+
+        @Test
+        @DisplayName("참여자 MEMBER / 팀장 DEPT_HEAD / PMO PMO / 없음 NONE")
+        void bases() {
+            assertThat(AccessPolicy.decide(user(), project("NORMAL", "INTERNAL", "D100", "MEMBER")).basis())
+                .isEqualTo(AccessBasis.MEMBER);
+            assertThat(AccessPolicy.decide(user("ACTIVE", "D100", true), project("NORMAL", "INTERNAL", "D100")).basis())
+                .isEqualTo(AccessBasis.DEPT_HEAD);
+            assertThat(AccessPolicy.decide(user("ACTIVE", "D300", false, "PMO"), project("NORMAL", "INTERNAL", "D100")).basis())
+                .isEqualTo(AccessBasis.PMO);
+            assertThat(AccessPolicy.decide(user(), project("NORMAL", "INTERNAL", "D100")).basis())
+                .isEqualTo(AccessBasis.NONE);
+        }
+
+        @Test
+        @DisplayName("감사 대상 근거는 PMO·GRANT뿐")
+        void audited() {
+            assertThat(AccessBasis.PMO.audited()).isTrue();
+            assertThat(AccessBasis.GRANT.audited()).isTrue();
+            assertThat(AccessBasis.MEMBER.audited()).isFalse();
+            assertThat(AccessBasis.DEPT_HEAD.audited()).isFalse();
+        }
+    }
+
+    // =========================================================================
+
+    private static ProjectAccessInfo granted(ProjectAccessInfo p) {
+        return new ProjectAccessInfo(p.projectId(), p.type(), p.securityLevel(), p.ownerDeptCode(), p.activeRoles(), true);
+    }
 
     private static UserContext user() {
         return user("ACTIVE", "D200", false);

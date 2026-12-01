@@ -249,11 +249,11 @@ class EhrSyncServiceTest {
     }
 
     @Test
-    @DisplayName("유일한 PM 퇴사 + 주관 부서 팀장 없음 → ADMIN에게")
-    void solePmRetired_noHead_notifiesAdmin() {
+    @DisplayName("유일한 PM 퇴사 + 주관 부서 팀장 없음 → PMO에게")
+    void solePmRetired_noHead_notifiesPmo() {
         AppUser pm = syncedUser("S2", "D300", false);
         AppUser adminUser = syncedUser("S2A", "D900", false);
-        roleRepo.save(new AppUserRole(adminUser.getUserId(), "ADMIN"));
+        roleRepo.save(new AppUserRole(adminUser.getUserId(), "PMO"));
         Project p = project("NOHEAD" + tag);
         member(p, pm, "PM");
         fake.update(no("S2"), e -> withStatus(e, RETIRED));
@@ -456,7 +456,7 @@ class EhrSyncServiceTest {
     @DisplayName("관리자가 수동 실행해도 자동 회수 이벤트 작성자는 system")
     void adminRunAuthorIsSystem() {
         AppUser adminUser = syncedUser("AU1", "D900", false);
-        roleRepo.save(new AppUserRole(adminUser.getUserId(), "ADMIN"));
+        roleRepo.save(new AppUserRole(adminUser.getUserId(), "SYS_ADMIN"));
         AppUser u = syncedUser("AU2", "D300", false);
         Project p = project("D100");
         member(p, u, "MEMBER");
@@ -546,14 +546,14 @@ class EhrSyncServiceTest {
     }
 
     @Test
-    @DisplayName("관리자 API: ADMIN만 실행·조회")
+    @DisplayName("관리자 API: SYS_ADMIN만 실행·조회")
     void adminOnly() {
         AppUser plain = syncedUser("A1", "D100", false);
         AuthFixture.loginAs(plain);
         assertThatThrownBy(() -> admin.runNow()).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> admin.recentRuns()).isInstanceOf(AccessDeniedException.class);
 
-        roleRepo.save(new AppUserRole(plain.getUserId(), "ADMIN"));
+        roleRepo.save(new AppUserRole(plain.getUserId(), "SYS_ADMIN"));
         assertThat(admin.runNow().status()).isEqualTo("SUCCESS");
         assertThat(admin.recentRuns()).isNotEmpty();
     }

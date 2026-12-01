@@ -32,6 +32,7 @@ public record GanttResponse(
         String name,
         String dept,
         String assignee,
+        Long assigneeUserId,
         int progress,
         String status,
         boolean delayed,

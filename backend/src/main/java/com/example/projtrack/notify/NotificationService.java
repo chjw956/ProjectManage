@@ -46,6 +46,16 @@ public class NotificationService {
         return list.stream().map(NotificationService::toResponse).toList();
     }
 
+    /** 읽지 않은 내 알림을 모두 읽음 처리. 처리한 건수를 돌려준다. */
+    @Transactional
+    public int markAllRead() {
+        Long me = accessChecker.requireActiveUser().userId();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        var unread = repo.findByRecipientIdAndReadAtIsNullOrderByCreatedAtDesc(me);
+        unread.forEach(n -> n.setReadAt(now));
+        return unread.size();
+    }
+
     /** 본인 알림만 읽음 처리. 남의 알림은 존재를 드러내지 않도록 404. */
     @Transactional
     public void markRead(Long notificationId) {

@@ -18,6 +18,13 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     /** 특정 공정의 세부 Task를 sort_order 순으로 조회 */
     List<Task> findByParentTaskIdOrderBySortOrderAsc(Long parentTaskId);
 
+    /** 내 업무: 사용자에게 배정된 미완료 세부 Task (사업·공정을 함께 읽는다) */
+    @org.springframework.data.jpa.repository.Query("""
+        select t from Task t join fetch t.project left join fetch t.parent
+        where t.assigneeUserId = :userId and t.parent is not null and t.status <> 'DONE'
+        """)
+    List<Task> findOpenSubtasksAssignedTo(Long userId);
+
     /** 같은 공정(parent) 하위에서 현재 최대 sort_order 조회 — reorder 시 순서 부여에 사용 */
     int countByProjectProjectIdAndParentIsNull(Long projectId);
 
