@@ -1,5 +1,7 @@
 package com.example.projtrack.auth;
 
+import com.example.projtrack.auth.audit.AuditRecorder;
+import com.example.projtrack.auth.grant.ProjectAccessGrantRepository;
 import com.example.projtrack.auth.policy.AccessPolicy;
 import com.example.projtrack.auth.policy.MemberPeriod;
 import com.example.projtrack.auth.policy.ProjectAccessInfo;
@@ -42,29 +44,69 @@ public class ProjectAccessChecker {
     private final ProjectRepository projectRepo;
     private final ProjectMemberRepository memberRepo;
     private final Clock clock;
+    private final ProjectAccessGrantRepository grantRepo;
+    private final AuditRecorder auditRecorder;
 
-    /** 사업 조회 권한 (범위 FULL 또는 FULL_READ). 기밀 사업 비참여자는 거부. */
+    /** 사업 조회 권한 (범위 FULL 또는 FULL_READ). 기밀 사업 비참여자는 거부. PMO·열람 권한 조회는 감사 기록. */
     public void checkRead(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (!AccessPolicy.canRead(e.user(), e.info())) {
             throw denied(projectId);
         }
+        audit(e, projectId, "READ");
     }
 
-    /** 사업 쓰기 권한 (활성 PM 또는 MEMBER). */
+    /** 사업 쓰기 권한 (활성 PM 또는 MEMBER). PMO는 참여자로 들어가야 쓸 수 있다. */
     public void checkWrite(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (!AccessPolicy.canWrite(e.user(), e.info())) {
             throw denied(projectId);
         }
+        audit(e, projectId, "WRITE");
     }
 
-    /** 사업 관리 권한 (활성 PM): 참여자 관리, 결정 확정, 사업 정보 수정. */
+    /** 사업 관리 권한 (활성 PM, 또는 PMO(기밀 제외)): 참여자·PM 지정, 사업 정보, 보관. PMO는 감사 기록. */
     public void checkManage(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (!AccessPolicy.canManage(e.user(), e.info())) {
             throw denied(projectId);
         }
+        audit(e, projectId, "MANAGE");
+    }
+
+    /** 활성 PM만 (결정 확정, 기밀 열람 승인). PMO 제외. */
+    public UserContext checkActivePm(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        if (!AccessPolicy.canConfirmDecision(e.user(), e.info())) {
+            throw denied(projectId);
+        }
+        return e.user();
+    }
+
+    /** 사업 존재 확인 + 판정 결과 (권한 검사 없이 범위만 알아야 할 때, 예: 열람 요청 가능 여부) */
+    public AccessPolicy.Decision decisionOf(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        return AccessPolicy.decide(e.user(), e.info());
+    }
+
+    /** 재직 중인 PMO만 */
+    public UserContext requirePmo() {
+        UserContext user = requireActiveUser();
+        if (!user.hasRole(AccessPolicy.PMO)) {
+            throw new AccessDeniedException("PMO 권한이 필요합니다.");
+        }
+        return user;
+    }
+
+    /** 사용자 검색: 활성 PM이거나 PMO (S1-2) */
+    public UserContext checkCanSearchUsers() {
+        UserContext user = requireActiveUser();
+        boolean pmSomewhere = !memberRepo.findActiveByUserId(user.userId(), LocalDate.now(clock)).stream()
+            .filter(m -> "PM".equals(m.getRole())).toList().isEmpty();
+        if (!pmSomewhere && !user.hasRole(AccessPolicy.PMO)) {
+            throw new AccessDeniedException("사용자 검색은 사업 PM 또는 PMO만 할 수 있습니다.");
+        }
+        return user;
     }
 
     /** 예산 금액 조회 가능 여부 (PM·APPROVER·FINANCE·정부사업 GOV_MANAGER). false면 집행률만 반환한다. */
@@ -73,12 +115,13 @@ public class ProjectAccessChecker {
         return AccessPolicy.canViewBudgetAmount(e.user(), e.info());
     }
 
-    /** 시스템 관리자 전용 기능. */
-    public void checkAdmin() {
+    /** 시스템 관리자 전용 기능 (사용자·역할·e-HR 동기화). */
+    public UserContext checkAdmin() {
         UserContext user = requireActiveUser();
-        if (!user.hasRole("ADMIN")) {
-            throw new AccessDeniedException("관리자 권한이 필요합니다.");
+        if (!user.hasRole(AccessPolicy.SYS_ADMIN)) {
+            throw new AccessDeniedException("시스템 관리자 권한이 필요합니다.");
         }
+        return user;
     }
 
     /** 재직 중인 등록 사용자만 통과. */
@@ -96,6 +139,17 @@ public class ProjectAccessChecker {
         UserContext user = currentUser.current().orElse(null);
         LocalDate today = LocalDate.now(clock);
 
+        // PMO의 기밀 사업 열람 권한 (기밀 사업이 있을 때만 조회)
+        java.util.Set<Long> granted = java.util.Set.of();
+        if (user != null && user.hasRole(AccessPolicy.PMO)) {
+            var secretIds = projects.stream().filter(p -> "SECRET".equals(p.getSecurityLevel()))
+                .map(Project::getProjectId).toList();
+            if (!secretIds.isEmpty()) {
+                granted = java.util.Set.copyOf(
+                    grantRepo.findActiveProjectIds(user.userId(), secretIds, java.time.OffsetDateTime.now(clock)));
+            }
+        }
+
         Map<Long, List<MemberPeriod>> periodsByProject = user == null
             ? Map.of()
             : memberRepo.findByUserIdWithProject(user.userId()).stream()
@@ -107,7 +161,7 @@ public class ProjectAccessChecker {
         for (Project p : projects) {
             var roles = AccessPolicy.activeRoles(
                 periodsByProject.getOrDefault(p.getProjectId(), List.of()), today);
-            result.put(p.getProjectId(), AccessPolicy.scope(user, info(p, roles)));
+            result.put(p.getProjectId(), AccessPolicy.scope(user, info(p, roles, granted.contains(p.getProjectId()))));
         }
         return result;
     }
@@ -127,12 +181,27 @@ public class ProjectAccessChecker {
             .map(ProjectAccessChecker::period)
             .toList();
         var roles = AccessPolicy.activeRoles(periods, LocalDate.now(clock));
-        return new Evaluation(user, info(project, roles));
+        // 열람 권한은 PMO가 기밀 사업에 접근할 때만 의미가 있으므로 그때만 조회한다
+        boolean grant = "SECRET".equals(project.getSecurityLevel()) && user.hasRole(AccessPolicy.PMO)
+            && grantRepo.existsActive(projectId, user.userId(), java.time.OffsetDateTime.now(clock));
+        return new Evaluation(user, info(project, roles, grant));
     }
 
     private static ProjectAccessInfo info(Project p, java.util.Set<String> roles) {
+        return info(p, roles, false);
+    }
+
+    private static ProjectAccessInfo info(Project p, java.util.Set<String> roles, boolean grantActive) {
         return new ProjectAccessInfo(p.getProjectId(), p.getType(), p.getSecurityLevel(),
-            p.getOwnerDeptCode(), roles);
+            p.getOwnerDeptCode(), roles, grantActive);
+    }
+
+    /** 참여자가 아닌 관리 목적 접근(PMO·열람 권한)은 감사 로그에 남긴다 */
+    private void audit(Evaluation e, Long projectId, String action) {
+        var basis = AccessPolicy.decide(e.user(), e.info()).basis();
+        if (basis.audited()) {
+            auditRecorder.access(e.user(), projectId, action, basis);
+        }
     }
 
     private static MemberPeriod period(ProjectMember m) {

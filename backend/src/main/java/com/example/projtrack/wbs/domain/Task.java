@@ -44,6 +44,10 @@ public class Task extends AuditableEntity {
 
     private String assignee;
 
+    /** 담당자 사용자 ID (app_user). 외부 인력·이전 데이터는 null이고 assignee 문자열만 쓴다 */
+    @Column(name = "assignee_user_id")
+    private Long assigneeUserId;
+
     @Column(name = "planned_start")
     private LocalDate plannedStart;
 

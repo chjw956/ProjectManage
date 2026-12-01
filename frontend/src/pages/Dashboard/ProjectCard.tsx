@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { OpenIssuesModal } from '@/features/issue-register/OpenIssuesModal'
 import { displayDDay, formatDate } from '@/lib/date'
 import type { ProjectSummaryResponse } from '@/api/generated/model'
+import { useMe } from '@/api/generated/me/me'
+import { AccessRequestModal } from '@/features/access/AccessRequestModal'
 
 interface ProjectCardProps {
   project: ProjectSummaryResponse
@@ -24,8 +26,13 @@ const BORDER_LEFT = {
  * 기밀 사업의 비참여자(소관 팀장·관리자)용 카드: 이름과 상태 신호만 보여 주고,
  * 사업 홈·WBS·이슈로 이동하지 않는다 (백엔드에서 403).
  */
-function MaskedProjectCard({ name, signalKey }: { name?: string; signalKey: keyof typeof SIGNAL_STYLE }) {
+function MaskedProjectCard({ projectId, name, signalKey }: {
+  projectId?: number; name?: string; signalKey: keyof typeof SIGNAL_STYLE
+}) {
   const signal = SIGNAL_STYLE[signalKey]
+  const { data: me } = useMe()
+  const isPmo = (me?.roles ?? []).includes('PMO')
+  const [requesting, setRequesting] = useState(false)
   return (
     <div
       data-testid="masked-project-card"
@@ -41,9 +48,18 @@ function MaskedProjectCard({ name, signalKey }: { name?: string; signalKey: keyo
         </div>
         <h2 className="text-base font-semibold text-slate-900 leading-snug">{name}</h2>
       </div>
-      <div className="mt-auto px-5 py-3 border-t border-slate-100 bg-slate-50 rounded-b-xl text-xs text-slate-500">
-        기밀 사업입니다. 상세 내용은 참여자만 볼 수 있습니다.
+      <div className="mt-auto px-5 py-3 border-t border-slate-100 bg-slate-50 rounded-b-xl flex items-center justify-between gap-2 text-xs text-slate-500">
+        <span>기밀 사업입니다. 상세 내용은 참여자만 볼 수 있습니다.</span>
+        {isPmo && projectId != null && (
+          <button type="button" onClick={() => setRequesting(true)}
+            className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 font-medium text-slate-700 hover:bg-slate-100">
+            열람 요청
+          </button>
+        )}
       </div>
+      {requesting && projectId != null && (
+        <AccessRequestModal projectId={projectId} projectName={name} onClose={() => setRequesting(false)} />
+      )}
     </div>
   )
 }
@@ -58,7 +74,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
   const issueCount = openIssueCount ?? 0
 
   if (masked) {
-    return <MaskedProjectCard name={name} signalKey={signalKey} />
+    return <MaskedProjectCard projectId={projectId} name={name} signalKey={signalKey} />
   }
 
   return (

@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import com.example.projtrack.auth.domain.AppUser;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +31,10 @@ public class TaskService {
     private final HistoryRecorder recorder;
     private final ProjectAccessChecker accessChecker;
     private final Clock clock;
+    private final com.example.projtrack.project.repository.ProjectMemberRepository memberRepo;
+    private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
+    private final com.example.projtrack.auth.CurrentUserProvider currentUser;
+    private final com.example.projtrack.notify.NotificationService notificationService;
 
     // -------------------------------------------------------------------------
     // 조회
@@ -94,37 +100,89 @@ public class TaskService {
     // 수정 — 이력 없음
     // -------------------------------------------------------------------------
 
-    /**
-     * 기본 정보 수정. 이름·부서는 사유 없이 바꾼다.
-     * 담당자가 실제로 바뀌면 사유 필수 + MEMBER_CHANGED 이벤트 기록 (history-logging 스킬).
-     * 빈 문자열은 "지정 안 함"(null)으로 저장한다.
-     */
+    /** 담당자를 문자열로만 다루는 기존 호출용 (외부 인력) */
     @Transactional
     public Task updateTask(Long projectId, Long taskId,
                            String name, String dept, String assignee, String reason) {
+        return updateTask(projectId, taskId, name, dept, assignee, null, reason);
+    }
+
+    /**
+     * 기본 정보 수정. 이름·부서는 사유 없이 바꾼다.
+     *
+     * <ul>
+     *   <li>담당자: {@code assigneeUserId}(사업 활성 참여자)를 지정하면 표시 이름도 함께 채운다.
+     *       외부 인력은 {@code assignee} 문자열로만 지정한다. 빈 문자열은 "지정 안 함"</li>
+     *   <li><b>첫 배정</b>(미지정 → 담당자)은 사유 없이 배정 알림만 보낸다 (결정 D-5)</li>
+     *   <li><b>담당 변경·해제</b>는 사유 필수 + {@code MEMBER_CHANGED} 이벤트 (history-logging 스킬)</li>
+     * </ul>
+     */
+    @Transactional
+    public Task updateTask(Long projectId, Long taskId,
+                           String name, String dept, String assignee, Long assigneeUserId, String reason) {
         accessChecker.checkWrite(projectId);
         Task task = loadTask(projectId, taskId);
 
-        String newAssignee = assignee == null ? task.getAssignee() : blankToNull(assignee);
         String oldAssignee = task.getAssignee();
-        boolean assigneeChanged = !Objects.equals(oldAssignee, newAssignee);
-        if (assigneeChanged && (reason == null || reason.isBlank())) {
+        Long oldUserId = task.getAssigneeUserId();
+        String newAssignee = oldAssignee;
+        Long newUserId = oldUserId;
+        if (assigneeUserId != null) {
+            AppUser user = activeParticipant(projectId, assigneeUserId);
+            newUserId = user.getUserId();
+            newAssignee = user.getDisplayName();
+        } else if (assignee != null) {
+            newAssignee = blankToNull(assignee);
+            // 같은 이름을 다시 보내면 사용자 연결을 유지하고, 다른 이름(외부 인력)이면 연결을 끊는다
+            newUserId = Objects.equals(newAssignee, oldAssignee) ? oldUserId : null;
+        }
+
+        boolean changed = !Objects.equals(oldAssignee, newAssignee) || !Objects.equals(oldUserId, newUserId);
+        boolean firstAssignment = oldAssignee == null && oldUserId == null;
+        if (changed && !firstAssignment && (reason == null || reason.isBlank())) {
             throw new IllegalArgumentException("담당자 변경에는 사유가 필요합니다.");
         }
 
         if (name != null && !name.isBlank()) task.setName(name.strip());
         if (dept != null)                    task.setDept(blankToNull(dept));
         task.setAssignee(newAssignee);
+        task.setAssigneeUserId(newUserId);
         taskRepo.save(task);
 
-        if (assigneeChanged) {
+        if (changed && !firstAssignment) {
             recorder.record(projectId, "MEMBER_CHANGED",
                 task.getName() + " 담당자: " + display(oldAssignee) + " → " + display(newAssignee),
-                Collections.singletonMap("assignee", oldAssignee),
-                Collections.singletonMap("assignee", newAssignee),
+                assigneeState(oldAssignee, oldUserId), assigneeState(newAssignee, newUserId),
                 reason, "TASK", taskId);
         }
+        if (changed && newUserId != null && !newUserId.equals(currentUserId())) {
+            notificationService.send(List.of(newUserId), projectId, "TASK_ASSIGNED",
+                "'" + task.getName() + "' 업무의 담당자로 지정되었습니다."
+                    + (task.getPlannedEnd() == null ? "" : " 마감 " + task.getPlannedEnd()));
+        }
         return task;
+    }
+
+    /** 그 사업의 활성 참여자인 재직 사용자만 담당자로 지정할 수 있다 */
+    private AppUser activeParticipant(Long projectId, Long userId) {
+        boolean member = memberRepo.findActiveByUserId(userId, LocalDate.now(clock)).stream()
+            .anyMatch(m -> m.getProject().getProjectId().equals(projectId));
+        AppUser user = userRepo.findById(userId).orElse(null);
+        if (!member || user == null || !"ACTIVE".equals(user.getEmploymentStatus())) {
+            throw new IllegalArgumentException("그 사업의 활성 참여자만 담당자로 지정할 수 있습니다.");
+        }
+        return user;
+    }
+
+    private Long currentUserId() {
+        return currentUser.currentAppUser().map(AppUser::getUserId).orElse(null);
+    }
+
+    private static Map<String, Object> assigneeState(String name, Long userId) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("assignee", name);
+        m.put("assigneeUserId", userId);
+        return m;
     }
 
     private static String blankToNull(String s) {

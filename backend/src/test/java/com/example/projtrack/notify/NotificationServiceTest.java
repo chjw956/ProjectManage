@@ -67,4 +67,22 @@ class NotificationServiceTest {
         AuthFixture.loginAs(me);
         assertThatThrownBy(() -> service.markRead(id)).isInstanceOf(NoSuchElementException.class);
     }
+
+    @Test
+    @DisplayName("모두 읽음: 내 읽지 않은 알림만 처리, 남의 알림은 그대로")
+    void markAllRead() {
+        AppUser me = AuthFixture.activeUser(em, "me3", "D100");
+        AppUser other = AuthFixture.activeUser(em, "other3", "D100");
+        service.send(List.of(me.getUserId()), null, "MEMBER_ADDED", "가상 1");
+        service.send(List.of(me.getUserId()), null, "TASK_ASSIGNED", "가상 2");
+        service.send(List.of(other.getUserId()), null, "MEMBER_ADDED", "가상 3");
+        em.flush();
+
+        AuthFixture.loginAs(me);
+        assertThat(service.markAllRead()).isEqualTo(2);
+        assertThat(service.listMine(true)).isEmpty();
+
+        AuthFixture.loginAs(other);
+        assertThat(service.listMine(true)).hasSize(1);
+    }
 }

@@ -1,0 +1,32 @@
+package com.example.projtrack.auth.grant;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.List;
+
+public interface ProjectAccessGrantRepository extends JpaRepository<ProjectAccessGrant, Long> {
+
+    @Query("""
+        select count(g) > 0 from ProjectAccessGrant g
+        where g.projectId = :projectId and g.granteeUserId = :userId
+          and g.status = 'APPROVED' and g.expiresAt > :now
+        """)
+    boolean existsActive(Long projectId, Long userId, OffsetDateTime now);
+
+    /** 목록 판정용: 사용자의 유효한 권한이 있는 사업 ID */
+    @Query("""
+        select g.projectId from ProjectAccessGrant g
+        where g.granteeUserId = :userId and g.status = 'APPROVED' and g.expiresAt > :now
+          and g.projectId in :projectIds
+        """)
+    List<Long> findActiveProjectIds(Long userId, Collection<Long> projectIds, OffsetDateTime now);
+
+    List<ProjectAccessGrant> findByProjectIdOrderByCreatedAtDesc(Long projectId);
+
+    List<ProjectAccessGrant> findByProjectIdAndGranteeUserIdOrderByCreatedAtDesc(Long projectId, Long userId);
+
+    boolean existsByProjectIdAndGranteeUserIdAndStatus(Long projectId, Long userId, String status);
+}

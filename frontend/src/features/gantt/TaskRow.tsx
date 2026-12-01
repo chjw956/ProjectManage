@@ -102,7 +102,7 @@ export function TaskRow({ task, processName, projectId, layout, leftW, isLastInG
       {modal === 'edit' && (
         <TaskFormModal
           projectId={projectId}
-          mode={{ type: 'edit', kind: 'task', target: { taskId, name: task.name ?? '', dept: task.dept, assignee: task.assignee } }}
+          mode={{ type: 'edit', kind: 'task', target: { taskId, name: task.name ?? '', dept: task.dept, assignee: task.assignee, assigneeUserId: task.assigneeUserId } }}
           onClose={close}
         />
       )}

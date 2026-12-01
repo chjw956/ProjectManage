@@ -99,6 +99,7 @@ public class GanttController {
             t.getName(),
             t.getDept(),
             t.getAssignee(),
+            t.getAssigneeUserId(),
             t.getProgress(),
             t.getStatus(),
             delayed,

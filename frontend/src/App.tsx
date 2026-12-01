@@ -5,6 +5,10 @@ import { Dashboard } from '@/pages/Dashboard'
 import { WbsPage } from '@/pages/Wbs'
 import { ProjectHome } from '@/pages/ProjectHome'
 import { NasFilesPage } from '@/pages/NasFiles'
+import { MyWorkPage } from '@/pages/MyWork'
+import { MembersPage } from '@/pages/Members'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { useMe } from '@/api/generated/me/me'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -15,9 +19,31 @@ const queryClient = new QueryClient({
   },
 })
 
+const ROLE_LABEL: Record<string, string> = { PMO: 'PMO', SYS_ADMIN: '시스템 관리자', FINANCE: '재무' }
+
+function navClass(active: boolean) {
+  return `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
+    active ? 'bg-blue-600 text-white font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+  }`
+}
+
+function MyWorkLink({ active }: { active: boolean }) {
+  return (
+    <Link to="/my" className={navClass(active)}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+        <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+        <path d="M5 8l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      내 업무
+    </Link>
+  )
+}
+
 function Sidebar() {
   const { pathname } = useLocation()
   const isDashboard = pathname === '/dashboard' || pathname === '/'
+  const isMyWork = pathname === '/my'
+  const { data: me } = useMe()
 
   const projectMatch = pathname.match(/\/projects\/(\d+)\//)
   const projectId = projectMatch ? projectMatch[1] : null
@@ -26,6 +52,7 @@ function Sidebar() {
   const isHome  = isProjectContext && pathname.includes('/home')
   const isWbs   = isProjectContext && pathname.includes('/wbs')
   const isFiles = isProjectContext && pathname.includes('/files')
+  const isMembers = isProjectContext && pathname.includes('/members')
 
   return (
     <aside className="fixed inset-y-0 left-0 w-56 bg-slate-900 text-slate-100 flex flex-col z-40">
@@ -40,6 +67,9 @@ function Sidebar() {
           </svg>
         </div>
         <span className="font-semibold text-sm tracking-wide">ProjTrack</span>
+        <div className="ml-auto">
+          <NotificationBell />
+        </div>
       </div>
 
       {/* 네비게이션 */}
@@ -55,6 +85,9 @@ function Sidebar() {
               </svg>
               포트폴리오
             </Link>
+            <div className="mb-3">
+              <MyWorkLink active={isMyWork} />
+            </div>
 
             <p className="text-xs text-slate-500 font-medium px-2 mb-1 uppercase tracking-wider">
               프로젝트 #{projectId}
@@ -102,6 +135,15 @@ function Sidebar() {
               </svg>
               증적 파일
             </Link>
+
+            <Link to={`/projects/${projectId}/members`} className={navClass(isMembers)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <circle cx="6" cy="5.5" r="2.5" />
+                <path d="M1.5 13.5c.6-2.3 2.3-3.5 4.5-3.5s3.9 1.2 4.5 3.5" strokeLinecap="round" />
+                <path d="M11 3.5a2.2 2.2 0 0 1 0 4.2M12.5 10c1 .5 1.7 1.6 2 3.5" strokeLinecap="round" />
+              </svg>
+              참여자
+            </Link>
           </>
         ) : (
           <>
@@ -120,6 +162,7 @@ function Sidebar() {
               </svg>
               포트폴리오
             </Link>
+            <MyWorkLink active={isMyWork} />
           </>
         )}
       </nav>
@@ -128,11 +171,13 @@ function Sidebar() {
       <div className="px-4 py-4 border-t border-slate-700">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-full bg-blue-500 flex items-center justify-center text-xs font-bold text-white">
-            김
+            {me?.displayName?.slice(0, 1) ?? '?'}
           </div>
-          <div className="text-xs">
-            <p className="text-slate-200 font-medium">김민준</p>
-            <p className="text-slate-500">디지털혁신팀</p>
+          <div className="text-xs min-w-0">
+            <p className="text-slate-200 font-medium truncate">{me?.displayName ?? '사용자'}</p>
+            <p className="text-slate-500 truncate">
+              {[me?.deptName, ...(me?.roles ?? []).map((r) => ROLE_LABEL[r] ?? r)].filter(Boolean).join(' · ')}
+            </p>
           </div>
         </div>
       </div>
@@ -186,6 +231,22 @@ export default function App() {
             element={
               <Layout>
                 <NasFilesPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/members"
+            element={
+              <Layout>
+                <MembersPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/my"
+            element={
+              <Layout>
+                <MyWorkPage />
               </Layout>
             }
           />

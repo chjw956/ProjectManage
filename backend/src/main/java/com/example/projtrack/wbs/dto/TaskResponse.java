@@ -11,6 +11,7 @@ public record TaskResponse(
     String name,
     String dept,
     String assignee,
+    Long assigneeUserId,    // 사용자로 지정된 담당자 (외부 인력·이전 데이터는 null)
     int progress,
     String status,
     boolean delayed,

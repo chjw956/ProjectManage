@@ -10,6 +10,7 @@
 -- =============================================================
 
 TRUNCATE TABLE
+    audit_log, project_access_grant,
     notification, ehr_change_log, ehr_sync_run, app_user_role, dept,
     project_folder,
     budget_line, obligation,
@@ -21,11 +22,12 @@ TRUNCATE TABLE
 RESTART IDENTITY CASCADE;
 
 -- -------------------------
--- app_user  (user_id: kminj=1, lseoy=2, parkth=3, choisj=4, jungha=5, hanyr=6)
+-- app_user  (user_id: kminj=1, lseoy=2, parkth=3, choisj=4, jungha=5, hanyr=6, yoonsj=7, kangdy=8)
 -- 권한 확인용 가상 사용자 (local 프로필에서 X-Dev-User 헤더로 전환):
 --   kminj  PM 시점 (기본 사용자)      parkth  참여자 시점
 --   choisj 팀장 시점 (디지털혁신팀)    jungha  비참여자 시점
---   hanyr  퇴사자 시점                 lseoy   정부사업 관리자(GOV_MANAGER) 시점
+--   hanyr  퇴사자 시점                 lseoy   AI 사업 PM 시점
+--   yoonsj PMO(사업 총괄) 시점          kangdy  시스템 관리자(SYS_ADMIN) 시점
 -- 사번·부서코드는 FakeEhrClient(LocalFakeEhrData)와 같게 유지한다.
 -- -------------------------
 INSERT INTO app_user (username, display_name, email, dept, emp_no, dept_code, rank_name, position_code,
@@ -36,7 +38,9 @@ VALUES
     ('parkth', '박태현', 'parkth@example.internal', '개발팀',       'E0003', 'D300', '선임', NULL,     FALSE, 'ACTIVE',  'system', 'system'),
     ('choisj', '최수진', 'choisj@example.internal', '디지털혁신팀', 'E0004', 'D100', '수석', 'TEAM_LEAD', TRUE, 'ACTIVE',  'system', 'system'),
     ('jungha', '정하늘', 'jungha@example.internal', '품질팀',       'E0005', 'D400', '선임', NULL,     FALSE, 'ACTIVE',  'system', 'system'),
-    ('hanyr',  '한예린', 'hanyr@example.internal',  '개발팀',       'E0006', 'D300', '선임', NULL,     FALSE, 'RETIRED', 'system', 'system');
+    ('hanyr',  '한예린', 'hanyr@example.internal',  '개발팀',       'E0006', 'D300', '선임', NULL,     FALSE, 'RETIRED', 'system', 'system'),
+    ('yoonsj', '윤서준', 'yoonsj@example.internal', '연구지원팀',   'E0007', 'D200', '책임', NULL,     FALSE, 'ACTIVE',  'system', 'system'),
+    ('kangdy', '강도윤', 'kangdy@example.internal', 'IT운영팀',     'E0008', 'D900', '선임', NULL,     FALSE, 'ACTIVE',  'system', 'system');
 
 -- -------------------------
 -- dept (가상 부서)
@@ -46,13 +50,16 @@ VALUES
     ('D100', '디지털혁신팀', NULL, TRUE, 'system', 'system'),
     ('D200', '연구지원팀',   NULL, TRUE, 'system', 'system'),
     ('D300', '개발팀',       NULL, TRUE, 'system', 'system'),
-    ('D400', '품질팀',       NULL, TRUE, 'system', 'system');
+    ('D400', '품질팀',       NULL, TRUE, 'system', 'system'),
+    ('D900', 'IT운영팀',     NULL, TRUE, 'system', 'system');
 
 -- -------------------------
--- app_user_role: 이서연 = 정부사업 관리자
+-- app_user_role: 윤서준 = PMO(사업 총괄), 강도윤 = SYS_ADMIN(시스템 관리, 사업 내용 안 봄)
 -- -------------------------
 INSERT INTO app_user_role (user_id, role, created_by, updated_by)
-VALUES (2, 'GOV_MANAGER', 'system', 'system');
+VALUES
+    (7, 'PMO',       'system', 'system'),
+    (8, 'SYS_ADMIN', 'system', 'system');
 
 -- -------------------------
 -- project  (project_id: ERP=1, AI=2)
@@ -351,3 +358,20 @@ VALUES ('가상 소재 공정 고도화 과제', 'INTERNAL', '실행', 'NORMAL',
 
 INSERT INTO project_member (project_id, user_id, role, joined_at, created_by, updated_by)
 VALUES (3, 1, 'PM', '2026-05-01', 'system', 'system');
+
+-- -------------------------
+-- 세부 Task 담당자 사용자 지정 (내 업무 확인용): 표시 이름이 같은 참여자로 연결
+-- -------------------------
+UPDATE task t
+   SET assignee_user_id = u.user_id
+  FROM app_user u
+ WHERE t.parent_id IS NOT NULL
+   AND t.assignee = u.display_name;
+
+-- -------------------------
+-- 기밀 사업 열람 권한 이력 (만료된 것): 윤서준(PMO) → 가상 기밀 사업, 김민준(PM) 승인
+-- -------------------------
+INSERT INTO project_access_grant (project_id, grantee_user_id, requested_reason, requested_days, status,
+                                  decided_by, decided_at, decision_comment, expires_at, created_by, updated_by)
+VALUES (3, 7, '분기 포트폴리오 점검 (가상)', 7, 'APPROVED',
+        1, '2026-10-01 10:00:00+09', '점검 기간만 승인', '2026-10-08 10:00:00+09', 'yoonsj', 'kminj');

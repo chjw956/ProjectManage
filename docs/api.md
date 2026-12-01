@@ -9,7 +9,16 @@ Base URL: `/api/v1`
 ### 공통: 인증·권한
 
 - 모든 API는 로그인 사용자 기준으로 **사업 단위 권한**을 검사한다 (설계: `docs/plans/slice-auth-ehr.md` §2).
-- 권한은 `project_member`의 활성 참여(`left_at`이 없거나 오늘 이후)가 기준이다. 재직상태가 `ACTIVE`가 아닌 사용자(휴직·퇴사)는 모든 사업에서 거부된다.
+- 권한은 `project_member`의 활성 참여(투입일 ≤ 오늘 < 이탈일)가 기준이다. 재직상태가 `ACTIVE`가 아닌 사용자(휴직·퇴사)는 모든 사업에서 거부된다.
+- 전역 역할 (설계: `docs/plans/slice-collab-base.md` §A)
+
+  | 역할 | 사업 접근 |
+  |------|------|
+  | `PMO` | 일반·대외비 사업 조회 + 관리(참여자·PM). 업무 내용 쓰기 없음. 기밀 사업은 이름·상태만, 열람 권한이 있으면 조회만 |
+  | `SYS_ADMIN` | 사업 없음 (사용자·역할·e-HR 동기화 API만) |
+  | `FINANCE` | 조회 범위 안에서 예산 금액 열람 |
+
+- PMO의 비참여 사업 조회·관리, 열람 권한 조회는 감사 로그에 남는다 (조회는 같은 사업 10분에 1건).
 - 사업이 없으면 `404`, 사업은 있는데 권한이 없으면 `403` (ProblemDetail).
 - local 프로필에서만 `X-Dev-User: {username}` 헤더로 사용자를 바꿀 수 있다. 다른 프로필에서는 무시된다.
 
@@ -295,10 +304,14 @@ Base URL: `/api/v1`
 |------|------|------|
 | `name` | string | 이름 (null·빈 값이면 유지) |
 | `dept` | string | 담당 부서 (null이면 유지, 빈 문자열이면 비움) |
-| `assignee` | string | 담당자 (null이면 유지, 빈 문자열이면 미지정) |
-| `reason` | string | **담당자가 실제로 바뀌면 필수**. 타임라인 `MEMBER_CHANGED` 기록 (`업무명 담당자: A → B`) |
+| `assigneeUserId` | number | 담당자 사용자 ID. **그 사업의 활성 참여자만**. 지정하면 `assignee`(표시 이름)도 함께 채운다 |
+| `assignee` | string | 외부 인력 등 사용자 계정이 없는 담당자 (null이면 유지, 빈 문자열이면 미지정) |
+| `reason` | string | 담당 **변경·해제**면 필수. **첫 배정(미지정 → 담당자)은 사유 없음** (결정 D-5). 변경은 타임라인 `MEMBER_CHANGED` (`업무명 담당자: A → B`) |
 
-**응답 `200 OK`** · **`400`**: 담당자 변경인데 사유 없음
+- 사용자로 지정되면 그 사람에게 알림 `TASK_ASSIGNED` (본인 지정은 제외).
+- Task 응답(`TaskResponse`, 간트 행)에 `assigneeUserId`가 함께 나간다.
+
+**응답 `200 OK`** · **`400`**: 담당 변경인데 사유 없음, 참여자가 아닌 사용자 지정
 
 ### PATCH /api/v1/projects/{projectId}/tasks/{taskId}/schedule
 계획 일정 변경. `{ "plannedStart", "plannedEnd", "reason" }` — 사유 필수, 종료일은 시작일 이후. 타임라인 `SCHEDULE_CHANGED` 기록.
@@ -382,7 +395,7 @@ Base URL: `/api/v1`
 | 필드 | 타입 | 설명 |
 |------|------|------|
 | `employmentStatus` | `ACTIVE` \| `LEAVE` \| `RETIRED` | e-HR 동기화 값 |
-| `roles` | string[] | 전역 역할 (`ADMIN`, `FINANCE`, `GOV_MANAGER`) |
+| `roles` | string[] | 전역 역할 (`SYS_ADMIN`, `PMO`, `FINANCE`) |
 
 **`403`**: app_user에 없는 계정
 
@@ -390,7 +403,7 @@ Base URL: `/api/v1`
 
 ## 알림 (Notification)
 
-e-HR 동기화가 만든 앱 내 알림. 본인 알림만 조회·처리한다.
+앱 내 알림. 본인 알림만 조회·처리한다. 화면은 헤더 알림 배지(60초마다 갱신).
 
 ### GET /api/v1/notifications?unread=true
 | 파라미터 | 타입 | 설명 |
@@ -412,17 +425,125 @@ e-HR 동기화가 만든 앱 내 알림. 본인 알림만 조회·처리한다.
 
 | `type` | 설명 |
 |------|------|
-| `MEMBER_DEPT_CHANGED` | 참여자 부서 이동 (받는 사람: 사업 PM, PM 본인이 이동했으면 주관 부서 팀장 → 관리자) |
-| `PM_REVOKED` | 유일한 PM이 퇴사·휴직으로 회수됨 (받는 사람: 주관 부서 팀장 → 관리자) |
+| `MEMBER_DEPT_CHANGED` | 참여자 부서 이동 (받는 사람: 사업 PM, PM 본인이 이동했으면 주관 부서 팀장 → PMO) |
+| `PM_REVOKED` | 유일한 PM이 퇴사·휴직으로 회수됨 (받는 사람: 주관 부서 팀장 → PMO) |
+| `MEMBER_ADDED` | 사업 참여자로 추가됨 |
+| `TASK_ASSIGNED` | 업무 담당자로 지정됨 |
+| `ACCESS_REQUESTED` | 기밀 사업 열람 요청 (받는 사람: 그 사업 PM) |
+| `ACCESS_DECIDED` | 열람 요청 승인·거절, 권한 회수 (받는 사람: 요청한 PMO) |
 
 ### PATCH /api/v1/notifications/{notificationId}/read
 읽음 처리. **응답 `204`** · **`404`**: 없는 알림 또는 다른 사람의 알림
+
+### PATCH /api/v1/notifications/read-all
+읽지 않은 내 알림을 모두 읽음 처리. **응답 `204`**
+
+---
+
+## 내 업무 (My Work)
+
+### GET /api/v1/me/work
+내가 **활성 참여 중인 사업**의 업무만 보여 준다. 모든 값은 서버에서 계산한다.
+
+```json
+{
+  "assigned": [
+    { "taskId": 14, "projectId": 1, "projectName": "차세대 ERP 구축 프로젝트", "processName": "통합 테스트",
+      "name": "통합 테스트 계획 수립", "status": "IN_PROGRESS", "progress": 40,
+      "dueDate": "2026-12-05", "dDay": -3, "delayed": false }
+  ],
+  "dueSoon": [ "...assigned 중 지연이거나 7일 이내 마감" ],
+  "pmRisks": [
+    { "projectId": 1, "projectName": "차세대 ERP 구축 프로젝트", "status": "CAUTION", "reasons": ["열린 상급 이슈 1건"] }
+  ]
+}
+```
+
+| 필드 | 설명 |
+|------|------|
+| `assigned` | 나에게 배정된(`assigneeUserId`) 미완료 세부 Task. 지연 → 마감 빠른 순 |
+| `assigned[].dDay` | 마감(계획 종료일) 기준 D-day. 공통 규칙대로 음수 = 남은 일수, 0 = 당일, 양수 = 지난 일수. 마감 미정이면 null |
+| `dueSoon` | `assigned` 중 지연이거나 7일 이내 마감 |
+| `pmRisks` | 내가 활성 PM인 사업 중 상태 신호가 주의·위험인 사업 |
+
+---
+
+## 참여자 (Member)
+
+관리(추가·변경)는 **활성 PM 또는 PMO**(기밀 사업 제외). PMO의 관리는 감사 로그에 남는다.
+
+### GET /api/v1/projects/{projectId}/members
+참여자 목록 (활성 먼저, 역할 PM → 참여자 → 승인권자 → 외부 순). 조회 권한 필요.
+
+```json
+[
+  { "memberId": 1, "userId": 1, "username": "kminj", "displayName": "김민준", "deptName": "디지털혁신팀",
+    "employmentStatus": "ACTIVE", "role": "PM", "joinedAt": "2026-01-06", "leftAt": null, "active": true }
+]
+```
+
+### POST /api/v1/projects/{projectId}/members
+`{ "userId": 5, "role": "MEMBER", "joinedAt": "2026-12-02", "reason": "선택" }`
+
+- 재직 중인 사용자만. 같은 역할로 이미 활성 참여 중이면 400. `joinedAt` 미지정이면 오늘.
+- 사유는 선택. 타임라인 `MEMBER_CHANGED` ("이름 참여 (역할)"), 추가된 사람에게 알림 `MEMBER_ADDED`.
+
+**응답 `201`** · **`400`**: 비재직자·중복 · **`403`**: 관리 권한 없음
+
+### PATCH /api/v1/projects/{projectId}/members/{memberId}
+`{ "role": "PM", "leftAt": "2026-12-31", "reason": "필수" }` (role·leftAt 중 바꿀 것만)
+
+- **사유 필수**. 타임라인 `MEMBER_CHANGED` ("이름 역할: 참여자 → PM" 등).
+- **활성 PM이 한 명뿐이면** 그 PM의 역할 변경·이탈은 400 ("새 PM을 먼저 지정하세요").
+- 이탈일이 투입일보다 앞서면 400. 행은 지우지 않는다.
+
+### GET /api/v1/users?q=
+사용자 검색 (참여자 추가용). **활성 PM이거나 PMO인 사람만** (그 외 403). 재직자만, 최대 20건, 최소 항목만.
+
+```json
+[ { "userId": 5, "username": "jungha", "displayName": "정하늘", "deptName": "품질팀", "rankName": "선임" } ]
+```
+
+---
+
+## 기밀 사업 열람 권한 (Access Grant)
+
+PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 **활성 PM의 승인**이 필요하다. 최대 30일, **조회만**(쓰기·관리 없음). 요청·승인·거절·회수는 감사 로그에 남는다.
+
+| API | 누가 | 내용 |
+|------|------|------|
+| `GET /api/v1/projects/{projectId}/access-grants` | PM(전체), PMO(본인 요청) | 내역 |
+| `POST …/access-grants` `{ "reason", "days": 1~30 }` | PMO | 요청. 사업 PM에게 알림 `ACCESS_REQUESTED`. 일반 사업·이미 조회 가능·처리 대기 중이면 400 |
+| `PATCH …/access-grants/{grantId}` `{ "decision": "APPROVE"\|"REJECT", "comment" }` | 활성 PM | 승인 시 승인 시점부터 `days`일 유효. 요청자에게 알림 `ACCESS_DECIDED` |
+| `POST …/access-grants/{grantId}/revoke` `{ "reason" }` | 활성 PM | 즉시 회수 (사유 필수) |
+
+```json
+{ "grantId": 3, "projectId": 3, "granteeUserId": 7, "granteeName": "윤서준", "requestedReason": "분기 점검",
+  "requestedDays": 7, "status": "APPROVED", "decidedByName": "김민준", "decidedAt": "2026-12-02T10:00:00+09:00",
+  "decisionComment": null, "expiresAt": "2026-12-09T10:00:00+09:00", "revokedReason": null,
+  "requestedAt": "2026-12-02T09:30:00+09:00", "active": true }
+```
+
+`status`: `REQUESTED`, `APPROVED`, `REJECTED`, `REVOKED`. `active`: 지금 유효한지 (승인 + 만료 전).
+
+---
+
+## 관리자: 사용자·역할
+
+`SYS_ADMIN`만 (그 외 `403`). 화면은 5단계 관리자 콘솔.
+
+### GET /api/v1/admin/users?q=
+이름·계정·부서 검색 (최대 200건). `{ userId, username, displayName, deptName, employmentStatus, roles }`
+
+### PUT /api/v1/admin/users/{userId}/roles
+`{ "roles": ["PMO"], "reason": "필수" }` — 전역 역할을 이 목록으로 바꾼다. 허용: `SYS_ADMIN`, `PMO`, `FINANCE`.
+자기 자신의 `SYS_ADMIN`은 해제할 수 없다. 감사 로그 `ROLE_CHANGED` (이전·이후·사유).
 
 ---
 
 ## 관리자: e-HR 동기화
 
-`ADMIN`만 호출할 수 있다 (그 외 `403`).
+`SYS_ADMIN`만 호출할 수 있다 (그 외 `403`).
 
 ### POST /api/v1/admin/ehr-sync
 동기화 즉시 실행 (매일 02:00 배치와 같은 절차). **응답 `200`**: 실행 결과(아래 형식 1건)

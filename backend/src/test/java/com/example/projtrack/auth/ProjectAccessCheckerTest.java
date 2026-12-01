@@ -169,11 +169,17 @@ class ProjectAccessCheckerTest {
             .containsEntry(secret.getProjectId(), ProjectScope.MASKED)
             .containsEntry(other.getProjectId(), ProjectScope.NONE);
 
-        loginAs(user(em, "admin", "D500", false, "ACTIVE", "ADMIN"));
+        loginAs(user(em, "pmo", "D500", false, "ACTIVE", "PMO"));
         assertThat(checker.scopeOf(List.of(normal, secret, other)))
             .containsEntry(normal.getProjectId(), ProjectScope.FULL_READ)
             .containsEntry(secret.getProjectId(), ProjectScope.MASKED)
             .containsEntry(other.getProjectId(), ProjectScope.FULL_READ);
+
+        loginAs(user(em, "sysadmin", "D900", false, "ACTIVE", "SYS_ADMIN"));
+        assertThat(checker.scopeOf(List.of(normal, secret, other)))
+            .containsEntry(normal.getProjectId(), ProjectScope.NONE)
+            .containsEntry(secret.getProjectId(), ProjectScope.NONE)
+            .containsEntry(other.getProjectId(), ProjectScope.NONE);
     }
 
     @Test
@@ -191,11 +197,13 @@ class ProjectAccessCheckerTest {
     }
 
     @Test
-    @DisplayName("checkAdmin: ADMIN만 통과")
+    @DisplayName("checkAdmin: SYS_ADMIN만 통과 (PMO 불가)")
     void checkAdmin() {
         loginAs(pm);
         assertThatThrownBy(() -> checker.checkAdmin()).isInstanceOf(AccessDeniedException.class);
-        loginAs(user(em, "admin2", "D500", false, "ACTIVE", "ADMIN"));
+        loginAs(user(em, "pmo2", "D500", false, "ACTIVE", "PMO"));
+        assertThatThrownBy(() -> checker.checkAdmin()).isInstanceOf(AccessDeniedException.class);
+        loginAs(user(em, "admin2", "D500", false, "ACTIVE", "SYS_ADMIN"));
         assertThatCode(() -> checker.checkAdmin()).doesNotThrowAnyException();
     }
 }

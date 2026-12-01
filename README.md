@@ -65,7 +65,7 @@ cd backend
 
 - 실행 위치는 `backend/`다. 루트에는 `mvnw`가 없다.
 - 시작할 때 Flyway 마이그레이션과 로컬 가상 시드가 적용된다. **시드 파일이 바뀌면 로컬 DB 데이터가 초기화된다.**
-- local 프로필은 로그인 없이 기본 사용자(`kminj`)로 접속된다. `X-Dev-User` 헤더로 다른 사용자 시점을 확인할 수 있다 ([features.md §8](docs/features.md#8-로컬에서-권한-시점-바꿔-보기)).
+- local 프로필은 로그인 없이 기본 사용자(`kminj`)로 접속된다. `X-Dev-User` 헤더로 다른 사용자 시점을 확인할 수 있다 ([features.md §9](docs/features.md#9-로컬에서-권한-시점-바꿔-보기)).
 - API 문서(Swagger): http://localhost:8080/swagger-ui.html
 
 ### 4. 프론트엔드

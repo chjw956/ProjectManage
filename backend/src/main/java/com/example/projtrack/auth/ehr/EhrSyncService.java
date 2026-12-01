@@ -365,7 +365,7 @@ public class EhrSyncService {
         }
     }
 
-    /** PM 다음 단계 수신자: 주관 부서 팀장, 없으면 ADMIN. 당사자는 뺀다. */
+    /** PM 다음 단계 수신자: 주관 부서 팀장, 없으면 PMO. 당사자는 뺀다. */
     private List<Long> escalation(Project p, Long excludeUserId) {
         List<Long> heads = p.getOwnerDeptCode() == null ? List.of()
             : userRepo.findByDeptCodeAndDeptHeadTrueAndEmploymentStatus(p.getOwnerDeptCode(), "ACTIVE").stream()
@@ -373,7 +373,7 @@ public class EhrSyncService {
         if (!heads.isEmpty()) {
             return heads;
         }
-        return roleRepo.findActiveUserIdsByRole("ADMIN").stream().filter(id -> !id.equals(excludeUserId)).toList();
+        return roleRepo.findActiveUserIdsByRole("PMO").stream().filter(id -> !id.equals(excludeUserId)).toList();
     }
 
     // =========================================================================

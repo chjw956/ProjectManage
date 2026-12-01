@@ -30,12 +30,15 @@ public class LocalFakeEhrData implements ApplicationRunner {
             c.putDept(new EhrDept("D200", "연구지원팀", null, true));
             c.putDept(new EhrDept("D300", "개발팀", null, true));
             c.putDept(new EhrDept("D400", "품질팀", null, true));
+            c.putDept(new EhrDept("D900", "IT운영팀", null, true));
             c.put(emp("E0001", "kminj", "김민준", "D100", "디지털혁신팀", "책임", null, false, ACTIVE));
             c.put(emp("E0002", "lseoy", "이서연", "D200", "연구지원팀", "책임", null, false, ACTIVE));
             c.put(emp("E0003", "parkth", "박태현", "D300", "개발팀", "선임", null, false, ACTIVE));
             c.put(emp("E0004", "choisj", "최수진", "D100", "디지털혁신팀", "수석", "TEAM_LEAD", true, ACTIVE));
             c.put(emp("E0005", "jungha", "정하늘", "D400", "품질팀", "선임", null, false, ACTIVE));
             c.put(emp("E0006", "hanyr", "한예린", "D300", "개발팀", "선임", null, false, RETIRED));
+            c.put(emp("E0007", "yoonsj", "윤서준", "D200", "연구지원팀", "책임", null, false, ACTIVE));
+            c.put(emp("E0008", "kangdy", "강도윤", "D900", "IT운영팀", "선임", null, false, ACTIVE));
         });
     }
 

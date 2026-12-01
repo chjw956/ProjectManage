@@ -100,6 +100,49 @@ describe('WBS 일정 관리', () => {
 
   // ---------------------------------------------------------------- 정보 수정
 
+  it('Task 정보 수정: 참여자 중에서 담당자를 고르면 assigneeUserId로 보내고, 기존 담당자가 있으면 사유 필수', async () => {
+    const calls = capture('put', '/api/v1/projects/:projectId/tasks/:taskId')
+    const user = userEvent.setup()
+    renderWbs()
+    await user.click(await screen.findByRole('button', { name: '초안 검토' }))
+    await user.click(screen.getByRole('button', { name: '정보 수정' }))
+
+    const picker = await within(dialog()).findByLabelText('참여자 중에서 선택')
+    expect(within(picker).queryByRole('option', { name: /한예린/ })).not.toBeInTheDocument() // 종료된 참여자 제외
+    await user.selectOptions(picker, '3')
+    expect(within(dialog()).getByText(/담당자 변경:/)).toHaveTextContent('이영희 → 박태현')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText('담당자를 바꾸려면 변경 사유를 입력하세요')).toBeInTheDocument()
+
+    await user.type(within(dialog()).getByLabelText(/변경 사유/), '업무 재분배')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body).toMatchObject({ assigneeUserId: 3, reason: '업무 재분배' })
+    expect(calls[0].body).not.toHaveProperty('assignee')
+  })
+
+  it('Task 정보 수정: 담당자가 없던 업무의 첫 배정은 사유 없이 저장 (D-5)', async () => {
+    const fixture = JSON.parse(JSON.stringify(ganttFixture))
+    for (const proc of fixture.processes) {
+      for (const t of proc.subtasks ?? []) if (t.name === '초안 검토') { t.assignee = null; t.assigneeUserId = null }
+    }
+    server.use(http.get('/api/v1/projects/:projectId/gantt', () => HttpResponse.json(fixture)))
+    const calls = capture('put', '/api/v1/projects/:projectId/tasks/:taskId')
+    const user = userEvent.setup()
+    renderWbs()
+    await user.click(await screen.findByRole('button', { name: '초안 검토' }))
+    await user.click(screen.getByRole('button', { name: '정보 수정' }))
+
+    await user.selectOptions(await within(dialog()).findByLabelText('참여자 중에서 선택'), '3')
+    expect(within(dialog()).getByText(/첫 배정은 사유 없이 저장됩니다/)).toBeInTheDocument()
+    expect(within(dialog()).queryByLabelText(/변경 사유/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '저장' }))
+
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body).toMatchObject({ assigneeUserId: 3 })
+    expect(calls[0].body).not.toHaveProperty('reason')
+  })
+
   it('Task 정보 수정: 이름만 바꾸면 사유 없이 PUT, 요청에 reason 없음', async () => {
     const calls = capture('put', '/api/v1/projects/:projectId/tasks/:taskId')
     const user = userEvent.setup()

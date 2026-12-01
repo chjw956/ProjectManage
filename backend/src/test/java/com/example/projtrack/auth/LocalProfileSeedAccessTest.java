@@ -98,7 +98,7 @@ class LocalProfileSeedAccessTest {
     }
 
     @Test
-    @DisplayName("정부사업 관리자(lseoy): ERP(참여)·AI(PM), 기밀 사업 없음")
+    @DisplayName("AI 사업 PM(lseoy): ERP(참여)·AI(PM), 기밀 사업 없음 (GOV_MANAGER 해제)")
     void govManagerView() throws Exception {
         mockMvc.perform(get("/api/v1/projects").header("X-Dev-User", "lseoy"))
             .andExpect(jsonPath("$[*].projectId", containsInAnyOrder(1, 2)));
@@ -109,5 +109,42 @@ class LocalProfileSeedAccessTest {
     void invalidHeaderIgnored() throws Exception {
         mockMvc.perform(get("/api/v1/me").header("X-Dev-User", "a b;drop"))
             .andExpect(jsonPath("$.username").value("kminj"));
+    }
+
+    @Test
+    @DisplayName("PMO(yoonsj): 일반 사업 전체 조회 + 기밀 사업은 이름·상태만, 기밀 사업 홈은 403")
+    void pmoView() throws Exception {
+        mockMvc.perform(get("/api/v1/projects").header("X-Dev-User", "yoonsj"))
+            .andExpect(jsonPath("$[*].projectId", containsInAnyOrder(1, 2, 3)))
+            .andExpect(jsonPath("$[?(@.projectId == 3)].masked").value(true));
+        mockMvc.perform(get("/api/v1/projects/1").header("X-Dev-User", "yoonsj")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/projects/3").header("X-Dev-User", "yoonsj")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/me").header("X-Dev-User", "yoonsj"))
+            .andExpect(jsonPath("$.roles[0]").value("PMO"));
+    }
+
+    @Test
+    @DisplayName("시스템 관리자(kangdy): 사업 목록 비어 있음, 사업 홈 403")
+    void sysAdminView() throws Exception {
+        mockMvc.perform(get("/api/v1/projects").header("X-Dev-User", "kangdy"))
+            .andExpect(jsonPath("$", hasSize(0)));
+        mockMvc.perform(get("/api/v1/projects/1").header("X-Dev-User", "kangdy"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("내 업무(kminj): 시드에서 배정된 미완료 업무가 있음")
+    void myWork() throws Exception {
+        mockMvc.perform(get("/api/v1/me/work").header("X-Dev-User", "kminj"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.assigned").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("참여자 목록(ERP): 퇴사자 한예린은 종료(active=false)로 표시")
+    void members() throws Exception {
+        mockMvc.perform(get("/api/v1/projects/1/members").header("X-Dev-User", "kminj"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.username == 'hanyr')].active").value(false));
     }
 }
