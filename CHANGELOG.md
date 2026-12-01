@@ -10,7 +10,15 @@
 
 ## [Unreleased]
 
-사업 단위 권한 검사와 e-HR 연동, 파일 접근 보안, OnlyOffice 저장·편집 개선. (`feat/auth-ehr`, 설계: `docs/plans/slice-auth-ehr.md`)
+## [0.5.0] - 2026-12-01
+
+사업 단위 권한 검사와 e-HR 연동, 파일 접근 보안, OnlyOffice 저장·편집 개선. (PR #1, 설계: `docs/plans/slice-auth-ehr.md`)
+
+> **업그레이드 시 필요한 작업**
+> - DB 마이그레이션 V4·V5가 적용된다.
+> - OnlyOffice JWT 비밀키를 `backend/.env`(`ONLYOFFICE_JWT_SECRET`)와 `application-local.yml`(`onlyoffice.jwt-secret`)에 같은 값(32자 이상)으로 넣는다. 비어 있으면 문서 서버 요청을 모두 거부한다.
+> - OnlyOffice 컨테이너를 다시 만든다 (`docker compose up -d --force-recreate onlyoffice`).
+> - `GET /api/v1/projects` 응답 형식이 바뀌었다 (`masked`, nullable 필드). 프론트는 `npm run gen:api`로 갱신되어 있다.
 
 ### 추가
 - **사업 단위 권한 검사**: `ProjectAccessChecker`를 실제 검사로 교체 (판정 규칙은 순수 함수 `AccessPolicy`)
@@ -172,7 +180,8 @@ WBS·간트 화면에서 공정·Task·마일스톤 일정 관리, 담당자 변
 - **API 문서**: springdoc-openapi Swagger UI (`/swagger-ui.html`)
 - **문서**: 설계서 `docs/design.md`, 슬라이스 계획 `docs/plans/slice-01-project-wbs.md`, 화면 참고 이미지 `docs/screens/`
 
-[Unreleased]: https://github.com/chjw956/ProjectManage/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/chjw956/ProjectManage/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/chjw956/ProjectManage/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/chjw956/ProjectManage/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/chjw956/ProjectManage/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/chjw956/ProjectManage/compare/v0.3.0...v0.4.0
