@@ -20,14 +20,46 @@ const BORDER_LEFT = {
   NORMAL:  'border-l-emerald-500',
 } as const
 
+/**
+ * 기밀 사업의 비참여자(소관 팀장·관리자)용 카드: 이름과 상태 신호만 보여 주고,
+ * 사업 홈·WBS·이슈로 이동하지 않는다 (백엔드에서 403).
+ */
+function MaskedProjectCard({ name, signalKey }: { name?: string; signalKey: keyof typeof SIGNAL_STYLE }) {
+  const signal = SIGNAL_STYLE[signalKey]
+  return (
+    <div
+      data-testid="masked-project-card"
+      className={`bg-white rounded-xl border border-slate-200 border-l-4 ${BORDER_LEFT[signalKey]} shadow-sm flex flex-col`}
+    >
+      <div className="p-5 pb-4">
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-800 text-white">기밀</span>
+          <span className={`flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full border ${signal.badge}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${signal.dot}`} />
+            {signal.label}
+          </span>
+        </div>
+        <h2 className="text-base font-semibold text-slate-900 leading-snug">{name}</h2>
+      </div>
+      <div className="mt-auto px-5 py-3 border-t border-slate-100 bg-slate-50 rounded-b-xl text-xs text-slate-500">
+        기밀 사업입니다. 상세 내용은 참여자만 볼 수 있습니다.
+      </div>
+    </div>
+  )
+}
+
 export function ProjectCard({ project }: ProjectCardProps) {
-  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone } = project
+  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone, masked } = project
 
   const signalKey = (statusSignal?.status ?? 'NORMAL') as keyof typeof SIGNAL_STYLE
   const signal = SIGNAL_STYLE[signalKey]
   const typeLabel = (type ?? 'INTERNAL') === 'GOV' ? '정부' : '사내'
   const [issuesOpen, setIssuesOpen] = useState(false)
   const issueCount = openIssueCount ?? 0
+
+  if (masked) {
+    return <MaskedProjectCard name={name} signalKey={signalKey} />
+  }
 
   return (
     <div className={`bg-white rounded-xl border border-slate-200 border-l-4 ${BORDER_LEFT[signalKey]} shadow-sm hover:shadow-md transition-shadow flex flex-col`}>

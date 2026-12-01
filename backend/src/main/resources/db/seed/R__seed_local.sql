@@ -10,6 +10,7 @@
 -- =============================================================
 
 TRUNCATE TABLE
+    notification, ehr_change_log, ehr_sync_run, app_user_role, dept,
     project_folder,
     budget_line, obligation,
     decision, weekly_update, issue,
@@ -20,13 +21,38 @@ TRUNCATE TABLE
 RESTART IDENTITY CASCADE;
 
 -- -------------------------
--- app_user  (user_id: kminj=1, lseoy=2, parkth=3)
+-- app_user  (user_id: kminj=1, lseoy=2, parkth=3, choisj=4, jungha=5, hanyr=6)
+-- 권한 확인용 가상 사용자 (local 프로필에서 X-Dev-User 헤더로 전환):
+--   kminj  PM 시점 (기본 사용자)      parkth  참여자 시점
+--   choisj 팀장 시점 (디지털혁신팀)    jungha  비참여자 시점
+--   hanyr  퇴사자 시점                 lseoy   정부사업 관리자(GOV_MANAGER) 시점
+-- 사번·부서코드는 FakeEhrClient(LocalFakeEhrData)와 같게 유지한다.
 -- -------------------------
-INSERT INTO app_user (username, display_name, email, dept, created_by, updated_by)
+INSERT INTO app_user (username, display_name, email, dept, emp_no, dept_code, rank_name, position_code,
+                      is_dept_head, employment_status, created_by, updated_by)
 VALUES
-    ('kminj',  '김민준', 'kminj@example.internal',  '디지털혁신팀', 'system', 'system'),
-    ('lseoy',  '이서연', 'lseoy@example.internal',  '연구지원팀',   'system', 'system'),
-    ('parkth', '박태현', 'parkth@example.internal', '개발팀',       'system', 'system');
+    ('kminj',  '김민준', 'kminj@example.internal',  '디지털혁신팀', 'E0001', 'D100', '책임', NULL,     FALSE, 'ACTIVE',  'system', 'system'),
+    ('lseoy',  '이서연', 'lseoy@example.internal',  '연구지원팀',   'E0002', 'D200', '책임', NULL,     FALSE, 'ACTIVE',  'system', 'system'),
+    ('parkth', '박태현', 'parkth@example.internal', '개발팀',       'E0003', 'D300', '선임', NULL,     FALSE, 'ACTIVE',  'system', 'system'),
+    ('choisj', '최수진', 'choisj@example.internal', '디지털혁신팀', 'E0004', 'D100', '수석', 'TEAM_LEAD', TRUE, 'ACTIVE',  'system', 'system'),
+    ('jungha', '정하늘', 'jungha@example.internal', '품질팀',       'E0005', 'D400', '선임', NULL,     FALSE, 'ACTIVE',  'system', 'system'),
+    ('hanyr',  '한예린', 'hanyr@example.internal',  '개발팀',       'E0006', 'D300', '선임', NULL,     FALSE, 'RETIRED', 'system', 'system');
+
+-- -------------------------
+-- dept (가상 부서)
+-- -------------------------
+INSERT INTO dept (dept_code, dept_name, parent_dept_code, active, created_by, updated_by)
+VALUES
+    ('D100', '디지털혁신팀', NULL, TRUE, 'system', 'system'),
+    ('D200', '연구지원팀',   NULL, TRUE, 'system', 'system'),
+    ('D300', '개발팀',       NULL, TRUE, 'system', 'system'),
+    ('D400', '품질팀',       NULL, TRUE, 'system', 'system');
+
+-- -------------------------
+-- app_user_role: 이서연 = 정부사업 관리자
+-- -------------------------
+INSERT INTO app_user_role (user_id, role, created_by, updated_by)
+VALUES (2, 'GOV_MANAGER', 'system', 'system');
 
 -- -------------------------
 -- project  (project_id: ERP=1, AI=2)
@@ -69,6 +95,14 @@ VALUES
     (1, 3, 'MEMBER', '2026-04-01', 'system', 'system'),
     (2, 2, 'PM',     '2026-03-01', 'system', 'system'),
     (2, 1, 'MEMBER', '2026-03-01', 'system', 'system');
+
+-- 퇴사자 한예린: ERP 참여 이력 (e-HR 동기화로 회수된 상태)
+INSERT INTO project_member (project_id, user_id, role, joined_at, left_at, created_by, updated_by)
+VALUES (1, 6, 'MEMBER', '2026-02-01', '2026-10-31', 'system', 'system');
+
+-- 주관 부서: ERP = 디지털혁신팀, AI = 연구지원팀
+UPDATE project SET owner_dept_code = 'D100' WHERE project_id = 1;
+UPDATE project SET owner_dept_code = 'D200' WHERE project_id = 2;
 
 -- -------------------------
 -- milestone
@@ -304,3 +338,16 @@ VALUES
     (1, '계약 증적', '/tmp/nas-mock/erp/contract', 'ERP 구축 계약 관련 증빙 자료', 1, 'kminj', 'kminj'),
     (1, '중간보고 자료', '/tmp/nas-mock/erp/report', 'ERP 중간 보고 발표 자료 및 회의록', 2, 'kminj', 'kminj'),
     (2, '착수보고 자료', '/tmp/nas-mock/ai-rnd/kickoff', 'AI R&D 착수보고 발표 자료', 1, 'lseoy', 'lseoy');
+
+-- -------------------------
+-- 가상 기밀 사업 (project_id=3)
+-- 참여자: 김민준(PM)만. 디지털혁신팀 팀장(최수진)에게는 목록에 이름·상태만 보이고,
+-- 그 외 사용자에게는 목록에도 나오지 않는다.
+-- -------------------------
+INSERT INTO project (name, type, phase, status, start_date, end_date, summary, security_level,
+                     owner_dept_code, created_by, updated_by)
+VALUES ('가상 소재 공정 고도화 과제', 'INTERNAL', '실행', 'NORMAL', '2026-05-01', '2027-04-30',
+        '가상 기밀 사업 (권한 확인용)', 'SECRET', 'D100', 'kminj', 'kminj');
+
+INSERT INTO project_member (project_id, user_id, role, joined_at, created_by, updated_by)
+VALUES (3, 1, 'PM', '2026-05-01', 'system', 'system');

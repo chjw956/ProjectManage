@@ -31,12 +31,13 @@ export const nasHandlers = [
         mode: 'edit',
         callbackUrl: 'http://localhost:8080/api/v1/onlyoffice/callback?key=uuid-excel-001',
       },
+      token: 'header.payload.signature',
     })
   }),
 
   // 신규 파일 생성
   http.post('/api/v1/projects/:projectId/folders/:folderId/files', () => {
-    return HttpResponse.json({ fileKey: 'uuid-new-file-999' }, { status: 201 })
+    return HttpResponse.json({ fileKey: 'uuid-new-file-999', path: '/mnt/nas/가상사업/계약/새 파일.xlsx' }, { status: 201 })
   }),
 
   // 폴더 등록

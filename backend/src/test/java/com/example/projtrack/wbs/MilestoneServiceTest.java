@@ -9,6 +9,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.example.projtrack.auth.ProjectAccessChecker;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,9 @@ class MilestoneServiceTest {
     @Autowired MilestoneService milestoneService;
     @Autowired MilestoneRepository milestoneRepo;
     @PersistenceContext EntityManager em;
+
+    /** 업무 로직 검증용 — 권한 판정은 ProjectAccessCheckerTest·AccessPolicyTest에서 검증한다. */
+    @MockitoBean ProjectAccessChecker accessChecker;
 
     @Test
     @DisplayName("create: 계획일 없음 → IllegalArgumentException(400), DB 제약 위반(500) 대신 저장 안 됨")

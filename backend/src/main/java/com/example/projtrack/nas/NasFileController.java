@@ -1,6 +1,7 @@
 package com.example.projtrack.nas;
 
 import com.example.projtrack.nas.dto.CreateFileRequest;
+import com.example.projtrack.nas.dto.CreatedFileResponse;
 import com.example.projtrack.nas.dto.NasFileInfo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 
 @Tag(name = "NasFile", description = "NAS 파일 목록·스트리밍 API")
 @RestController
@@ -28,7 +28,7 @@ import java.util.Map;
 public class NasFileController {
 
     private final NasService nasService;
-    private final NasFileRegistry registry;
+    private final OnlyOfficeService onlyOfficeService;
 
     // -------------------------------------------------------------------------
     // 파일 목록
@@ -45,25 +45,26 @@ public class NasFileController {
     // 신규 파일 생성
     // -------------------------------------------------------------------------
 
-    @Operation(summary = "신규 빈 파일 생성 → fileKey 반환")
+    @Operation(summary = "신규 빈 파일 생성 → fileKey·NAS 경로 반환")
     @PostMapping("/api/v1/projects/{projectId}/folders/{folderId}/files")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, String> createFile(@PathVariable Long projectId,
-                                           @PathVariable Long folderId,
-                                           @RequestBody @Valid CreateFileRequest req) {
-        String fileKey = nasService.createNewFile(projectId, folderId, req.name(), req.type());
-        return Map.of("fileKey", fileKey);
+    public CreatedFileResponse createFile(@PathVariable Long projectId,
+                                          @PathVariable Long folderId,
+                                          @RequestBody @Valid CreateFileRequest req) {
+        return nasService.createNewFile(projectId, folderId, req.name(), req.type());
     }
 
     // -------------------------------------------------------------------------
     // 파일 스트리밍 (브라우저 미리보기 + OnlyOffice 다운로드 공용)
     // -------------------------------------------------------------------------
 
-    @Operation(summary = "파일 스트리밍 (key=UUID)")
+    @Operation(summary = "파일 스트리밍 (key=UUID). 브라우저는 사업 조회 권한, OnlyOffice 문서 서버는 JWT로 검사")
     @GetMapping("/api/files/stream")
-    public void streamFile(@RequestParam String key, HttpServletResponse response) throws IOException {
-        Path path = registry.resolve(key);
-        if (path == null || !Files.exists(path)) {
+    public void streamFile(@RequestParam String key,
+                           @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+                           HttpServletResponse response) throws IOException {
+        Path path = onlyOfficeService.resolveStreamPath(key, authorization);
+        if (!Files.exists(path)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found for key: " + key);
         }
 

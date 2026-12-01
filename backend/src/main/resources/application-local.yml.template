@@ -11,3 +11,13 @@ spring:
 logging:
   level:
     com.example.projtrack: DEBUG
+
+# OnlyOffice JWT: backend/.env의 ONLYOFFICE_JWT_SECRET(문서 서버 컨테이너용)과 같은 값을 넣는다. 32자 이상.
+onlyoffice:
+  jwt-secret: change-me-to-a-random-string-of-32-chars-or-more
+
+# local: 가짜 e-HR(시드와 같은 가상 인원)로 매일 02:00 동기화
+ehr:
+  client: fake
+  sync:
+    enabled: true

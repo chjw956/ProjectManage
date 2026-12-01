@@ -1,9 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
+import { getConfig } from '@/api/generated/only-office/only-office'
+import type { OnlyOfficeConfigResponse } from '@/api/generated/model'
 import type {
   ProjectFolderResponse,
   NasFileInfo,
-  OnlyOfficeConfig,
   CreateFileRequest,
 } from './types'
 
@@ -55,7 +56,7 @@ export function useCreateFile(projectId: number, folderId: number | null) {
   return useMutation({
     mutationFn: (data: CreateFileRequest) =>
       axios
-        .post<{ fileKey: string }>(
+        .post<{ fileKey: string; path: string }>(
           `/api/v1/projects/${projectId}/folders/${folderId}/files`,
           data,
         )
@@ -68,9 +69,7 @@ export function useCreateFile(projectId: number, folderId: number | null) {
 // OnlyOffice
 // -------------------------------------------------------------------------
 
-export async function fetchOnlyOfficeConfig(key: string, mode: 'view' | 'edit'): Promise<OnlyOfficeConfig> {
-  const { data } = await axios.get<OnlyOfficeConfig>('/api/v1/onlyoffice/config', {
-    params: { key, mode },
-  })
-  return data
+/** OnlyOffice 에디터 설정 (생성된 API 클라이언트 사용, token = 서버가 서명한 JWT) */
+export function fetchOnlyOfficeConfig(key: string, mode: 'view' | 'edit'): Promise<OnlyOfficeConfigResponse> {
+  return getConfig({ key, mode })
 }

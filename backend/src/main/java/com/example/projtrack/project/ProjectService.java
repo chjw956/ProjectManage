@@ -1,12 +1,15 @@
 package com.example.projtrack.project;
 
 import com.example.projtrack.auth.ProjectAccessChecker;
+import com.example.projtrack.auth.policy.ProjectScope;
 import com.example.projtrack.history.domain.Issue;
 import com.example.projtrack.history.domain.TimelineEvent;
 import com.example.projtrack.history.repository.IssueRepository;
 import com.example.projtrack.history.repository.TimelineEventRepository;
 import com.example.projtrack.nas.NasService;
 import com.example.projtrack.project.domain.Project;
+import com.example.projtrack.project.domain.ProjectMember;
+import com.example.projtrack.project.repository.ProjectMemberRepository;
 import com.example.projtrack.project.dto.CreateProjectRequest;
 import com.example.projtrack.project.repository.ProjectRepository;
 import com.example.projtrack.wbs.TaskCalculator;
@@ -41,6 +44,7 @@ public class ProjectService {
     private final ProjectAccessChecker accessChecker;
     private final Clock clock;
     private final NasService nasService;
+    private final ProjectMemberRepository memberRepo;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -48,6 +52,9 @@ public class ProjectService {
 
     @Transactional
     public ProjectSummaryData createProject(CreateProjectRequest req) {
+        // D3: 재직 중인 모든 사용자가 등록 가능. 등록자 = PM, 주관 부서 = 등록자 부서
+        var creator = accessChecker.requireActiveUser();
+
         var project = new Project();
         project.setName(req.name());
         project.setType(req.type());
@@ -56,7 +63,15 @@ public class ProjectService {
         project.setEndDate(req.endDate());
         project.setSummary(req.summary());
         // status = "NORMAL" (기본값), securityLevel = "NORMAL" (기본값)
+        project.setOwnerDeptCode(creator.deptCode());
         var saved = projectRepo.save(project);
+
+        var pm = new ProjectMember();
+        pm.setProject(saved);
+        pm.setUserId(creator.userId());
+        pm.setRole("PM");
+        pm.setJoinedAt(LocalDate.now(clock));
+        memberRepo.save(pm);
 
         // 증적자료 폴더(선택): 같은 트랜잭션에서 등록 → 실패 시 사업 등록도 롤백
         if (hasText(req.evidenceFolderPath())) {
@@ -80,22 +95,22 @@ public class ProjectService {
     // -------------------------------------------------------------------------
 
     /**
-     * 전체 사업 목록을 반환한다.
-     * Phase 2에서 ProjectAccessChecker가 완성되면 참여 사업만 반환한다.
-     */
-    public List<Project> listProjects() {
-        return projectRepo.findAll();
-    }
-
-    /**
-     * 사업 목록 — 카드 요약 데이터 포함.
-     * 포트폴리오 대시보드(F1) 용.
+     * 사업 목록 — 카드 요약 데이터 포함. 포트폴리오 대시보드(F1) 용.
+     *
+     * <ul>
+     *   <li>조회 범위 NONE인 사업은 제외한다</li>
+     *   <li>MASKED(기밀 사업의 비참여 팀장·관리자)는 이름·상태 신호만 남긴다. 사유도 비운다</li>
+     * </ul>
      */
     public List<ProjectSummaryData> listProjectSummaries() {
         List<Project> projects = projectRepo.findAll();
+        Map<Long, ProjectScope> scopes = accessChecker.scopeOf(projects);
         LocalDate today = LocalDate.now(clock);
         return projects.stream()
-            .map(p -> buildSummaryData(p, today))
+            .filter(p -> scopes.get(p.getProjectId()).visibleInList())
+            .map(p -> scopes.get(p.getProjectId()) == ProjectScope.MASKED
+                ? ProjectSummaryData.masked(p, buildSummaryData(p, today).statusSignal())
+                : buildSummaryData(p, today))
             .toList();
     }
 
@@ -167,14 +182,26 @@ public class ProjectService {
         int progress
     ) {}
 
-    /** 포트폴리오 목록 카드용 요약 데이터. */
+    /** 포트폴리오 목록 카드용 요약 데이터. masked면 project의 이름·ID와 상태 신호만 응답에 쓴다. */
     public record ProjectSummaryData(
         Project project,
-        int progress,
-        long openIssueCount,
+        Integer progress,           // masked면 null
+        Long openIssueCount,        // masked면 null
         ProjectStatusCalculator.StatusSignal statusSignal,
-        Milestone nextMilestone     // null 가능
-    ) {}
+        Milestone nextMilestone,    // null 가능
+        boolean masked
+    ) {
+        public ProjectSummaryData(Project project, int progress, long openIssueCount,
+                                  ProjectStatusCalculator.StatusSignal statusSignal, Milestone nextMilestone) {
+            this(project, progress, openIssueCount, statusSignal, nextMilestone, false);
+        }
+
+        /** 기밀 사업 마스킹 행: 상태만 남기고 사유(마일스톤·이슈 정보 포함 가능)는 비운다. */
+        public static ProjectSummaryData masked(Project project, ProjectStatusCalculator.StatusSignal signal) {
+            return new ProjectSummaryData(project, null, null,
+                new ProjectStatusCalculator.StatusSignal(signal.status(), List.of()), null, true);
+        }
+    }
 
     // -------------------------------------------------------------------------
     // 내부 헬퍼

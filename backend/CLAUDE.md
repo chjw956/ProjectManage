@@ -20,7 +20,7 @@
 ```
 com.example.projtrack
 ├─ common/        에러 처리(ProblemDetail), 페이징, 감사 필드, 공통 DTO
-├─ auth/          AD 로그인, 사용자, 사업 단위 권한 확인(ProjectAccessChecker)
+├─ auth/          AD 로그인, 사용자, 사업 단위 권한(AccessPolicy·ProjectAccessChecker), e-HR 동기화(auth/ehr)
 ├─ project/       사업, 참여자, 사업 홈 요약
 ├─ wbs/           공정·Task, 마일스톤, 간트 조회
 ├─ history/       타임라인 이벤트, 결정 로그, 이슈
@@ -59,15 +59,22 @@ com.example.projtrack
 - 리포지토리: `@DataJpaTest` + Testcontainers PostgreSQL (H2 금지)
 - 컨트롤러: `@WebMvcTest`로 검증·응답 형태·권한 거부(403) 확인
 - 권한 테스트 필수 케이스: 비참여자 조회, 기밀 사업 마스킹, 예산 금액 마스킹
+  - 판정 규칙은 `AccessPolicyTest`(순수 단위)에, DB 연동은 `ProjectAccessCheckerTest`에 추가한다
+  - 사용자·참여·로그인은 `support/AuthFixture`로 만든다 (가상 사용자, 이름에 접미사)
+  - 권한과 무관한 업무 로직 테스트는 `@MockitoBean ProjectAccessChecker`로 검사를 끈다 (예: `TaskServiceTest`)
+  - 예산 금액은 반드시 `BudgetAmountMasker`를 거쳐 응답한다
+- local 프로필에서는 `X-Dev-User` 헤더로 시드 사용자(kminj·parkth·choisj·jungha·hanyr·lseoy)를 바꿔 권한을 확인한다. 다른 프로필에서는 무시된다
 - Testcontainers는 **2.x**를 쓴다. Docker Desktop 29는 Docker API 1.44 이상만 허용하므로 1.x로 내리지 않는다.
   - artifactId: `testcontainers-junit-jupiter`, `testcontainers-postgresql` (1.x의 `junit-jupiter`, `postgresql`과 다름)
   - Spring Boot BOM이 1.x를 관리하므로 `pom.xml` `<properties>`에 `testcontainers.version`을 2.x 최신으로 명시한다.
 
 ## 명령어
 
-- 실행: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`
+- 실행: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (`backend/`에서 실행. `mvnw`는 루트에 없다)
+  - Spring Boot는 `compose.yaml` 서비스가 **하나라도** 떠 있으면 나머지를 띄우지 않는다 (`There are already Docker Compose services running, skipping startup`). OnlyOffice만 떠 있으면 postgres가 안 떠서 `localhost:5432 연결 거부`가 난다 → `docker compose up -d`로 전부 띄우거나, 아무것도 띄우지 않은 상태에서 실행한다
 - 테스트: `./mvnw test` (특정 클래스만: `./mvnw test -Dtest=PaymentCalculatorTest`)
 - 빌드: `./mvnw clean package` (테스트 건너뛰기 금지: `-DskipTests`를 쓰지 않는다)
 - Windows PowerShell에서는 `./mvnw` 대신 `.\mvnw.cmd`
+- OnlyOffice JWT: `backend/.env`에 `ONLYOFFICE_JWT_SECRET`(32자 이상), `application-local.yml`에 같은 값의 `onlyoffice.jwt-secret`. 둘 다 커밋하지 않는다
 - 프록시·미러 설정이 필요하면 `~/.m2/settings.xml`에 둔다 (레포에 커밋하지 않음)
 - OpenAPI: 실행 후 `http://localhost:8080/v3/api-docs`
