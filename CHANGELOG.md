@@ -10,6 +10,28 @@
 
 ## [Unreleased]
 
+로드맵 1단계 "협업 기반": 관리자 역할 분리, 기밀 열람 권한, 감사 로그, 참여자 관리, 내 업무, 알림 화면. (설계: `docs/plans/slice-collab-base.md`, 결정: `docs/plans/roadmap-collab-review.md`)
+
+### 추가
+- **관리자 역할 분리**: `SYS_ADMIN`(사용자·역할·e-HR만, 사업 내용 안 봄), `PMO`(사내·정부 사업 전체 조회 + 참여자·PM 관리, 업무 내용 쓰기 없음)
+  - 역할 지정 API `GET /api/v1/admin/users`, `PUT /api/v1/admin/users/{userId}/roles` (SYS_ADMIN, 사유 필수)
+- **기밀 열람 권한**: PMO 요청 → 사업 PM 승인 → 최대 30일 조회만. `…/access-grants` 요청·승인·거절·회수 API, 대시보드 기밀 카드 "열람 요청", 참여자 화면 승인 패널
+- **감사 로그** (`audit_log`): PMO의 비참여 사업 조회·관리, 열람 권한 조회, 열람 요청·처리, 역할 변경. 조회는 같은 사업 10분에 1건
+- **참여자 관리** 화면 `/projects/{id}/members`와 API: 사용자 검색(활성 PM·PMO), 추가(사유 선택), 역할 변경·이탈(사유 필수), 마지막 PM 보호
+- **Task 담당자를 사용자로 지정** (`assigneeUserId`): WBS 정보 수정에서 참여자 선택, 배정 알림
+- **내 업무** 화면 `/my`와 API `GET /api/v1/me/work`: 배정 업무, 7일 내 마감·지연, 내가 PM인 사업의 위험 신호
+- **알림 화면**: 사이드바 알림 배지(60초 갱신)·목록·모두 읽음 (`PATCH /api/v1/notifications/read-all`). 알림 유형 추가: 참여·배정·열람 요청·열람 결과
+- 사이드바에 로그인 사용자 이름·부서·역할 표시 (고정값이던 "김민준" 제거)
+- **DB 마이그레이션 V6** (`V6__collab_base.sql`): 역할 이전(ADMIN→SYS_ADMIN, GOV_MANAGER→PMO), `project_access_grant`, `audit_log`, `task.assignee_user_id`, 알림 유형 확장
+- 로컬 시드: PMO(`yoonsj`)·시스템 관리자(`kangdy`) 가상 계정, 업무 담당자 연결, 만료된 열람 권한 이력
+
+### 변경
+- `GOV_MANAGER` 역할을 `PMO`로 통합, `ADMIN`은 `SYS_ADMIN`으로 바꾸고 사업 조회 범위를 없앰 (결정 D-1, D-4)
+- 관리 권한(`checkManage`)을 활성 PM 또는 PMO(기밀 제외)로 확대
+- 예산 금액 열람 대상에 PMO 추가 (기밀은 열람 권한이 있을 때만)
+- e-HR 알림의 마지막 수신자를 관리자 → PMO로
+- Task 담당자 **첫 배정은 사유 없이** 저장 (변경·해제는 사유 필수, 결정 D-5)
+
 ## [0.5.0] - 2026-12-01
 
 사업 단위 권한 검사와 e-HR 연동, 파일 접근 보안, OnlyOffice 저장·편집 개선. (PR #1, 설계: `docs/plans/slice-auth-ehr.md`)
