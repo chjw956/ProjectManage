@@ -91,6 +91,7 @@ export function TaskRow({ task, processName, projectId, layout, leftW, isLastInG
         <WbsItemDetailModal
           kind="task"
           task={task}
+          projectId={projectId}
           processName={processName}
           onClose={close}
           onChangeSchedule={() => setModal('schedule')}

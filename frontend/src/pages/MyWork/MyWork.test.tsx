@@ -29,10 +29,14 @@ describe('MyWorkPage', () => {
 
     const assigned = screen.getByText('나에게 배정된 업무').closest('section')!
     expect(within(assigned).getAllByRole('listitem')).toHaveLength(3)
+
+    const mentions = screen.getByText('나를 멘션한 글 (14일)').closest('section')!
+    expect(within(mentions).getByText('@kminj 검토 부탁드립니다')).toBeInTheDocument()
+    expect(within(mentions).getByText('박태현')).toBeInTheDocument()
   })
 
   it('비어 있으면 구역마다 안내 문구', async () => {
-    server.use(http.get('/api/v1/me/work', () => HttpResponse.json({ assigned: [], dueSoon: [], pmRisks: [] })))
+    server.use(http.get('/api/v1/me/work', () => HttpResponse.json({ assigned: [], dueSoon: [], pmRisks: [], mentions: [] })))
     renderPage()
     expect(await screen.findByText('배정된 업무가 없습니다.')).toBeInTheDocument()
     expect(screen.getByText('주의·위험 사업이 없습니다.')).toBeInTheDocument()

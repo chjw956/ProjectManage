@@ -4,11 +4,22 @@
  * OpenAPI definition
  * OpenAPI spec version: v0
  */
+export interface WatchRequest {
+  /**
+     * @minLength 1
+     * @pattern TASK|ISSUE|DECISION
+     */
+  targetType: string;
+  targetId: number;
+  watching?: boolean;
+}
+
 export interface UpdateTaskRequest {
   name?: string;
   dept?: string;
   assignee?: string;
   assigneeUserId?: number;
+  priority?: string;
   reason?: string;
 }
 
@@ -22,6 +33,7 @@ export interface TaskResponse {
   assigneeUserId?: number;
   progress?: number;
   status?: string;
+  priority?: string;
   delayed?: boolean;
   plannedStart?: string;
   plannedEnd?: string;
@@ -190,6 +202,69 @@ export interface CreatedFileResponse {
   path?: string;
 }
 
+export interface CreateCommentRequest {
+  /**
+     * @minLength 1
+     * @pattern TASK|ISSUE|DECISION
+     */
+  targetType: string;
+  targetId: number;
+  parentCommentId?: number;
+  /** @minLength 1 */
+  body: string;
+}
+
+export interface UserRef {
+  userId?: number;
+  username?: string;
+  displayName?: string;
+}
+
+export interface CommentResponse {
+  commentId?: number;
+  targetType?: string;
+  targetId?: number;
+  parentCommentId?: number;
+  author?: UserRef;
+  body?: string;
+  deleted?: boolean;
+  edited?: boolean;
+  createdAt?: string;
+  editedAt?: string;
+  mentions?: UserRef[];
+}
+
+export interface CommentWriteResponse {
+  comment?: CommentResponse;
+  unreachableMentions?: string[];
+}
+
+export interface CreateAttachmentRequest {
+  /**
+     * @minLength 1
+     * @pattern TASK|ISSUE|DECISION
+     */
+  targetType: string;
+  targetId: number;
+  /** @minLength 1 */
+  title: string;
+  /**
+     * @minLength 1
+     * @pattern NAS|URL
+     */
+  source: string;
+  /** @minLength 1 */
+  location: string;
+}
+
+export interface AttachmentResponse {
+  documentId?: number;
+  title?: string;
+  source?: string;
+  location?: string;
+  docType?: string;
+}
+
 export interface Create {
   /** @minLength 1 */
   reason: string;
@@ -272,6 +347,11 @@ export interface UpdateMemberRequest {
   reason: string;
 }
 
+export interface EditCommentRequest {
+  /** @minLength 1 */
+  body: string;
+}
+
 export interface Decide {
   /**
      * @minLength 1
@@ -335,6 +415,7 @@ export interface GanttTaskRow {
   dept?: string;
   assignee?: string;
   assigneeUserId?: number;
+  priority?: string;
   progress?: number;
   status?: string;
   delayed?: boolean;
@@ -371,6 +452,30 @@ export interface NasFileInfo {
   lastModified?: string;
   extension?: string;
   path?: string;
+}
+
+export interface Card {
+  taskId?: number;
+  processId?: number;
+  processName?: string;
+  name?: string;
+  status?: string;
+  priority?: string;
+  progress?: number;
+  assigneeUserId?: number;
+  assignee?: string;
+  plannedStart?: string;
+  plannedEnd?: string;
+  actualEnd?: string;
+  dDay?: number;
+  delayed?: boolean;
+  commentCount?: number;
+  attachmentCount?: number;
+}
+
+export interface BoardResponse {
+  cards?: Card[];
+  doneHidden?: number;
 }
 
 export interface Customization {
@@ -424,6 +529,18 @@ export interface MeResponse {
   roles?: string[];
 }
 
+export interface MentionItem {
+  commentId?: number;
+  projectId?: number;
+  projectName?: string;
+  targetType?: string;
+  targetId?: number;
+  targetName?: string;
+  authorName?: string;
+  excerpt?: string;
+  createdAt?: string;
+}
+
 export interface WorkItem {
   taskId?: number;
   projectId?: number;
@@ -448,12 +565,23 @@ export interface MyWorkResponse {
   assigned?: WorkItem[];
   dueSoon?: WorkItem[];
   pmRisks?: PmRisk[];
+  mentions?: MentionItem[];
 }
 
 export interface DeleteRequest {
   /** @minLength 1 */
   reason: string;
 }
+
+export type ListCommentsParams = {
+  targetType: string;
+  targetId: number;
+};
+
+export type ListAttachmentsParams = {
+  targetType: string;
+  targetId: number;
+};
 
 export type OnlyOfficeCallbackParams = {
   key: string;
@@ -467,9 +595,18 @@ export type SearchUsersParams = {
   q?: string;
 };
 
+export type ListWatchersParams = {
+  targetType: string;
+  targetId: number;
+};
+
 export type ListIssuesParams = {
   /** 현재 open만 지원 */
   status?: string;
+};
+
+export type GetBoardParams = {
+  includeAllDone?: boolean;
 };
 
 export type GetConfigParams = {
@@ -487,5 +624,10 @@ export type SearchAdminUsersParams = {
 
 export type StreamFileParams = {
   key: string;
+};
+
+export type RemoveAttachmentParams = {
+  targetType: string;
+  targetId: number;
 };
 

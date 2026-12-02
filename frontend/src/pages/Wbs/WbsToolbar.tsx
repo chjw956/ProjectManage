@@ -75,6 +75,7 @@ export function WbsToolbar({ totalCount, filteredCount, depts }: WbsToolbarProps
           <option value="">전체 상태</option>
           <option value="PENDING">예정</option>
           <option value="IN_PROGRESS">진행중</option>
+          <option value="REVIEW">검토</option>
           <option value="DONE">완료</option>
           <option value="DELAYED">지연</option>
         </select>

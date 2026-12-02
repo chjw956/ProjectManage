@@ -7,6 +7,7 @@ import { ProjectHome } from '@/pages/ProjectHome'
 import { NasFilesPage } from '@/pages/NasFiles'
 import { MyWorkPage } from '@/pages/MyWork'
 import { MembersPage } from '@/pages/Members'
+import { BoardPage } from '@/pages/Board'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/api/generated/me/me'
 
@@ -53,6 +54,7 @@ function Sidebar() {
   const isWbs   = isProjectContext && pathname.includes('/wbs')
   const isFiles = isProjectContext && pathname.includes('/files')
   const isMembers = isProjectContext && pathname.includes('/members')
+  const isBoard = isProjectContext && pathname.includes('/board')
 
   return (
     <aside className="fixed inset-y-0 left-0 w-56 bg-slate-900 text-slate-100 flex flex-col z-40">
@@ -134,6 +136,13 @@ function Sidebar() {
                 <path d="M5 8h6M5 10h4" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
               </svg>
               증적 파일
+            </Link>
+
+            <Link to={`/projects/${projectId}/board`} className={navClass(isBoard)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <rect x="1.5" y="2.5" width="3.5" height="11" rx="1" /><rect x="6.25" y="2.5" width="3.5" height="7" rx="1" /><rect x="11" y="2.5" width="3.5" height="9" rx="1" />
+              </svg>
+              칸반
             </Link>
 
             <Link to={`/projects/${projectId}/members`} className={navClass(isMembers)}>
@@ -239,6 +248,14 @@ export default function App() {
             element={
               <Layout>
                 <MembersPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/board"
+            element={
+              <Layout>
+                <BoardPage />
               </Layout>
             }
           />
