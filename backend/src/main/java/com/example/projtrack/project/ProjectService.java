@@ -124,9 +124,10 @@ public class ProjectService {
         Project project = projectRepo.findById(projectId)
             .orElseThrow(() -> new NoSuchElementException("Project not found: " + projectId));
 
-        // 최근 이벤트 5건
+        // 최근 동향 5건: 중요도 1 이상 (업무 카드 정방향 이동 같은 잦은 기록은 제외, slice-collab-work §A)
         List<TimelineEvent> recentEvents = eventRepo
-            .findByProjectProjectIdOrderByEventDateDesc(projectId, PageRequest.of(0, 5));
+            .findByProjectProjectIdAndImportanceGreaterThanEqualOrderByEventDateDescEventIdDesc(
+                projectId, 1, PageRequest.of(0, 5));
 
         // 열린 이슈 수 (CLOSED 제외)
         long openIssueCount = issueRepo.countByProjectProjectIdAndStatusNot(projectId, "CLOSED");
@@ -145,9 +146,9 @@ public class ProjectService {
 
         // 사업 상태 신호
         List<Issue> openIssues = issueRepo.findByProjectProjectIdAndStatusNot(projectId, "CLOSED");
-        LocalDate lastEventDate = recentEvents.isEmpty()
-            ? null
-            : recentEvents.get(0).getEventDate();
+        // 미갱신 판정은 모든 활동(카드 이동 포함)의 마지막 날짜로 한다
+        LocalDate lastEventDate = eventRepo.findTopByProjectProjectIdOrderByEventDateDesc(projectId)
+            .map(TimelineEvent::getEventDate).orElse(null);
 
         var statusInput = new ProjectStatusCalculator.StatusInput(
             milestones.stream()

@@ -81,7 +81,7 @@ public class TaskController {
                                    @PathVariable Long taskId,
                                    @RequestBody @Valid UpdateTaskRequest req) {
         Task task = taskService.updateTask(projectId, taskId,
-            req.name(), req.dept(), req.assignee(), req.assigneeUserId(), req.reason());
+            req.name(), req.dept(), req.assignee(), req.assigneeUserId(), req.priority(), req.reason());
         return toResponse(task);
     }
 
@@ -176,6 +176,7 @@ public class TaskController {
             t.getAssigneeUserId(),
             t.getProgress(),
             t.getStatus(),
+            t.getPriority(),
             delayed,
             t.getPlannedStart(),
             t.getPlannedEnd(),

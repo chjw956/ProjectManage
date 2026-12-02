@@ -10,5 +10,6 @@ public record UpdateTaskRequest(
     String dept,
     String assignee,
     Long assigneeUserId,
+    String priority,        // HIGH, MID, LOW, 빈 문자열이면 해제 (업무 카드)
     String reason
 ) {}

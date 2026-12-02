@@ -23,7 +23,7 @@ public class TaskCalculator {
         int progress,               // 0~100
         LocalDate plannedStart,     // nullable
         LocalDate plannedEnd,       // nullable
-        String status               // PENDING, IN_PROGRESS, DONE, DELAYED
+        String status               // PENDING, IN_PROGRESS, REVIEW, DONE (REVIEW는 미완료)
     ) {}
 
     public record ProcessProgress(

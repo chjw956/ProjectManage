@@ -259,6 +259,27 @@ class ProjectServiceTest {
         }
     }
 
+    @Test
+    @DisplayName("사업 홈 최근 동향: 중요도 0(카드 정방향 이동)은 빼고, 미갱신 판정에는 반영")
+    void home_recentEventsExcludeRoutine() {
+        Project p = project("가상 중요도 사업");
+        em.persist(p);
+        AuthFixture.member(em, p, me, "MEMBER");
+        TimelineEvent routine = event(p, LocalDate.now(), "STATUS_CHANGED");
+        routine.setImportance(0);
+        em.persist(routine);
+        TimelineEvent normal = event(p, LocalDate.now().minusDays(20), "SCHEDULE_CHANGED");
+        normal.setImportance(1);
+        em.persist(normal);
+        em.flush();
+
+        var home = projectService.getHome(p.getProjectId());
+
+        assertThat(home.recentEvents()).extracting(TimelineEvent::getType).containsExactly("SCHEDULE_CHANGED");
+        // 마지막 활동(오늘 카드 이동) 기준이라 14일 미갱신 경고가 없다
+        assertThat(home.statusSignal().reasons()).noneMatch(r -> r.contains("미갱신"));
+    }
+
     // =========================================================================
     // 헬퍼
     // =========================================================================

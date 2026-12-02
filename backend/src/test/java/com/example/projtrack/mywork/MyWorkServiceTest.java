@@ -115,4 +115,22 @@ class MyWorkServiceTest {
         assertThat(r.assigned()).isEmpty();
         assertThat(r.dueSoon()).isEmpty();
     }
+
+    @Test
+    @DisplayName("나를 멘션한 글: 최근 댓글이 사업·대상 이름과 함께 나옴")
+    void mentionsSection(@Autowired com.example.projtrack.collab.CommentService commentService) {
+        member(em, mine, other, "MEMBER");
+        Task card = task(mine, proc, "멘션 카드", me, TODAY.plusDays(5), "PENDING");
+        loginAs(other);
+        commentService.create(mine.getProjectId(), "TASK", card.getTaskId(), null, "@" + me.getUsername() + " 검토 부탁드려요");
+        loginAs(me);
+
+        var r = service.myWork();
+
+        assertThat(r.mentions()).singleElement().satisfies(m -> {
+            assertThat(m.projectName()).isEqualTo("가상 내 사업");
+            assertThat(m.targetName()).isEqualTo("멘션 카드");
+            assertThat(m.excerpt()).contains("검토 부탁드려요");
+        });
+    }
 }

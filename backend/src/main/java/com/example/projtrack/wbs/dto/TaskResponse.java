@@ -13,7 +13,8 @@ public record TaskResponse(
     String assignee,
     Long assigneeUserId,    // 사용자로 지정된 담당자 (외부 인력·이전 데이터는 null)
     int progress,
-    String status,
+    String status,          // PENDING, IN_PROGRESS, REVIEW, DONE
+    String priority,        // HIGH, MID, LOW 또는 null
     boolean delayed,
     LocalDate plannedStart,
     LocalDate plannedEnd,

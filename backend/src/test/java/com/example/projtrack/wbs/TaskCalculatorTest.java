@@ -103,6 +103,25 @@ class TaskCalculatorTest {
     }
 
     @Test
+    @DisplayName("검토(REVIEW) 상태도 완료가 아니므로 종료일이 지나면 지연 (2단계 상태 흐름)")
+    void reviewTask_pastDue_delayed() {
+        TaskCalculator.TaskProgress task = new TaskCalculator.TaskProgress(
+            1L, 90,
+            LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10),
+            "REVIEW"
+        );
+        assertThat(calc.isDelayed(task, LocalDate.of(2026, 1, 11))).isTrue();
+    }
+
+    @Test
+    @DisplayName("검토(REVIEW) Task 진척률은 100이 아니라 입력한 진행률 그대로 반영")
+    void reviewTask_progressAsIs() {
+        var t1 = new TaskCalculator.TaskProgress(1L, 80, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10), "REVIEW");
+        var t2 = new TaskCalculator.TaskProgress(2L, 80, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10), "IN_PROGRESS");
+        assertThat(calc.calcProcessProgress(java.util.List.of(t1, t2))).isEqualTo(80);
+    }
+
+    @Test
     @DisplayName("오늘 = 계획 종료일 → 조건 1(>)은 발동 안 함")
     void today_equals_plannedEnd_condition1_notTriggered() {
         // 마지막 날 progress=90: expectedProgress = 9/10*100 = 90%, diff=0 < 30 → 조건 2도 false

@@ -254,10 +254,11 @@ class TaskServiceTest {
 
     @Test
     @Transactional
-    @DisplayName("IN_PROGRESS 상태 변경, 사유 없음 → IllegalArgumentException")
-    void changeStatus_inProgress_noReason_throws() {
+    @DisplayName("되돌림(완료 → 진행중), 사유 없음 → IllegalArgumentException (정방향은 사유 없음, D-5)")
+    void changeStatus_rollback_noReason_throws() {
         Project p = savedProject();
         Task task = taskService.createProcess(p.getProjectId(), "작업Y", null, null, null, null);
+        taskService.changeStatus(p.getProjectId(), task.getTaskId(), "DONE", null);
         em.flush();
 
         assertThatThrownBy(() ->
