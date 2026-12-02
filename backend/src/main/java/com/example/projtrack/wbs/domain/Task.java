@@ -61,7 +61,11 @@ public class Task extends AuditableEntity {
     private LocalDate actualEnd;
 
     @Column(nullable = false)
-    private String status = "PENDING";  // PENDING, IN_PROGRESS, DONE, DELAYED
+    /** PENDING → IN_PROGRESS → REVIEW → DONE. 지연은 저장하지 않고 TaskCalculator.isDelayed로 계산한다 */
+    private String status = "PENDING";
+
+    /** 업무 카드 우선순위 (HIGH, MID, LOW), 선택 */
+    private String priority;
 
     @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(nullable = false)

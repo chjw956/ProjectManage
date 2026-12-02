@@ -35,6 +35,8 @@ public class TaskService {
     private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
     private final com.example.projtrack.auth.CurrentUserProvider currentUser;
     private final com.example.projtrack.notify.NotificationService notificationService;
+    private final com.example.projtrack.collab.CollabCleanup collabCleanup;
+    private final com.example.projtrack.collab.WatcherService watcherService;
 
     // -------------------------------------------------------------------------
     // 조회
@@ -120,6 +122,18 @@ public class TaskService {
     @Transactional
     public Task updateTask(Long projectId, Long taskId,
                            String name, String dept, String assignee, Long assigneeUserId, String reason) {
+        return updateTask(projectId, taskId, name, dept, assignee, assigneeUserId, null, reason);
+    }
+
+    /**
+     * @param priority 우선순위 HIGH·MID·LOW, 빈 문자열이면 해제, null이면 유지. 바꿔도 이력을 남기지 않는다
+     */
+    @Transactional
+    public Task updateTask(Long projectId, Long taskId, String name, String dept, String assignee,
+                           Long assigneeUserId, String priority, String reason) {
+        if (priority != null && !priority.isBlank() && !Set.of("HIGH", "MID", "LOW").contains(priority)) {
+            throw new IllegalArgumentException("우선순위는 HIGH·MID·LOW 중 하나입니다: " + priority);
+        }
         accessChecker.checkWrite(projectId);
         Task task = loadTask(projectId, taskId);
 
@@ -147,6 +161,7 @@ public class TaskService {
         if (dept != null)                    task.setDept(blankToNull(dept));
         task.setAssignee(newAssignee);
         task.setAssigneeUserId(newUserId);
+        if (priority != null) task.setPriority(blankToNull(priority));
         taskRepo.save(task);
 
         if (changed && !firstAssignment) {
@@ -154,6 +169,9 @@ public class TaskService {
                 task.getName() + " 담당자: " + display(oldAssignee) + " → " + display(newAssignee),
                 assigneeState(oldAssignee, oldUserId), assigneeState(newAssignee, newUserId),
                 reason, "TASK", taskId);
+        }
+        if (changed && newUserId != null) {
+            watcherService.add(projectId, "TASK", taskId, newUserId);   // 담당자는 자동으로 관찰자
         }
         if (changed && newUserId != null && !newUserId.equals(currentUserId())) {
             notificationService.send(List.of(newUserId), projectId, "TASK_ASSIGNED",
@@ -267,34 +285,59 @@ public class TaskService {
      */
     @Transactional
     public Task changeStatus(Long projectId, Long taskId, String newStatus, String reason) {
-        if (!"DONE".equals(newStatus) && (reason == null || reason.isBlank())) {
-            throw new IllegalArgumentException("상태 변경에는 사유가 필요합니다 (DONE 제외).");
+        Integer to = STATUS_ORDER.get(newStatus);
+        if (to == null) {
+            throw new IllegalArgumentException("알 수 없는 상태입니다: " + newStatus
+                + " (예정·진행중·검토·완료만 저장한다. 지연은 계산 값)");
         }
         accessChecker.checkWrite(projectId);
         Task task = loadTask(projectId, taskId);
+        String oldStatus = task.getStatus();
+        if (newStatus.equals(oldStatus)) {
+            return task;
+        }
+        // 정방향(건너뛰기 포함)은 사유 없이, 되돌림은 사유 필수 (결정 D-5)
+        boolean rollback = to < STATUS_ORDER.getOrDefault(oldStatus, 0);
+        if (rollback && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException("상태를 되돌리려면 사유가 필요합니다.");
+        }
         var before = new StatusSnapshot(
             task.getStatus(), task.getProgress(), task.getActualStart(), task.getActualEnd());
 
-        String oldStatus = task.getStatus();
         task.setStatus(newStatus);
-
         LocalDate today = LocalDate.now(clock);
-        if ("IN_PROGRESS".equals(newStatus) && task.getActualStart() == null) {
+        if (to >= STATUS_ORDER.get("IN_PROGRESS") && task.getActualStart() == null) {
             task.setActualStart(today);
         }
         if ("DONE".equals(newStatus)) {
             if (task.getActualEnd() == null) task.setActualEnd(today);
             task.setProgress(100);
+        } else if (rollback && "DONE".equals(oldStatus)) {
+            task.setActualEnd(null);    // 완료를 되돌리면 실제 종료일도 비운다
         }
         taskRepo.save(task);
 
         recorder.record(projectId, "STATUS_CHANGED",
-            task.getName() + " 상태 " + oldStatus + " → " + newStatus,
+            task.getName() + " 상태 " + statusLabel(oldStatus) + " → " + statusLabel(newStatus),
             before,
             new StatusSnapshot(task.getStatus(), task.getProgress(),
                                task.getActualStart(), task.getActualEnd()),
-            reason, "TASK", taskId);
+            rollback ? reason.strip() : blankToNull(reason), "TASK", taskId,
+            rollback ? HistoryRecorder.IMPORTANCE_NORMAL : HistoryRecorder.IMPORTANCE_ROUTINE);
         return task;
+    }
+
+    /** 업무 카드 상태 순서. 지연은 저장 상태가 아니다 */
+    static final Map<String, Integer> STATUS_ORDER = Map.of("PENDING", 0, "IN_PROGRESS", 1, "REVIEW", 2, "DONE", 3);
+
+    private static String statusLabel(String s) {
+        return switch (s == null ? "" : s) {
+            case "PENDING" -> "예정";
+            case "IN_PROGRESS" -> "진행중";
+            case "REVIEW" -> "검토";
+            case "DONE" -> "완료";
+            default -> s;
+        };
     }
 
     // -------------------------------------------------------------------------
@@ -354,12 +397,16 @@ public class TaskService {
         accessChecker.checkWrite(projectId);
         Task task = loadTask(projectId, taskId);
 
+        List<Long> removedIds = new java.util.ArrayList<>(List.of(taskId));
         if (task.getParent() == null) {
             List<Task> subtasks =
                 taskRepo.findByParentTaskIdOrderBySortOrderAsc(taskId);
+            subtasks.forEach(t -> removedIds.add(t.getTaskId()));
             taskRepo.deleteAll(subtasks);
         }
         taskRepo.delete(task);
+        // 업무 카드의 댓글·관찰자·첨부 연결도 함께 정리 (대상은 외래 키로 묶이지 않음)
+        collabCleanup.forTargets("TASK", removedIds);
 
         recorder.record(projectId, "TASK_DELETED",
             task.getName() + " 삭제",

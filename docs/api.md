@@ -187,7 +187,7 @@ Base URL: `/api/v1`
 |------|------|------|
 | `status` | string | 사업 상태 (내부 상태값) |
 | `summary` | string | 한 줄 요약 |
-| `recentEvents` | array | 최근 타임라인 이벤트 (최대 5건, 최신순) |
+| `recentEvents` | array | 최근 타임라인 이벤트 (최대 5건, 최신순). **중요도 1 이상만** (업무 카드 정방향 이동 같은 잦은 기록 제외) |
 | `recentEvents[].eventId` | number | 이벤트 ID |
 | `recentEvents[].eventDate` | string (ISO date) | 이벤트 발생일 |
 | `recentEvents[].type` | string | 이벤트 유형 (`DECISION`, `WEEKLY`, `MILESTONE`, `ISSUE`, `CHANGE`, `KICKOFF`, `MEETING`, `SUBMIT`) |
@@ -306,20 +306,94 @@ Base URL: `/api/v1`
 | `dept` | string | 담당 부서 (null이면 유지, 빈 문자열이면 비움) |
 | `assigneeUserId` | number | 담당자 사용자 ID. **그 사업의 활성 참여자만**. 지정하면 `assignee`(표시 이름)도 함께 채운다 |
 | `assignee` | string | 외부 인력 등 사용자 계정이 없는 담당자 (null이면 유지, 빈 문자열이면 미지정) |
+| `priority` | `HIGH` \| `MID` \| `LOW` \| `""` | 업무 카드 우선순위 (null이면 유지, 빈 문자열이면 해제). 이력 없음 |
 | `reason` | string | 담당 **변경·해제**면 필수. **첫 배정(미지정 → 담당자)은 사유 없음** (결정 D-5). 변경은 타임라인 `MEMBER_CHANGED` (`업무명 담당자: A → B`) |
 
-- 사용자로 지정되면 그 사람에게 알림 `TASK_ASSIGNED` (본인 지정은 제외).
-- Task 응답(`TaskResponse`, 간트 행)에 `assigneeUserId`가 함께 나간다.
+- 사용자로 지정되면 그 사람에게 알림 `TASK_ASSIGNED` (본인 지정은 제외), 담당자는 자동으로 관찰자가 된다.
+- Task 응답(`TaskResponse`, 간트 행)에 `assigneeUserId`, `priority`가 함께 나간다.
 
 **응답 `200 OK`** · **`400`**: 담당 변경인데 사유 없음, 참여자가 아닌 사용자 지정
 
 ### PATCH /api/v1/projects/{projectId}/tasks/{taskId}/schedule
 계획 일정 변경. `{ "plannedStart", "plannedEnd", "reason" }` — 사유 필수, 종료일은 시작일 이후. 타임라인 `SCHEDULE_CHANGED` 기록.
 
+### PATCH /api/v1/projects/{projectId}/tasks/{taskId}/status
+업무 카드 상태 변경. `{ "newStatus": "PENDING|IN_PROGRESS|REVIEW|DONE", "reason" }` (결정 D-5)
+
+| 이동 | 사유 | 타임라인 |
+|------|------|------|
+| 정방향 (예정 → 진행중 → 검토 → 완료, 건너뛰기 포함) | 없음 | `STATUS_CHANGED`, 중요도 0 |
+| 되돌림 (예: 완료 → 진행중) | **필수** | `STATUS_CHANGED`, 중요도 1 |
+
+- 진행중 이상으로 갈 때 실제 시작일이 비어 있으면 오늘, 완료면 실제 종료일 오늘·진행률 100. 완료를 되돌리면 실제 종료일을 비운다.
+- **지연은 저장 상태가 아니다** (`DELAYED`는 400). 계획 종료일이 지났는데 완료가 아니면 응답의 `delayed`가 true (검토 중도 지연이 될 수 있다).
+- 같은 상태로 보내면 변경·이벤트 없음.
+
+**`400`**: 알 수 없는 상태, 되돌림인데 사유 없음
+
+### GET /api/v1/projects/{projectId}/board?includeAllDone=false
+칸반 보드 카드. 카드 = **세부 Task + 하위 Task가 없는 공정** (WBS와 같은 데이터). 완료 카드는 최근 14일에 끝난 것만, `includeAllDone=true`면 전체.
+
+```json
+{
+  "cards": [
+    { "taskId": 8, "processId": 2, "processName": "개발", "name": "핵심 모듈 개발", "status": "REVIEW",
+      "priority": "HIGH", "progress": 90, "assigneeUserId": 3, "assignee": "박태현",
+      "plannedStart": "2026-09-01", "plannedEnd": "2026-11-30", "actualEnd": null,
+      "dDay": 2, "delayed": true, "commentCount": 3, "attachmentCount": 1 }
+  ],
+  "doneHidden": 4
+}
+```
+
+- `dDay`는 공통 규칙(음수 = 남은 일수, 양수 = 지난 일수), `delayed`는 서버 계산. `doneHidden` = 숨긴 오래된 완료 카드 수.
+
 ### DELETE /api/v1/projects/{projectId}/tasks/{taskId}
 공정·세부 Task 삭제. 요청 본문 `{ "reason": "..." }` 필수. **공정을 삭제하면 하위 세부 Task도 함께 삭제**되고, 타임라인 `TASK_DELETED`는 최상위 1건만 기록한다.
 
 **응답 `204 No Content`** · **`400`**: 사유 없음
+
+---
+
+## 공통 댓글·관찰자·첨부 (Collab)
+
+대상(`targetType`): `TASK`, `ISSUE`, `DECISION`. 대상이 그 사업의 것이 아니면 `404`. 댓글은 타임라인에 남지 않는다.
+
+### 댓글
+| API | 권한 | 내용 |
+|------|------|------|
+| `GET /api/v1/projects/{projectId}/comments?targetType=&targetId=` | 조회 | 작성순. 답글은 `parentCommentId` |
+| `POST …/comments` `{ targetType, targetId, parentCommentId?, body }` | **조회** (팀장 코멘트 포함, 결정 S2-3) | 본문의 `@계정`을 멘션으로 해석. 답글은 1단계까지 |
+| `PATCH …/comments/{commentId}` `{ body }` | 작성자 | `edited: true` |
+| `DELETE …/comments/{commentId}` | 작성자 | 흔적을 남김: 목록에 `deleted: true`, `body: null` |
+
+```json
+{
+  "comment": { "commentId": 31, "targetType": "TASK", "targetId": 8, "parentCommentId": null,
+    "author": { "userId": 1, "username": "kminj", "displayName": "김민준" },
+    "body": "@parkth 검토 부탁해요", "deleted": false, "edited": false,
+    "createdAt": "2026-12-02T10:00:00+09:00", "editedAt": null,
+    "mentions": [ { "userId": 3, "username": "parkth", "displayName": "박태현" } ] },
+  "unreachableMentions": ["jungha"]
+}
+```
+
+- `unreachableMentions`: 없는 계정이거나 **그 사업을 볼 수 없어 알림을 보내지 않은** 멘션.
+- 알림: 멘션된 사람 → `MENTIONED`. 그 외 관찰자 → `COMMENT_ADDED` (작성자, 멘션 알림을 받은 사람, 지금 사업을 볼 수 없는 사람 제외).
+
+### 관찰자
+- `GET /api/v1/projects/{projectId}/watchers?targetType=&targetId=` → `[{ userId, username, displayName }]`
+- `PUT …/watchers/me` `{ targetType, targetId, watching }` → 본인 등록·해제 (`204`)
+- 자동 등록: 업무 담당자, 댓글 작성자, 멘션된 사람.
+
+### 첨부 (원본 링크만, 업로드 없음)
+| API | 권한 | 내용 |
+|------|------|------|
+| `GET …/attachments?targetType=&targetId=` | 조회 | `[{ documentId, title, source, location, docType }]` |
+| `POST …/attachments` `{ targetType, targetId, title, source: "NAS"\|"URL", location }` | 쓰기 | NAS: **그 사업에 등록된 폴더 아래 경로만** (허용 루트 밖은 400). URL: http·https만 |
+| `DELETE …/attachments/{documentId}?targetType=&targetId=` | 쓰기 | 대상에서 떼어 냄. 다른 곳에 연결되지 않은 링크면 링크도 삭제 |
+
+- 업무 카드를 지우면 그 카드의 댓글·멘션·관찰자·첨부 연결도 함께 정리된다.
 
 ---
 
@@ -431,6 +505,8 @@ Base URL: `/api/v1`
 | `TASK_ASSIGNED` | 업무 담당자로 지정됨 |
 | `ACCESS_REQUESTED` | 기밀 사업 열람 요청 (받는 사람: 그 사업 PM) |
 | `ACCESS_DECIDED` | 열람 요청 승인·거절, 권한 회수 (받는 사람: 요청한 PMO) |
+| `MENTIONED` | 댓글에서 언급됨 |
+| `COMMENT_ADDED` | 관찰 중인 업무·이슈·결정에 새 댓글 |
 
 ### PATCH /api/v1/notifications/{notificationId}/read
 읽음 처리. **응답 `204`** · **`404`**: 없는 알림 또는 다른 사람의 알림
@@ -465,6 +541,7 @@ Base URL: `/api/v1`
 | `assigned[].dDay` | 마감(계획 종료일) 기준 D-day. 공통 규칙대로 음수 = 남은 일수, 0 = 당일, 양수 = 지난 일수. 마감 미정이면 null |
 | `dueSoon` | `assigned` 중 지연이거나 7일 이내 마감 |
 | `pmRisks` | 내가 활성 PM인 사업 중 상태 신호가 주의·위험인 사업 |
+| `mentions` | 최근 14일 나를 멘션한 댓글 `{ commentId, projectId, projectName, targetType, targetId, targetName, authorName, excerpt, createdAt }`. 지금 볼 수 없는 사업의 글은 빠진다 |
 
 ---
 

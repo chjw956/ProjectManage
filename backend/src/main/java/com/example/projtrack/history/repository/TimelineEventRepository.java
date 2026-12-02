@@ -11,6 +11,10 @@ public interface TimelineEventRepository extends JpaRepository<TimelineEvent, Lo
 
     List<TimelineEvent> findByProjectProjectIdOrderByEventDateDesc(Long projectId, Pageable pageable);
 
+    /** 사업 홈 최근 동향: 중요도 기준 이상만 (0 = 업무 카드 정방향 이동 등 잦은 기록) */
+    List<TimelineEvent> findByProjectProjectIdAndImportanceGreaterThanEqualOrderByEventDateDescEventIdDesc(
+        Long projectId, int importance, Pageable pageable);
+
     /** 사업의 가장 최근 이벤트 날짜 조회 — 미갱신 판정에 사용 */
     Optional<TimelineEvent> findTopByProjectProjectIdOrderByEventDateDesc(Long projectId);
 }

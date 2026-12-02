@@ -44,7 +44,8 @@ public class TimelineEvent extends AuditableEntity {
 
     @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(nullable = false)
-    private int importance = 0;
+    /** 0 = 잦은 진행 기록(카드 정방향 이동), 1 = 일반 변경(기본), 2 = 주요 사건 (slice-collab-work §A) */
+    private int importance = 1;
 
     // ---- V2 추가 필드 ----
 

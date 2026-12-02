@@ -83,6 +83,21 @@ public class ProjectAccessChecker {
         return e.user();
     }
 
+    /**
+     * 다른 사용자가 이 사업을 조회할 수 있는지 (멘션·알림 수신 대상 판정용, 감사 기록 없음).
+     */
+    public boolean canRead(UserContext other, Long projectId) {
+        if (other == null) return false;
+        Project project = projectRepo.findById(projectId)
+            .orElseThrow(() -> new NoSuchElementException("Project not found: " + projectId));
+        var periods = memberRepo.findByProjectProjectIdAndUserId(projectId, other.userId()).stream()
+            .map(ProjectAccessChecker::period).toList();
+        var roles = AccessPolicy.activeRoles(periods, LocalDate.now(clock));
+        boolean grant = "SECRET".equals(project.getSecurityLevel()) && other.hasRole(AccessPolicy.PMO)
+            && grantRepo.existsActive(projectId, other.userId(), java.time.OffsetDateTime.now(clock));
+        return AccessPolicy.canRead(other, info(project, roles, grant));
+    }
+
     /** 사업 존재 확인 + 판정 결과 (권한 검사 없이 범위만 알아야 할 때, 예: 열람 요청 가능 여부) */
     public AccessPolicy.Decision decisionOf(Long projectId) {
         Evaluation e = evaluate(projectId);

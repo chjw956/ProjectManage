@@ -3,6 +3,7 @@ export const TASK_STATUS_LABEL: Record<string, string> = {
   PENDING: '예정',
   TODO: '예정',
   IN_PROGRESS: '진행중',
+  REVIEW: '검토',
   DONE: '완료',
   DELAYED: '지연',
 }
@@ -12,8 +13,21 @@ export const TASK_STATUS_COLOR: Record<string, string> = {
   PENDING: 'bg-slate-100 text-slate-600',
   TODO: 'bg-slate-100 text-slate-600',
   IN_PROGRESS: 'bg-blue-100 text-blue-700',
+  REVIEW: 'bg-violet-100 text-violet-700',
   DONE: 'bg-emerald-100 text-emerald-700',
   DELAYED: 'bg-red-100 text-red-700',
+}
+
+/** 업무 카드 상태 순서 (칸반 열). 지연은 저장 상태가 아니라 계산 값 */
+export const CARD_STATUSES = ['PENDING', 'IN_PROGRESS', 'REVIEW', 'DONE'] as const
+export type CardStatus = (typeof CARD_STATUSES)[number]
+
+/** 업무 카드 우선순위 */
+export const PRIORITY_LABEL: Record<string, string> = { HIGH: '높음', MID: '보통', LOW: '낮음' }
+export const PRIORITY_COLOR: Record<string, string> = {
+  HIGH: 'bg-red-50 text-red-700 border-red-200',
+  MID: 'bg-amber-50 text-amber-700 border-amber-200',
+  LOW: 'bg-slate-50 text-slate-600 border-slate-200',
 }
 
 /** 사업 상태 신호 → 한국어 라벨 */

@@ -10,6 +10,7 @@
 -- =============================================================
 
 TRUNCATE TABLE
+    comment_mention, comment, watcher,
     audit_log, project_access_grant,
     notification, ehr_change_log, ehr_sync_run, app_user_role, dept,
     project_folder,
@@ -189,10 +190,10 @@ VALUES
      '2026-07-01', '2026-10-31', '2026-09-01', NULL,
      'IN_PROGRESS', 20, 2, FALSE, 'kminj', 'kminj'),
 
-    -- task_id=10  (계획 종료일 2026-10-31 < 오늘 2026-11-21, 미완료 → DELAYED)
+    -- task_id=10  (계획 종료일 2026-10-31이 지났고 미완료 → 화면에 "지연"으로 계산됨. 지연은 저장 상태가 아니다)
     (1, 2, '단위 테스트 수행', '디지털혁신팀', '이서연',
-     '2026-10-01', '2026-10-31', NULL, NULL,
-     'DELAYED', 0, 3, FALSE, 'kminj', 'kminj'),
+     '2026-10-01', '2026-10-31', '2026-10-05', NULL,
+     'IN_PROGRESS', 0, 3, FALSE, 'kminj', 'kminj'),
 
     -- ERP 공정3 (parent_id=3) 세부 ----------------
     -- task_id=11
@@ -375,3 +376,22 @@ INSERT INTO project_access_grant (project_id, grantee_user_id, requested_reason,
                                   decided_by, decided_at, decision_comment, expires_at, created_by, updated_by)
 VALUES (3, 7, '분기 포트폴리오 점검 (가상)', 7, 'APPROVED',
         1, '2026-10-01 10:00:00+09', '점검 기간만 승인', '2026-10-08 10:00:00+09', 'yoonsj', 'kminj');
+
+-- -------------------------
+-- 업무 카드(칸반) 확인용: 검토 상태, 우선순위, 담당자 관찰, 멘션 댓글 (가상)
+-- -------------------------
+UPDATE task SET status = 'REVIEW', progress = 90 WHERE task_id = 8;     -- 핵심 모듈 개발 → 검토
+UPDATE task SET priority = 'HIGH' WHERE task_id IN (8, 10);
+UPDATE task SET priority = 'MID'  WHERE task_id = 9;
+
+INSERT INTO watcher (project_id, target_type, target_id, user_id, created_by, updated_by)
+SELECT t.project_id, 'TASK', t.task_id, t.assignee_user_id, 'system', 'system'
+  FROM task t WHERE t.assignee_user_id IS NOT NULL;
+
+INSERT INTO comment (project_id, target_type, target_id, author_user_id, body, created_by, updated_by)
+VALUES
+    (1, 'TASK', 8, 1, '@parkth 검토 의견 반영 부탁드려요. 출력 모듈과 인터페이스 맞춰야 합니다.', 'kminj', 'kminj'),
+    (1, 'TASK', 8, 3, '반영 중입니다. 이번 주 안에 다시 올리겠습니다.', 'parkth', 'parkth');
+
+INSERT INTO comment_mention (comment_id, user_id, created_by, updated_by)
+SELECT c.comment_id, 3, 'system', 'system' FROM comment c WHERE c.body LIKE '@parkth%';

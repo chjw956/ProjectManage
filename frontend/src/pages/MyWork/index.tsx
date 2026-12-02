@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useMyWork } from '@/api/generated/my-work/my-work'
-import type { PmRisk, WorkItem } from '@/api/generated/model'
+import type { MentionItem, PmRisk, WorkItem } from '@/api/generated/model'
 import { displayDDay, formatDate } from '@/lib/date'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -74,6 +74,22 @@ function RiskRow({ risk }: { risk: PmRisk }) {
   )
 }
 
+const TARGET_LABEL: Record<string, string> = { TASK: '업무', ISSUE: '이슈', DECISION: '결정' }
+
+function MentionRow({ m }: { m: MentionItem }) {
+  const to = m.targetType === 'TASK' ? `/projects/${m.projectId}/board` : `/projects/${m.projectId}/home`
+  return (
+    <li className="px-4 py-3">
+      <p className="text-xs text-slate-500">
+        <span className="font-medium text-slate-700">{m.authorName}</span> ·{' '}
+        <Link to={to} className="hover:text-blue-600 hover:underline">{m.projectName}</Link> ·{' '}
+        {TARGET_LABEL[m.targetType ?? ''] ?? m.targetType} {m.targetName}
+      </p>
+      <p className="mt-0.5 truncate text-sm text-slate-700">{m.excerpt}</p>
+    </li>
+  )
+}
+
 /** 내 업무: 여러 사업에서 나에게 배정된 업무, 7일 내 마감, 내가 PM인 사업의 위험 신호 (design 4.15) */
 export function MyWorkPage() {
   const { data, isLoading, isError } = useMyWork()
@@ -104,6 +120,13 @@ export function MyWorkPage() {
               {(data.pmRisks ?? []).map((r) => <RiskRow key={r.projectId} risk={r} />)}
             </ul>
           </Section>
+          <div className="lg:col-span-2">
+            <Section title="나를 멘션한 글 (14일)" count={data.mentions?.length ?? 0} empty="최근 멘션이 없습니다.">
+              <ul className="divide-y divide-slate-100">
+                {(data.mentions ?? []).map((m) => <MentionRow key={m.commentId} m={m} />)}
+              </ul>
+            </Section>
+          </div>
           <div className="lg:col-span-2">
             <Section title="나에게 배정된 업무" count={data.assigned?.length ?? 0} empty="배정된 업무가 없습니다.">
               <ul className="divide-y divide-slate-100">

@@ -38,6 +38,10 @@ public class MyWorkService {
     private final TaskRepository taskRepo;
     private final TaskCalculator taskCalculator;
     private final ProjectService projectService;
+    private final com.example.projtrack.collab.repository.CommentRepository commentRepo;
+    private final com.example.projtrack.collab.TargetResolver targets;
+    private final com.example.projtrack.project.repository.ProjectRepository projectRepo;
+    private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
     private final Clock clock;
 
     public MyWorkResponse myWork() {
@@ -67,7 +71,30 @@ public class MyWorkService {
             .sorted(Comparator.comparing((PmRisk r) -> "DANGER".equals(r.status())).reversed())
             .toList();
 
-        return new MyWorkResponse(assigned, dueSoon, risks);
+        return new MyWorkResponse(assigned, dueSoon, risks, mentions(me));
+    }
+
+    static final int MENTION_DAYS = 14;
+
+    /** 최근 14일 나를 멘션한 댓글. 그 사이 권한을 잃은 사업의 글은 빼고 보여 준다 */
+    private List<MyWorkResponse.MentionItem> mentions(UserContext me) {
+        var since = java.time.OffsetDateTime.now(clock).minusDays(MENTION_DAYS);
+        var comments = commentRepo.findMentioning(me.userId(), since);
+        java.util.Map<Long, Boolean> readable = new java.util.HashMap<>();
+        java.util.Map<Long, String> projectNames = new java.util.HashMap<>();
+        java.util.List<MyWorkResponse.MentionItem> items = new java.util.ArrayList<>();
+        for (var c : comments) {
+            boolean ok = readable.computeIfAbsent(c.getProjectId(), pid -> accessChecker.canRead(me, pid));
+            if (!ok) continue;
+            String projectName = projectNames.computeIfAbsent(c.getProjectId(),
+                pid -> projectRepo.findById(pid).map(p -> p.getName()).orElse(""));
+            String author = userRepo.findById(c.getAuthorUserId()).map(u -> u.getDisplayName()).orElse("");
+            String body = c.getBody().replaceAll("\\s+", " ").strip();
+            items.add(new MyWorkResponse.MentionItem(c.getCommentId(), c.getProjectId(), projectName,
+                c.getTargetType(), c.getTargetId(), targets.nameOf(c.getTargetType(), c.getTargetId()), author,
+                body.length() > 80 ? body.substring(0, 80) + "…" : body, c.getCreatedAt()));
+        }
+        return items;
     }
 
     private WorkItem toItem(Task t, LocalDate today) {
