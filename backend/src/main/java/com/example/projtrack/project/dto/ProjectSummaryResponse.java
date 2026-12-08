@@ -25,6 +25,6 @@ public record ProjectSummaryResponse(
 ) {
     public record StatusSignalInfo(String status, List<String> reasons) {}
 
-    /** 다음 마일스톤 정보. dDay &lt; 0 이면 D-|dDay|, 0이면 D-Day, &gt; 0이면 초과 */
+    /** 다음 마일스톤 정보. dDay: 공통 규칙 (음수 = 남은 일수, 0 = 당일, 양수 = 지난 일수) */
     public record NextMilestoneInfo(String name, LocalDate plannedDate, long dDay) {}
 }

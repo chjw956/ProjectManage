@@ -2,6 +2,7 @@ package com.example.projtrack.project;
 
 import com.example.projtrack.project.controller.ProjectController;
 import com.example.projtrack.project.domain.Project;
+import com.example.projtrack.wbs.domain.Milestone;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -111,6 +112,36 @@ class ProjectControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/v1/projects → 다음 마일스톤 dDay: 남은 일정은 음수, 지난 일정은 양수 (오늘 2026-11-19)")
+    void listProjects_nextMilestoneDDaySign() throws Exception {
+        var signal = new ProjectStatusCalculator.StatusSignal("NORMAL", List.of());
+        var future = new ProjectService.ProjectSummaryData(project(1L, "가상 사업 A"), 10, 0L, signal,
+            milestone("가상 중간 보고", LocalDate.of(2026, 11, 28)));
+        var past = new ProjectService.ProjectSummaryData(project(2L, "가상 사업 B"), 10, 0L, signal,
+            milestone("가상 착수 보고", LocalDate.of(2026, 11, 10)));
+        var today = new ProjectService.ProjectSummaryData(project(3L, "가상 사업 C"), 10, 0L, signal,
+            milestone("가상 오늘 보고", LocalDate.of(2026, 11, 19)));
+        when(projectService.listProjectSummaries()).thenReturn(List.of(future, past, today));
+
+        mockMvc.perform(get("/api/v1/projects"))
+            .andExpect(jsonPath("$[0].nextMilestone.dDay").value(-9))
+            .andExpect(jsonPath("$[1].nextMilestone.dDay").value(9))
+            .andExpect(jsonPath("$[2].nextMilestone.dDay").value(0));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/projects/{id} → 다음 마일스톤 dDay: 남은 일정은 음수")
+    void getHome_nextMilestoneDDaySign() throws Exception {
+        var signal = new ProjectStatusCalculator.StatusSignal("NORMAL", List.of());
+        var data = new ProjectService.ProjectHomeData(project(1L, "가상 사업"), List.of(), 0L,
+            milestone("가상 최종 보고", LocalDate.of(2027, 3, 1)), signal, 10);
+        when(projectService.getHome(1L)).thenReturn(data);
+
+        mockMvc.perform(get("/api/v1/projects/1"))
+            .andExpect(jsonPath("$.nextMilestone.dDay").value(-102));
+    }
+
+    @Test
     @DisplayName("GET /api/v1/projects/{id} 권한 없음 → 403 ProblemDetail (500 아님)")
     void getHome_forbidden_returns403() throws Exception {
         when(projectService.getHome(5L)).thenThrow(new AccessDeniedException("사업 접근 권한이 없습니다: 5"));
@@ -139,5 +170,12 @@ class ProjectControllerTest {
         p.setType("INTERNAL");
         p.setStatus("NORMAL");
         return p;
+    }
+
+    private Milestone milestone(String name, LocalDate plannedDate) {
+        Milestone m = new Milestone();
+        m.setName(name);
+        m.setPlannedDate(plannedDate);
+        return m;
     }
 }
