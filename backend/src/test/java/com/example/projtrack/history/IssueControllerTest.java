@@ -29,7 +29,7 @@ class IssueControllerTest {
     @Test
     @DisplayName("GET /issues?status=open → 200, 응답 필드")
     void listOpenIssues_returns200() throws Exception {
-        when(issueService.listOpenIssues(1L)).thenReturn(List.of(new IssueResponse(
+        when(issueService.list(1L, "open")).thenReturn(List.of(new IssueResponse(
             10L, "가상 이슈", "HIGH", "OPEN", "담당자A",
             LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 10), "대응 중", true)));
 
@@ -44,7 +44,7 @@ class IssueControllerTest {
     @Test
     @DisplayName("GET /issues (status 생략) → open으로 처리")
     void defaultStatusIsOpen() throws Exception {
-        when(issueService.listOpenIssues(1L)).thenReturn(List.of());
+        when(issueService.list(1L, "open")).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/projects/1/issues"))
             .andExpect(status().isOk())
@@ -52,9 +52,19 @@ class IssueControllerTest {
     }
 
     @Test
-    @DisplayName("GET /issues?status=closed → 400, 서비스 호출 안 함")
+    @DisplayName("GET /issues?status=unknown → 400 (open·closed·all만 지원)")
     void unsupportedStatus_returns400() throws Exception {
-        mockMvc.perform(get("/api/v1/projects/1/issues").param("status", "closed"))
+        when(issueService.list(1L, "unknown"))
+            .thenThrow(new IllegalArgumentException("지원하지 않는 status 값입니다: unknown"));
+        mockMvc.perform(get("/api/v1/projects/1/issues").param("status", "unknown"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /issues: 제목·등급 누락 → 400")
+    void create_validation() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/v1/projects/1/issues").contentType("application/json").content("{\"grade\":\"TOP\"}").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
             .andExpect(status().isBadRequest());
         verifyNoInteractions(issueService);
     }
@@ -62,7 +72,7 @@ class IssueControllerTest {
     @Test
     @DisplayName("존재하지 않는 사업 → 404")
     void unknownProject_returns404() throws Exception {
-        when(issueService.listOpenIssues(99L)).thenThrow(new NoSuchElementException("Project not found: 99"));
+        when(issueService.list(99L, "open")).thenThrow(new NoSuchElementException("Project not found: 99"));
 
         mockMvc.perform(get("/api/v1/projects/99/issues"))
             .andExpect(status().isNotFound());

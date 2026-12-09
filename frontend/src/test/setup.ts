@@ -7,6 +7,7 @@ import { nasHandlers } from './handlers/nasHandlers'
 import { issueHandlers } from './handlers/issueHandlers'
 import { memberHandlers } from './handlers/memberHandlers'
 import { collabHandlers } from './handlers/collabHandlers'
+import { recordHandlers } from './handlers/recordHandlers'
 
 export const server = setupServer(
   ...projectHandlers,
@@ -17,4 +18,5 @@ export const server = setupServer(
   ...issueHandlers,
   ...memberHandlers,
   ...collabHandlers,
+  ...recordHandlers,
 )

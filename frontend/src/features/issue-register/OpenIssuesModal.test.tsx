@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { HttpResponse, http } from 'msw'
 import { server } from '@/test/setup'
 import { OpenIssuesModal } from './OpenIssuesModal'
@@ -9,13 +10,20 @@ function renderModal(projectId = 1, onClose = vi.fn()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
-      <OpenIssuesModal projectId={projectId} projectName="가상 사업" onClose={onClose} />
+      <MemoryRouter>
+        <OpenIssuesModal projectId={projectId} projectName="가상 사업" onClose={onClose} />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
   return { onClose }
 }
 
 describe('OpenIssuesModal', () => {
+  it('이슈 전체 화면 링크가 있다', () => {
+    renderModal(7)
+    expect(screen.getByRole('link', { name: /이슈 전체 보기/ })).toHaveAttribute('href', '/projects/7/issues')
+  })
+
   it('로딩 중에는 스켈레톤을 표시한다', () => {
     renderModal()
     expect(screen.getByTestId('issues-loading')).toBeInTheDocument()

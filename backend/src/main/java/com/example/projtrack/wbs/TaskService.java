@@ -37,6 +37,7 @@ public class TaskService {
     private final com.example.projtrack.notify.NotificationService notificationService;
     private final com.example.projtrack.collab.CollabCleanup collabCleanup;
     private final com.example.projtrack.collab.WatcherService watcherService;
+    private final com.example.projtrack.project.member.ParticipantLookup participants;
 
     // -------------------------------------------------------------------------
     // 조회
@@ -183,13 +184,11 @@ public class TaskService {
 
     /** 그 사업의 활성 참여자인 재직 사용자만 담당자로 지정할 수 있다 */
     private AppUser activeParticipant(Long projectId, Long userId) {
-        boolean member = memberRepo.findActiveByUserId(userId, LocalDate.now(clock)).stream()
-            .anyMatch(m -> m.getProject().getProjectId().equals(projectId));
-        AppUser user = userRepo.findById(userId).orElse(null);
-        if (!member || user == null || !"ACTIVE".equals(user.getEmploymentStatus())) {
+        try {
+            return participants.requireActiveParticipant(projectId, userId);
+        } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("그 사업의 활성 참여자만 담당자로 지정할 수 있습니다.");
         }
-        return user;
     }
 
     private Long currentUserId() {

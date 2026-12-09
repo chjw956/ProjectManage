@@ -395,3 +395,31 @@ VALUES
 
 INSERT INTO comment_mention (comment_id, user_id, created_by, updated_by)
 SELECT c.comment_id, 3, 'system', 'system' FROM comment c WHERE c.body LIKE '@parkth%';
+
+-- -------------------------
+-- 2b 기록 화면 확인용 (가상): 결정자·이슈 담당자 사용자 연결, 해결된 이슈, 지난주 주간 업데이트
+-- -------------------------
+UPDATE decision SET decider_user_id = u.user_id, impact = CASE decision.project_id WHEN 1 THEN 'ERP 전 모듈, 유지보수 계약' END
+  FROM app_user u WHERE decision.decider = u.display_name;
+UPDATE issue SET assignee_user_id = u.user_id FROM app_user u WHERE issue.assignee = u.display_name;
+
+INSERT INTO issue (project_id, title, grade, assignee, assignee_user_id, occurred_at, target_date, response,
+                   status, resolution, resolved_at, created_by, updated_by)
+VALUES (1, 'ERP 테스트 서버 사양 부족 (가상)', 'MID', '박태현', 3, '2026-10-20', '2026-11-10',
+        '인프라팀에 증설 요청', 'CLOSED', '가상 서버 메모리 증설 완료, 성능 테스트 통과', '2026-11-06', 'kminj', 'parkth');
+
+INSERT INTO timeline_event (project_id, event_date, type, summary, author, source, importance, reason, ref_type, ref_entity_id, created_by, updated_by)
+SELECT 1, '2026-11-06', 'ISSUE_RESOLVED', '이슈 해결: ' || i.title, '박태현', 'MANUAL', 1, i.resolution, 'ISSUE', i.issue_id, 'parkth', 'parkth'
+  FROM issue i WHERE i.status = 'CLOSED' AND i.project_id = 1;
+
+INSERT INTO weekly_update (project_id, week_no, done_text, todo_text, issues_text, status_change, author_user_id, created_by, updated_by)
+VALUES (1, '2026-W48',
+        E'- 핵심 모듈 개발 검토 요청\n- 인터페이스 명세 1차 수령',
+        E'- 검토 의견 반영\n- 통합 테스트 계획 수립',
+        '레거시 명세 일부 누락 — 담당 부서 재요청', NULL, 1, 'kminj', 'kminj');
+
+INSERT INTO timeline_event (project_id, event_date, type, summary, author, source, importance, ref_type, ref_entity_id, created_by, updated_by)
+SELECT 1, '2026-11-27', 'WEEKLY', '주간 업데이트(2026-W48): 핵심 모듈 개발 검토 요청', '김민준', 'MANUAL', 2, 'WEEKLY', w.update_id, 'kminj', 'kminj'
+  FROM weekly_update w WHERE w.project_id = 1 AND w.week_no = '2026-W48';
+UPDATE weekly_update w SET event_id = e.event_id
+  FROM timeline_event e WHERE e.type = 'WEEKLY' AND e.ref_entity_id = w.update_id AND w.week_no = '2026-W48';

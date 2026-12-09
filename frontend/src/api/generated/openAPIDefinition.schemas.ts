@@ -4,6 +4,31 @@
  * OpenAPI definition
  * OpenAPI spec version: v0
  */
+export interface WeeklySubmitRequest {
+  week?: string;
+  doneText?: string;
+  todoText?: string;
+  issuesText?: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  statusChange?: string;
+}
+
+export interface WeeklyUpdateResponse {
+  updateId?: number;
+  week?: string;
+  weekStart?: string;
+  doneText?: string;
+  todoText?: string;
+  issuesText?: string;
+  statusChange?: string;
+  authorName?: string;
+  submittedAt?: string;
+  updatedAt?: string;
+}
+
 export interface WatchRequest {
   /**
      * @minLength 1
@@ -73,6 +98,33 @@ export interface MilestoneResponse {
   actualDate?: string;
   status?: string;
   dDay?: number;
+}
+
+export interface IssueUpdateRequest {
+  title?: string;
+  /** @pattern HIGH|MID|LOW */
+  grade?: string;
+  targetDate?: string;
+  clearTargetDate?: boolean;
+  response?: string;
+  assigneeUserId?: number;
+  assignee?: string;
+  reason?: string;
+}
+
+export interface IssueResponse {
+  issueId?: number;
+  title?: string;
+  grade?: string;
+  status?: string;
+  assignee?: string;
+  occurredAt?: string;
+  targetDate?: string;
+  response?: string;
+  overdue?: boolean;
+  assigneeUserId?: number;
+  resolution?: string;
+  resolvedAt?: string;
 }
 
 export interface UpdateFolderRequest {
@@ -179,6 +231,20 @@ export interface MemberResponse {
   active?: boolean;
 }
 
+export interface IssueCreateRequest {
+  /** @minLength 1 */
+  title: string;
+  /**
+     * @minLength 1
+     * @pattern HIGH|MID|LOW
+     */
+  grade: string;
+  assigneeUserId?: number;
+  assignee?: string;
+  targetDate?: string;
+  response?: string;
+}
+
 export interface CreateFolderRequest {
   /** @minLength 1 */
   label: string;
@@ -200,6 +266,51 @@ export interface CreateFileRequest {
 export interface CreatedFileResponse {
   fileKey?: string;
   path?: string;
+}
+
+export interface DecisionCreateRequest {
+  decisionDate?: string;
+  /** @minLength 1 */
+  content: string;
+  background?: string;
+  alternatives?: string;
+  /** @minLength 1 */
+  reason: string;
+  deciderUserId?: number;
+  impact?: string;
+  replacesDecisionId?: number;
+}
+
+export interface DecisionRef {
+  decisionId?: number;
+  decisionDate?: string;
+  content?: string;
+  status?: string;
+}
+
+export interface DecisionResponse {
+  decisionId?: number;
+  decisionDate?: string;
+  content?: string;
+  background?: string;
+  alternatives?: string;
+  reason?: string;
+  decider?: string;
+  deciderUserId?: number;
+  impact?: string;
+  status?: string;
+  discardedReason?: string;
+  predecessor?: DecisionRef;
+  successor?: DecisionRef;
+  eventId?: number;
+}
+
+export interface DecisionDiscardRequest {
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason: string;
 }
 
 export interface CreateCommentRequest {
@@ -347,6 +458,16 @@ export interface UpdateMemberRequest {
   reason: string;
 }
 
+export interface IssueStatusRequest {
+  /**
+     * @minLength 1
+     * @pattern OPEN|IN_PROGRESS|CLOSED
+     */
+  status: string;
+  resolution?: string;
+  reason?: string;
+}
+
 export interface EditCommentRequest {
   /** @minLength 1 */
   body: string;
@@ -359,6 +480,14 @@ export interface Decide {
      */
   decision: string;
   comment?: string;
+}
+
+export interface WeeklyReport {
+  week?: string;
+  weekStart?: string;
+  markdown?: string;
+  submittedCount?: number;
+  missingProjects?: string[];
 }
 
 export interface UserSummary {
@@ -392,21 +521,46 @@ export interface ProjectHomeResponse {
   recentEvents?: RecentEventInfo[];
 }
 
+export interface WeeklyOverview {
+  currentWeek?: string;
+  currentWeekStart?: string;
+  current?: WeeklyUpdateResponse;
+  history?: WeeklyUpdateResponse[];
+}
+
+export interface TimelineDoc {
+  documentId?: number;
+  title?: string;
+  source?: string;
+  location?: string;
+}
+
+export interface TimelineItem {
+  eventId?: number;
+  eventDate?: string;
+  type?: string;
+  summary?: string;
+  author?: string;
+  source?: string;
+  importance?: number;
+  reason?: string;
+  beforeState?: string;
+  afterState?: string;
+  refType?: string;
+  refEntityId?: number;
+  documents?: TimelineDoc[];
+}
+
+export interface TimelinePage {
+  items?: TimelineItem[];
+  total?: number;
+  page?: number;
+  size?: number;
+}
+
 export interface TaskNodeResponse {
   process?: TaskResponse;
   subtasks?: TaskResponse[];
-}
-
-export interface IssueResponse {
-  issueId?: number;
-  title?: string;
-  grade?: string;
-  status?: string;
-  assignee?: string;
-  occurredAt?: string;
-  targetDate?: string;
-  response?: string;
-  overdue?: boolean;
 }
 
 export interface GanttTaskRow {
@@ -573,6 +727,15 @@ export interface DeleteRequest {
   reason: string;
 }
 
+export type ListIssuesParams = {
+  /** open | closed | all */
+  status?: string;
+};
+
+export type ListDecisionsParams = {
+  validOnly?: boolean;
+};
+
 export type ListCommentsParams = {
   targetType: string;
   targetId: number;
@@ -591,6 +754,11 @@ export type OnlyOfficeCallbackBody = {[key: string]: unknown};
 
 export type OnlyOfficeCallback200 = {[key: string]: number};
 
+export type GetWeeklyReportParams = {
+  /** 주차 (예: 2026-W49). 없으면 이번 주 */
+  week?: string;
+};
+
 export type SearchUsersParams = {
   q?: string;
 };
@@ -600,9 +768,17 @@ export type ListWatchersParams = {
   targetId: number;
 };
 
-export type ListIssuesParams = {
-  /** 현재 open만 지원 */
-  status?: string;
+export type ListTimelineParams = {
+  from?: string;
+  to?: string;
+  /** 유형 여러 개 (types=DECISION&types=ISSUE_OPENED) */
+  types?: string[];
+  /** 요약·사유 검색어 */
+  q?: string;
+  /** true면 주요 사건(중요도 2)만 */
+  major?: boolean;
+  page?: number;
+  size?: number;
 };
 
 export type GetBoardParams = {

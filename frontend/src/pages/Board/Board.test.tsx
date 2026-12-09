@@ -1,29 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/setup'
+import { location, renderProjectPage } from '@/test/renderPage'
 import { BoardPage } from './index'
 
-let lastSearch = ''
-function SearchSpy() {
-  lastSearch = useLocation().search
-  return null
-}
-
-function renderBoard(search = '') {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`/projects/1/board${search}`]}>
-        <Routes>
-          <Route path="/projects/:projectId/board" element={<><BoardPage /><SearchSpy /></>} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
+const renderBoard = (search = '') =>
+  renderProjectPage('/projects/:projectId/board', <BoardPage />, `/projects/1/board${search}`)
 
 function captureStatus() {
   const calls: { taskId: string; body: Record<string, unknown> }[] = []
@@ -82,8 +65,8 @@ describe('BoardPage', () => {
     expect(screen.queryByTestId('card-6')).not.toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('우선순위 필터'), 'HIGH')
-    expect(lastSearch).toContain('priority=HIGH')
-    expect(lastSearch).toContain('due=delayed')
+    await vi.waitFor(() => expect(location.search).toContain('priority=HIGH'))
+    expect(location.search).toContain('due=delayed')
   })
 
   it('쓰기 권한이 없으면(팀장 등) 상태 바꾸기가 없다', async () => {

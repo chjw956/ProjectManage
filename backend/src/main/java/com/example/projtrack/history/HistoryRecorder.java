@@ -49,10 +49,10 @@ public class HistoryRecorder {
      * @param refType     참조 엔티티 유형 (TASK, MILESTONE, …)
      * @param refEntityId 참조 엔티티 ID
      */
-    public void record(Long projectId, String type, String summary,
+    public TimelineEvent record(Long projectId, String type, String summary,
                        Object before, Object after,
                        String reason, String refType, Long refEntityId) {
-        record(projectId, type, summary, before, after, reason, refType, refEntityId, IMPORTANCE_NORMAL);
+        return record(projectId, type, summary, before, after, reason, refType, refEntityId, IMPORTANCE_NORMAL);
     }
 
     /**
@@ -60,10 +60,10 @@ public class HistoryRecorder {
      * 0 = 잦은 진행 기록(업무 카드 정방향 이동), 1 = 일반 변경(기본), 2 = 주요 사건(착수·결정·주간 업데이트).
      * 사업 홈 최근 동향은 1 이상, 타임라인 "주요만"은 2만 보여 준다.
      */
-    public void record(Long projectId, String type, String summary,
+    public TimelineEvent record(Long projectId, String type, String summary,
                        Object before, Object after,
                        String reason, String refType, Long refEntityId, int importance) {
-        save(projectId, type, summary, before, after, reason, refType, refEntityId, "MANUAL", currentUser(), importance);
+        return save(projectId, type, summary, before, after, reason, refType, refEntityId, "MANUAL", currentUser(), importance);
     }
 
     /**
@@ -71,15 +71,16 @@ public class HistoryRecorder {
      * 자동 변경도 사유를 반드시 넘긴다 (예: "e-HR 재직상태 변경: ACTIVE → RETIRED").
      * 작성자는 항상 {@code system}이다. 관리자가 수동으로 실행해도 그 관리자가 변경한 것처럼 남기지 않는다.
      */
-    public void recordAuto(Long projectId, String type, String summary,
+    public TimelineEvent recordAuto(Long projectId, String type, String summary,
                            Object before, Object after,
                            String reason, String refType, Long refEntityId) {
         Objects.requireNonNull(reason, "자동 기록도 사유가 필요합니다");
-        save(projectId, type, summary, before, after, reason, refType, refEntityId, "AUTO", SYSTEM_AUTHOR,
+        return save(projectId, type, summary, before, after, reason, refType, refEntityId, "AUTO", SYSTEM_AUTHOR,
             IMPORTANCE_NORMAL);
     }
 
-    private void save(Long projectId, String type, String summary,
+    /** @return 저장한 이벤트, 바뀐 것이 없어 생략했으면 null */
+    private TimelineEvent save(Long projectId, String type, String summary,
                       Object before, Object after,
                       String reason, String refType, Long refEntityId, String source, String author,
                       int importance) {
@@ -89,7 +90,7 @@ public class HistoryRecorder {
         // 상태를 남기는 이벤트에서 전·후가 같으면 바뀐 것이 없다. (둘 다 없으면 사건 기록이므로 남긴다)
         if ((beforeJson != null || afterJson != null) && Objects.equals(beforeJson, afterJson)) {
             log.debug("HistoryRecorder: before == after, 이벤트 생략 (type={})", type);
-            return;
+            return null;
         }
 
         TimelineEvent event = new TimelineEvent();
@@ -105,7 +106,7 @@ public class HistoryRecorder {
         event.setSource(source);
         event.setAuthor(author);
         event.setImportance(importance);
-        eventRepo.save(event);
+        return eventRepo.save(event);
     }
 
     // -------------------------------------------------------------------------

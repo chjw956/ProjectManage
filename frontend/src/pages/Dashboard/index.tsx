@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { WeeklyReportModal } from '@/features/weekly/WeeklyReportModal'
 import { useListProjects } from '@/api/generated/project'
 import { ProjectCard } from './ProjectCard'
 import { NewProjectModal } from './NewProjectModal'
@@ -6,6 +7,7 @@ import { NewProjectModal } from './NewProjectModal'
 export function Dashboard() {
   const { data: projects, isLoading, isError } = useListProjects()
   const [modalOpen, setModalOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
 
   return (
     <div className="flex flex-col flex-1">
@@ -30,6 +32,13 @@ export function Dashboard() {
               </div>
             )}
             <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="rounded-md border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              주간 보고서
+            </button>
+            <button
               onClick={() => setModalOpen(true)}
               className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700"
             >
@@ -43,6 +52,7 @@ export function Dashboard() {
       </header>
 
       {modalOpen && <NewProjectModal onClose={() => setModalOpen(false)} />}
+      {reportOpen && <WeeklyReportModal onClose={() => setReportOpen(false)} />}
 
       {/* 본문 */}
       <main className="flex-1 p-8">

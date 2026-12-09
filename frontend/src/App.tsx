@@ -8,6 +8,10 @@ import { NasFilesPage } from '@/pages/NasFiles'
 import { MyWorkPage } from '@/pages/MyWork'
 import { MembersPage } from '@/pages/Members'
 import { BoardPage } from '@/pages/Board'
+import { IssuesPage } from '@/pages/Issues'
+import { DecisionsPage } from '@/pages/Decisions'
+import { TimelinePage } from '@/pages/Timeline'
+import { WeeklyPage } from '@/pages/Weekly'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/api/generated/me/me'
 
@@ -55,6 +59,10 @@ function Sidebar() {
   const isFiles = isProjectContext && pathname.includes('/files')
   const isMembers = isProjectContext && pathname.includes('/members')
   const isBoard = isProjectContext && pathname.includes('/board')
+  const isIssues = isProjectContext && pathname.includes('/issues')
+  const isDecisions = isProjectContext && pathname.includes('/decisions')
+  const isTimeline = isProjectContext && pathname.includes('/timeline')
+  const isWeekly = isProjectContext && pathname.includes('/weekly')
 
   return (
     <aside className="fixed inset-y-0 left-0 w-56 bg-slate-900 text-slate-100 flex flex-col z-40">
@@ -143,6 +151,35 @@ function Sidebar() {
                 <rect x="1.5" y="2.5" width="3.5" height="11" rx="1" /><rect x="6.25" y="2.5" width="3.5" height="7" rx="1" /><rect x="11" y="2.5" width="3.5" height="9" rx="1" />
               </svg>
               칸반
+            </Link>
+
+            <Link to={`/projects/${projectId}/issues`} className={navClass(isIssues)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <path d="M8 1.5L14.5 13.5H1.5L8 1.5z" strokeLinejoin="round" /><path d="M8 6v3.5M8 11.3v.2" strokeLinecap="round" />
+              </svg>
+              이슈
+            </Link>
+
+            <Link to={`/projects/${projectId}/decisions`} className={navClass(isDecisions)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <path d="M3 2.5h10v11H3z" /><path d="M5.5 6l1.5 1.5L10.5 4M5.5 10.5h5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              결정 로그
+            </Link>
+
+            <Link to={`/projects/${projectId}/timeline`} className={navClass(isTimeline)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <path d="M4 1.5v13" strokeLinecap="round" /><circle cx="4" cy="4" r="1.5" /><circle cx="4" cy="11" r="1.5" />
+                <path d="M7.5 4h6M7.5 11h4" strokeLinecap="round" />
+              </svg>
+              타임라인
+            </Link>
+
+            <Link to={`/projects/${projectId}/weekly`} className={navClass(isWeekly)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <rect x="2" y="3" width="12" height="11" rx="1" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M5 9.5h4" strokeLinecap="round" />
+              </svg>
+              주간 업데이트
             </Link>
 
             <Link to={`/projects/${projectId}/members`} className={navClass(isMembers)}>
@@ -256,6 +293,38 @@ export default function App() {
             element={
               <Layout>
                 <BoardPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/issues"
+            element={
+              <Layout>
+                <IssuesPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/decisions"
+            element={
+              <Layout>
+                <DecisionsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/timeline"
+            element={
+              <Layout>
+                <TimelinePage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/weekly"
+            element={
+              <Layout>
+                <WeeklyPage />
               </Layout>
             }
           />

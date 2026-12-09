@@ -38,6 +38,10 @@ public class Issue extends AuditableEntity {
 
     private String assignee;
 
+    /** 담당자 사용자 ID. 외부 인력·이전 데이터는 null이고 assignee 문자열만 쓴다 */
+    @Column(name = "assignee_user_id")
+    private Long assigneeUserId;
+
     @Column(name = "occurred_at", nullable = false)
     private LocalDate occurredAt;
 
@@ -49,4 +53,11 @@ public class Issue extends AuditableEntity {
 
     @Column(nullable = false)
     private String status = "OPEN";     // OPEN, IN_PROGRESS, CLOSED
+
+    /** 해결 내용 (해결할 때 필수, S2-8) */
+    @Column(columnDefinition = "TEXT")
+    private String resolution;
+
+    @Column(name = "resolved_at")
+    private LocalDate resolvedAt;
 }
