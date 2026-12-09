@@ -72,3 +72,52 @@ export const MILESTONE_STATUS_LABEL: Record<string, string> = {
   IN_PROGRESS: '진행중',
   DONE: '완료',
 }
+
+/** 타임라인 이벤트 유형 라벨 (백엔드 HistoryRecorder·시드 유형) */
+export const EVENT_TYPE_LABEL: Record<string, string> = {
+  DECISION: '결정',
+  DECISION_DISCARDED: '결정 폐기',
+  WEEKLY: '주간 업데이트',
+  MILESTONE: '마일스톤',
+  ISSUE: '이슈',
+  ISSUE_OPENED: '이슈 등록',
+  ISSUE_UPDATED: '이슈 변경',
+  ISSUE_RESOLVED: '이슈 해결',
+  ISSUE_REOPENED: '이슈 재개',
+  CHANGE: '변경',
+  KICKOFF: '착수',
+  MEETING: '회의',
+  SUBMIT: '제출',
+  SCHEDULE_CHANGED: '일정 변경',
+  ACTUAL_DATE_CHANGED: '실제일 변경',
+  STATUS_CHANGED: '상태 변경',
+  PROGRESS_UPDATED: '진행률',
+  MEMBER_CHANGED: '담당·참여 변경',
+  TASK_DELETED: '업무 삭제',
+  MILESTONE_DELETED: '마일스톤 삭제',
+}
+
+/** 타임라인 필터 묶음 (유형 여러 개를 한 번에) */
+export const EVENT_TYPE_GROUPS: { key: string; label: string; types: string[] }[] = [
+  { key: 'decision', label: '결정', types: ['DECISION', 'DECISION_DISCARDED'] },
+  { key: 'issue', label: '이슈', types: ['ISSUE', 'ISSUE_OPENED', 'ISSUE_UPDATED', 'ISSUE_RESOLVED', 'ISSUE_REOPENED'] },
+  { key: 'schedule', label: '일정', types: ['SCHEDULE_CHANGED', 'ACTUAL_DATE_CHANGED', 'MILESTONE', 'MILESTONE_DELETED'] },
+  { key: 'member', label: '사람', types: ['MEMBER_CHANGED'] },
+  { key: 'work', label: '업무', types: ['STATUS_CHANGED', 'PROGRESS_UPDATED', 'TASK_DELETED'] },
+  { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'KICKOFF', 'SUBMIT', 'CHANGE'] },
+]
+
+export const ISSUE_GRADE_LABEL: Record<string, string> = { HIGH: '상', MID: '중', LOW: '하' }
+export const ISSUE_GRADE_COLOR: Record<string, string> = {
+  HIGH: 'bg-red-50 text-red-700 border-red-200',
+  MID: 'bg-orange-50 text-orange-700 border-orange-200',
+  LOW: 'bg-slate-50 text-slate-600 border-slate-200',
+}
+export const ISSUE_STATUS_LABEL: Record<string, string> = { OPEN: '등록', IN_PROGRESS: '대응 중', CLOSED: '해결' }
+
+export const DECISION_STATUS_LABEL: Record<string, string> = { VALID: '유효', CHANGED: '변경됨', DISCARDED: '폐기' }
+export const DECISION_STATUS_COLOR: Record<string, string> = {
+  VALID: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  CHANGED: 'bg-slate-100 text-slate-600 border-slate-200',
+  DISCARDED: 'bg-slate-100 text-slate-400 border-slate-200 line-through',
+}

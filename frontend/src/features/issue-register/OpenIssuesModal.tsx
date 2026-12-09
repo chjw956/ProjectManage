@@ -1,4 +1,5 @@
 import { useEffect, useId } from 'react'
+import { Link } from 'react-router-dom'
 import { useListIssues } from '@/api/generated/issue'
 import type { IssueResponse } from '@/api/generated/model'
 import { formatDate } from '@/lib/date'
@@ -51,6 +52,9 @@ export function OpenIssuesModal({ projectId, projectName, onClose }: OpenIssuesM
               열린 이슈{data ? ` ${data.length}건` : ''}
             </h2>
             {projectName && <p className="mt-0.5 text-xs text-slate-500">{projectName}</p>}
+            <Link to={`/projects/${projectId}/issues`} onClick={onClose} className="mt-1 inline-block text-xs text-blue-600 hover:underline">
+              이슈 전체 보기 (등록·해결)
+            </Link>
           </div>
           <button
             type="button"

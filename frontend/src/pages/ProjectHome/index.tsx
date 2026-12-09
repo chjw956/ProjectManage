@@ -4,6 +4,7 @@ import { useGetHome } from '@/api/generated/project'
 import { useListMilestones } from '@/api/generated/milestone'
 import { displayDDay, formatDate } from '@/lib/date'
 import type { MilestoneResponse } from '@/api/generated/model'
+import { EVENT_TYPE_LABEL } from '@/lib/constants'
 import { OpenIssuesModal } from '@/features/issue-register/OpenIssuesModal'
 
 const SIGNAL_STYLE = {
@@ -11,17 +12,6 @@ const SIGNAL_STYLE = {
   CAUTION: { dot: 'bg-orange-400',  badge: 'bg-orange-50 text-orange-700 border-orange-200', label: '주의', banner: 'bg-orange-50 border-orange-200 text-orange-800' },
   NORMAL:  { dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: '정상', banner: '' },
 } as const
-
-const EVENT_TYPE_LABEL: Record<string, string> = {
-  DECISION: '결정',
-  WEEKLY: '주간 업데이트',
-  MILESTONE: '마일스톤',
-  ISSUE: '이슈',
-  CHANGE: '변경',
-  KICKOFF: '착수',
-  MEETING: '회의',
-  SUBMIT: '제출',
-}
 
 function MilestoneItem({ milestone }: { milestone: MilestoneResponse }) {
   const isDone = milestone.status === 'DONE'
@@ -210,7 +200,10 @@ export function ProjectHome() {
 
         {/* 최근 동향 */}
         <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <h2 className="text-sm font-semibold text-slate-700 mb-1">최근 동향</h2>
+          <div className="mb-1 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-700">최근 동향</h2>
+            <Link to={`/projects/${projectId}/timeline`} className="text-xs text-blue-600 hover:underline">전체 보기</Link>
+          </div>
           {recentEvents.length === 0 ? (
             <p className="text-sm text-slate-400 py-4 text-center">아직 이벤트가 없습니다</p>
           ) : (

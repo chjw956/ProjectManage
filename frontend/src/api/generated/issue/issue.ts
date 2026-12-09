@@ -5,22 +5,29 @@
  * OpenAPI spec version: v0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  IssueCreateRequest,
   IssueResponse,
+  IssueStatusRequest,
+  IssueUpdateRequest,
   ListIssuesParams
 } from '../openAPIDefinition.schemas';
 
@@ -47,7 +54,173 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * @summary 열린 이슈 목록 조회 (CLOSED 제외)
+ * @summary 이슈 상세
+ */
+export const getIssue = (
+    projectId: number,
+    issueId: number,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<IssueResponse>(
+      {url: `/api/v1/projects/${projectId}/issues/${issueId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetIssueQueryKey = (projectId: number,
+    issueId: number,) => {
+    return [
+    `/api/v1/projects/${projectId}/issues/${issueId}`
+    ] as const;
+    }
+
+
+export const getGetIssueQueryOptions = <TData = Awaited<ReturnType<typeof getIssue>>, TError = unknown>(projectId: number,
+    issueId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIssue>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetIssueQueryKey(projectId,issueId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getIssue>>> = ({ signal }) => getIssue(projectId,issueId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined && issueId !== null && issueId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIssue>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetIssueQueryResult = NonNullable<Awaited<ReturnType<typeof getIssue>>>
+export type GetIssueQueryError = unknown
+
+
+/** @summary 이슈 상세 */
+export function useGetIssue<TData = Awaited<ReturnType<typeof getIssue>>, TError = unknown>(
+ projectId: number,
+    issueId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIssue>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIssue>>,
+          TError,
+          Awaited<ReturnType<typeof getIssue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 이슈 상세 */
+export function useGetIssue<TData = Awaited<ReturnType<typeof getIssue>>, TError = unknown>(
+ projectId: number,
+    issueId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIssue>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIssue>>,
+          TError,
+          Awaited<ReturnType<typeof getIssue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 이슈 상세 */
+export function useGetIssue<TData = Awaited<ReturnType<typeof getIssue>>, TError = unknown>(
+ projectId: number,
+    issueId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIssue>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 이슈 상세 */
+export function useGetIssue<TData = Awaited<ReturnType<typeof getIssue>>, TError = unknown>(
+ projectId: number,
+    issueId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIssue>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetIssueQueryOptions(projectId,issueId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary 이슈 수정 (담당 변경은 사유 필수, 첫 배정 제외)
+ */
+export const updateIssue = (
+    projectId: number,
+    issueId: number,
+    issueUpdateRequest: IssueUpdateRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<IssueResponse>(
+      {url: `/api/v1/projects/${projectId}/issues/${issueId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: issueUpdateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateIssueMutationKey = () => ['updateIssue'] as const;
+
+export const getUpdateIssueMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIssue>>, TError,UpdateIssueMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateIssue>>, TError,UpdateIssueMutationVariables, TContext> => {
+
+const mutationKey = getUpdateIssueMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateIssue>>, UpdateIssueMutationVariables> = (props) => {
+          const {projectId,issueId,data} = props ?? {};
+
+          return  updateIssue(projectId,issueId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateIssueMutationResult = NonNullable<Awaited<ReturnType<typeof updateIssue>>>
+    export type UpdateIssueMutationBody = IssueUpdateRequest
+    export type UpdateIssueMutationError = unknown
+    export type UpdateIssueMutationVariables = {projectId: number;issueId: number;data: IssueUpdateRequest}
+
+    /** @summary 이슈 수정 (담당 변경은 사유 필수, 첫 배정 제외) */
+export const useUpdateIssue = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIssue>>, TError,UpdateIssueMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateIssue>>,
+        TError,
+        UpdateIssueMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateIssueMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 이슈 목록 (open: 해결 전, closed: 해결됨, all)
  */
 export const listIssues = (
     projectId: number,
@@ -97,7 +270,7 @@ export type ListIssuesQueryResult = NonNullable<Awaited<ReturnType<typeof listIs
 export type ListIssuesQueryError = unknown
 
 
-/** @summary 열린 이슈 목록 조회 (CLOSED 제외) */
+/** @summary 이슈 목록 (open: 해결 전, closed: 해결됨, all) */
 export function useListIssues<TData = Awaited<ReturnType<typeof listIssues>>, TError = unknown>(
  projectId: number,
     params: undefined |  ListIssuesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIssues>>, TError, TData>> & Pick<
@@ -109,7 +282,7 @@ export function useListIssues<TData = Awaited<ReturnType<typeof listIssues>>, TE
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 열린 이슈 목록 조회 (CLOSED 제외) */
+/** @summary 이슈 목록 (open: 해결 전, closed: 해결됨, all) */
 export function useListIssues<TData = Awaited<ReturnType<typeof listIssues>>, TError = unknown>(
  projectId: number,
     params?: ListIssuesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIssues>>, TError, TData>> & Pick<
@@ -121,13 +294,13 @@ export function useListIssues<TData = Awaited<ReturnType<typeof listIssues>>, TE
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 열린 이슈 목록 조회 (CLOSED 제외) */
+/** @summary 이슈 목록 (open: 해결 전, closed: 해결됨, all) */
 export function useListIssues<TData = Awaited<ReturnType<typeof listIssues>>, TError = unknown>(
  projectId: number,
     params?: ListIssuesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIssues>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 열린 이슈 목록 조회 (CLOSED 제외) */
+/** @summary 이슈 목록 (open: 해결 전, closed: 해결됨, all) */
 export function useListIssues<TData = Awaited<ReturnType<typeof listIssues>>, TError = unknown>(
  projectId: number,
     params?: ListIssuesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIssues>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
@@ -146,3 +319,136 @@ export function useListIssues<TData = Awaited<ReturnType<typeof listIssues>>, TE
 
 
 
+/**
+ * @summary 이슈 등록 (쓰기 권한, 타임라인 ISSUE_OPENED)
+ */
+export const createIssue = (
+    projectId: number,
+    issueCreateRequest: IssueCreateRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<IssueResponse>(
+      {url: `/api/v1/projects/${projectId}/issues`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: issueCreateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateIssueMutationKey = () => ['createIssue'] as const;
+
+export const getCreateIssueMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIssue>>, TError,CreateIssueMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createIssue>>, TError,CreateIssueMutationVariables, TContext> => {
+
+const mutationKey = getCreateIssueMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createIssue>>, CreateIssueMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  createIssue(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateIssueMutationResult = NonNullable<Awaited<ReturnType<typeof createIssue>>>
+    export type CreateIssueMutationBody = IssueCreateRequest
+    export type CreateIssueMutationError = unknown
+    export type CreateIssueMutationVariables = {projectId: number;data: IssueCreateRequest}
+
+    /** @summary 이슈 등록 (쓰기 권한, 타임라인 ISSUE_OPENED) */
+export const useCreateIssue = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIssue>>, TError,CreateIssueMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createIssue>>,
+        TError,
+        CreateIssueMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateIssueMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 이슈 상태 (해결은 해결 내용 필수, 재개는 사유 필수)
+ */
+export const changeIssueStatus = (
+    projectId: number,
+    issueId: number,
+    issueStatusRequest: IssueStatusRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<IssueResponse>(
+      {url: `/api/v1/projects/${projectId}/issues/${issueId}/status`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: issueStatusRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getChangeIssueStatusMutationKey = () => ['changeIssueStatus'] as const;
+
+export const getChangeIssueStatusMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeIssueStatus>>, TError,ChangeIssueStatusMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeIssueStatus>>, TError,ChangeIssueStatusMutationVariables, TContext> => {
+
+const mutationKey = getChangeIssueStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeIssueStatus>>, ChangeIssueStatusMutationVariables> = (props) => {
+          const {projectId,issueId,data} = props ?? {};
+
+          return  changeIssueStatus(projectId,issueId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeIssueStatusMutationResult = NonNullable<Awaited<ReturnType<typeof changeIssueStatus>>>
+    export type ChangeIssueStatusMutationBody = IssueStatusRequest
+    export type ChangeIssueStatusMutationError = unknown
+    export type ChangeIssueStatusMutationVariables = {projectId: number;issueId: number;data: IssueStatusRequest}
+
+    /** @summary 이슈 상태 (해결은 해결 내용 필수, 재개는 사유 필수) */
+export const useChangeIssueStatus = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeIssueStatus>>, TError,ChangeIssueStatusMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeIssueStatus>>,
+        TError,
+        ChangeIssueStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeIssueStatusMutationOptions(options), queryClient);
+    }

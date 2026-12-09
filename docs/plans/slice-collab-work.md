@@ -2,7 +2,7 @@
 
 - 근거: [`roadmap-collab.md`](roadmap-collab.md) 4.2, 결정 [`roadmap-collab-review.md`](roadmap-collab-review.md) D-5·D-6, [`../design.md`](../design.md) 4.3~4.5·4.7·4.13~4.15
 - 적용 스킬: `feature-slice`, `history-logging`, `calc-rules`, `db-migration`
-- 상태: **2a 구현 완료 (2026-12-02)** — 결과는 §L. 2b 대기
+- 상태: **2a 구현 완료 (2026-12-02, §L), 2b 구현 완료 (2026-12-09, §M)**
 - 진행 방식: 단계마다 `./mvnw test`·`npm test` 통과 → 커밋
 
 ---
@@ -246,4 +246,33 @@ weekly_update + author_user_id, UNIQUE (project_id, week_no)
 
 ### 남은 것 (2b)
 
-이슈 등록·수정, 결정 로그, 타임라인 전체 화면, 주간 업데이트·보고서 초안·금요일 알림 (V8).
+이슈 등록·수정, 결정 로그, 타임라인 전체 화면, 주간 업데이트·보고서 초안·금요일 알림 (V8). → §M에서 완료.
+
+---
+
+## M. 2b 구현 결과 (2026-12-09)
+
+### 테스트
+
+| 구분 | 결과 |
+| --- | --- |
+| 백엔드 `./mvnw test` | **314건 통과** (신규: IssueWrite 8, DecisionService 6, TimelineService 6, WeekCalculator 7, WeeklyService 6, IssueController 보강, 마일스톤 D-day 부호 2) |
+| 프론트 `npm test` / `lint` / `typecheck` | **155건 통과** (신규: Issues, Decisions, Timeline, Weekly, WeeklyReportModal 화면 테스트) / 통과 / 통과 |
+| 로컬 실행 | 이슈·결정 로그·타임라인·주간 업데이트 화면이 시드 데이터로 표시되는 것을 확인 |
+
+### 구현 내용
+
+- 백엔드: `IssueService` 등록·수정·상태(해결 내용 필수, 재개 사유 필수), `DecisionService`(PM만, 변경 시 이전 결정 `CHANGED`·후속 연결, 폐기), `TimelineService`(기간·유형·검색·주요만·쪽), `weekly` 패키지(주차 계산 `WeekCalculator`, 주차당 1건, 보고서 초안, 금요일 15:00 `WeeklyReminderScheduler`), V8 마이그레이션.
+- 화면: 사업 메뉴 **이슈·결정 로그·타임라인·주간 업데이트**, 이슈·결정 상세의 댓글·첨부(`features/records/CollabSection`), 대시보드 헤더 **주간 보고서** 버튼(`WeeklyReportModal`).
+- API 계약: `docs/api.md` 이슈·결정 로그·타임라인·주간 업데이트 절.
+
+### 설계 대비 차이·발견
+
+- **주간 업데이트 재제출**: 처음 `WEEKLY` 이벤트는 고치지 않고, `주간 업데이트(주차) 수정: …`을 **중요도 0**으로 덧붙인다(이벤트는 수정하지 않는 원칙, 사업 홈 최근 동향에는 안 보임).
+- **주차 범위**: 제출은 이번 주·지난주만 받는다(지난 기록을 뒤늦게 만드는 것 방지).
+- **마일스톤 D-day 부호** (함께 발견·수정, 커밋 `04ff007`): 마일스톤 목록·다음 마일스톤이 `between(today, plannedDate)`로 계산해 남은 일정이 양수(빨간 `D+N`)로 나갔다. 공통 규칙(음수 = 남은 일수)에 맞췄다.
+
+### 다음
+
+- 로드맵 3단계(비용) 전에 마일스톤 `DELAYED` 저장 상태를 정리한다 (S2-6).
+- 설계서 9장 게이트: 파일럿 사업에서 업무·주간 기록이 실제로 쌓이는지 확인.

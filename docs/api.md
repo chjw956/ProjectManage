@@ -190,7 +190,7 @@ Base URL: `/api/v1`
 | `recentEvents` | array | 최근 타임라인 이벤트 (최대 5건, 최신순). **중요도 1 이상만** (업무 카드 정방향 이동 같은 잦은 기록 제외) |
 | `recentEvents[].eventId` | number | 이벤트 ID |
 | `recentEvents[].eventDate` | string (ISO date) | 이벤트 발생일 |
-| `recentEvents[].type` | string | 이벤트 유형 (`DECISION`, `WEEKLY`, `MILESTONE`, `ISSUE`, `CHANGE`, `KICKOFF`, `MEETING`, `SUBMIT`) |
+| `recentEvents[].type` | string | 이벤트 유형 (`DECISION`, `DECISION_DISCARDED`, `WEEKLY`, `ISSUE_OPENED`, `ISSUE_RESOLVED`, `SCHEDULE_CHANGED`, `MEMBER_CHANGED`, `KICKOFF` 등). 전체 목록은 타임라인 API |
 | `recentEvents[].summary` | string | 이벤트 한 줄 요약 |
 
 **오류 응답**
@@ -399,53 +399,172 @@ Base URL: `/api/v1`
 
 ## 이슈 (Issue)
 
-### GET /api/v1/projects/{projectId}/issues?status=open
-사업의 열린 이슈 목록 조회 (조회 전용). 대시보드 카드·사업 홈의 "열린 이슈" 모달에서 사용한다.
+이슈·리스크 레지스터 (설계: `docs/plans/slice-collab-work.md` §D). 조회는 조회 권한, 등록·수정·상태 변경은 **쓰기 권한(PM·참여자)**.
 
-**쿼리 파라미터**
+### GET /api/v1/projects/{projectId}/issues?status=open|closed|all
+| `status` | 내용 | 정렬 |
+|------|------|------|
+| `open` (기본) | 해결 전(OPEN, IN_PROGRESS). `openIssueCount`와 같은 기준 | 등급(HIGH → MID → LOW) → 목표일 빠른 순(미정은 뒤) → 발생일 빠른 순 |
+| `closed` | 해결됨(CLOSED) | 최근 해결 순 |
+| `all` | 둘 다 (해결 전 먼저) | 위 순서대로 |
 
-| 파라미터 | 타입 | 설명 |
-|----------|------|------|
-| `status` | `open` | `open`: CLOSED를 제외한 이슈(OPEN, IN_PROGRESS). `openIssueCount`와 같은 기준. 현재 `open`만 지원 |
+그 외 값은 `400`.
 
-**정렬**: 등급(HIGH → MID → LOW) → 목표일 빠른 순(미정은 뒤로) → 발생일 빠른 순
-
-**응답 `200 OK`**
 ```json
 [
   {
-    "issueId": 1,
-    "title": "보안 감사 요건 추가 — 개인정보 처리 방침 반영 필요",
-    "grade": "HIGH",
-    "status": "OPEN",
-    "assignee": "김민준",
-    "occurredAt": "2026-11-10",
-    "targetDate": "2026-12-15",
-    "response": "법무팀 협의 진행 중.",
-    "overdue": false
+    "issueId": 1, "title": "보안 감사 요건 추가 — 개인정보 처리 방침 반영 필요",
+    "grade": "HIGH", "status": "OPEN", "assignee": "김민준", "assigneeUserId": 1,
+    "occurredAt": "2026-11-10", "targetDate": "2026-12-15", "response": "법무팀 협의 진행 중.",
+    "overdue": false, "resolution": null, "resolvedAt": null
   }
 ]
 ```
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
-| `issueId` | number | 이슈 ID |
-| `title` | string | 이슈명 |
 | `grade` | `HIGH` \| `MID` \| `LOW` | 등급 (상·중·하) |
-| `status` | `OPEN` \| `IN_PROGRESS` | 상태 |
-| `assignee` | string \| null | 담당자 |
-| `occurredAt` | string (ISO date) | 발생일 |
-| `targetDate` | string (ISO date) \| null | 목표 해결일 |
-| `response` | string \| null | 대응 방안 |
-| `overdue` | boolean | 목표일이 오늘보다 이전이면 `true` (서버에서 계산, 목표일 미정이면 `false`) |
+| `status` | `OPEN` \| `IN_PROGRESS` \| `CLOSED` | 등록 / 대응 중 / 해결 |
+| `assignee` | string \| null | 담당자 표시 이름 (외부 인력은 이름만) |
+| `assigneeUserId` | number \| null | 담당자 사용자 ID |
+| `overdue` | boolean | **해결 전이고** 목표일이 오늘보다 이전이면 `true` (서버 계산) |
+| `resolution` / `resolvedAt` | string / date \| null | 해결 내용·해결일 |
 
-**오류 응답**
+### GET …/issues/{issueId}
+이슈 1건 (위와 같은 형식). 다른 사업의 이슈 ID는 `404`.
 
-| 코드 | 설명 |
+### POST …/issues
+`{ "title", "grade", "assigneeUserId"?, "assignee"?, "targetDate"?, "response"? }` → `201`
+
+- 발생일은 오늘. 담당자는 **그 사업의 활성 참여자만**(외부 인력은 `assignee` 이름).
+- 타임라인 `ISSUE_OPENED` (중요도 1, **상급이면 2**). 등록자·담당자는 관찰자가 되고, 담당자에게 알림 `ISSUE_ASSIGNED`.
+
+### PUT …/issues/{issueId}
+`{ "title", "grade", "targetDate", "clearTargetDate", "response", "assigneeUserId", "assignee", "reason" }` — 보내지 않은(null) 값은 유지.
+
+| 변경 | 사유 | 타임라인 |
+|------|------|------|
+| 등급·목표일 | 선택 | `ISSUE_UPDATED` (`이슈 X: 등급 중 → 상, 목표일 … → 미정`) |
+| 담당 첫 배정 (미지정 → 담당자) | 없음 | 기록 없음, 담당자 알림 |
+| 담당 변경·해제 (`assignee: ""`) | **필수** | `MEMBER_CHANGED` |
+| 제목·대응 방안 | 없음 | 기록 없음 |
+
+### PATCH …/issues/{issueId}/status
+`{ "status": "OPEN|IN_PROGRESS|CLOSED", "resolution"?, "reason"? }`
+
+| 이동 | 필수 | 타임라인 |
+|------|------|------|
+| → `CLOSED` (해결) | **`resolution`** (해결 내용) | `ISSUE_RESOLVED` (사유 칸 = 해결 내용, 상급이면 중요도 2). 해결일 = 오늘 |
+| `CLOSED` → 다시 열기 | **`reason`** | `ISSUE_REOPENED`. 해결일 비움 |
+| `OPEN` ↔ `IN_PROGRESS` | 없음 | 기록 없음 |
+
+**`400`**: 필수값 누락, 참여자가 아닌 담당자 · **`403`**: 쓰기 권한 없음 · **`404`**: 사업·이슈 없음
+
+---
+
+## 결정 로그 (Decision)
+
+설계: `slice-collab-work.md` §E. 조회는 조회 권한, **등록·변경·폐기는 활성 PM만**(PMO 제외). 결정은 고치지 않는다.
+
+| API | 내용 |
 |------|------|
-| `400 Bad Request` | 지원하지 않는 `status` 값 |
-| `403 Forbidden` | 사업 조회 권한 없음 |
-| `404 Not Found` | 존재하지 않는 사업 ID |
+| `GET /api/v1/projects/{projectId}/decisions?validOnly=false` | 최신순(결정 일자 → ID). `validOnly=true`면 유효만 |
+| `GET …/decisions/{decisionId}` | 1건 (이전·후속 결정 포함) |
+| `POST …/decisions` | 등록. `201` |
+| `POST …/decisions/{decisionId}/discard` `{ "reason" }` | 폐기 (사유 필수). 유효한 결정만 |
+
+**등록 요청**
+
+| 필드 | 필수 | 설명 |
+|------|------|------|
+| `content` | ✓ | 결정 내용 |
+| `reason` | ✓ | 선택 이유 (원칙 "결정은 이유와 함께") |
+| `decisionDate` | | 미지정이면 오늘 |
+| `background`, `alternatives`, `impact` | | 배경, 검토한 대안, 영향 범위 |
+| `deciderUserId` | | 결정자 (그 사업 활성 참여자). 미지정이면 등록한 PM |
+| `replacesDecisionId` | | **변경**: 이 유효 결정을 `CHANGED`로 바꾸고 새 결정을 후속으로 잇는다 |
+
+- 등록 → 타임라인 `DECISION` (중요도 2, 이벤트 날짜 = 결정 일자, 사유 = 선택 이유). `eventId`로 1:1 연결. 변경이면 요약이 `결정 변경: …`이고 변경 전·후 내용이 남는다.
+- 폐기 → `DECISION_DISCARDED` (사유 필수).
+- 근거 문서는 공통 첨부(`targetType=DECISION`), 의견은 공통 댓글.
+
+```json
+{
+  "decisionId": 2, "decisionDate": "2026-11-20", "content": "가상 솔루션 B로 변경",
+  "background": "…", "alternatives": "…", "reason": "응답 속도 기준 충족", "impact": null,
+  "decider": "김민준", "deciderUserId": 1, "status": "VALID", "discardedReason": null,
+  "predecessor": { "decisionId": 1, "decisionDate": "2026-02-28", "content": "가상 솔루션 A 채택", "status": "CHANGED" },
+  "successor": null, "eventId": 31
+}
+```
+
+`status`: `VALID`(유효), `CHANGED`(변경됨 — `successor`가 있음), `DISCARDED`(폐기).
+**`400`**: 내용·이유 누락, 유효하지 않은 결정의 변경·폐기, 참여자가 아닌 결정자 · **`403`**: 활성 PM 아님
+
+---
+
+## 타임라인 (Timeline)
+
+### GET /api/v1/projects/{projectId}/timeline
+설계: `slice-collab-work.md` §F. 조회 권한. 최신순(날짜 → ID).
+
+| 파라미터 | 설명 |
+|------|------|
+| `from`, `to` | 기간 (ISO date, 포함). `to < from`이면 `400` |
+| `types` | 유형 여러 개, **키 반복** (`types=DECISION&types=ISSUE_OPENED`) |
+| `q` | 요약·사유 검색 (대소문자 무시, `%`·`_`는 글자 그대로) |
+| `major` | `true`면 중요도 2(주요 사건)만 |
+| `page`, `size` | 0부터, 기본 50건, 최대 200건 |
+
+```json
+{
+  "items": [
+    { "eventId": 31, "eventDate": "2026-11-20", "type": "DECISION", "summary": "결정 변경: 가상 솔루션 B로 변경",
+      "author": "김민준", "source": "MANUAL", "importance": 2, "reason": "응답 속도 기준 충족",
+      "beforeState": "{\"decision\": \"가상 솔루션 A 채택\"}", "afterState": "{\"decision\": \"가상 솔루션 B로 변경\"}",
+      "refType": "DECISION", "refEntityId": 2,
+      "documents": [ { "documentId": 5, "title": "가상 성능 검토서", "source": "URL", "location": "https://…" } ] }
+  ],
+  "total": 42, "page": 0, "size": 50
+}
+```
+
+- `importance`: 0 잦은 진행(카드 정방향 이동) / 1 일반 변경 / 2 주요 사건(착수·결정·주간 업데이트·상급 이슈)
+- `beforeState`·`afterState`: 변경 전·후 JSON 문자열 (없으면 null)
+- `documents`: 이벤트에 직접 연결된 문서 + 관련 결정·이슈에 첨부된 문서
+
+---
+
+## 주간 업데이트 (Weekly)
+
+설계: `slice-collab-work.md` §G. 주차는 ISO 주차(`2026-W49`, 월요일 시작).
+
+### GET /api/v1/projects/{projectId}/weekly
+조회 권한. `{ currentWeek, currentWeekStart, current, history }` — `current`는 이번 주 업데이트(없으면 null), `history`는 최근 12주(최신순, 이번 주 포함).
+
+### PUT /api/v1/projects/{projectId}/weekly
+쓰기 권한. `{ "week"?, "doneText", "todoText", "issuesText", "statusChange" }`
+
+- **사업·주차당 1건.** 같은 주에 다시 내면 내용을 고친다. `week` 미지정이면 이번 주, **이번 주·지난주만** 받는다.
+- 한 일·할 일 중 하나는 필수. `statusChange`는 최대 200자.
+- 처음 제출 → 타임라인 `WEEKLY` (중요도 2, `주간 업데이트(2026-W49): 한 일 첫 줄`). 다시 내면 처음 이벤트는 그대로 두고 `주간 업데이트(2026-W49) 수정: …`을 **중요도 0**으로 덧붙인다(이벤트는 고치지 않는다, 사업 홈에는 안 보임).
+
+```json
+{ "updateId": 7, "week": "2026-W49", "weekStart": "2026-11-30", "doneText": "- …", "todoText": "- …",
+  "issuesText": null, "statusChange": null, "authorName": "김민준",
+  "submittedAt": "2026-12-04T15:10:00+09:00", "updatedAt": "2026-12-04T15:10:00+09:00" }
+```
+
+### GET /api/v1/weekly-report?week=
+팀 주간 보고서 초안. 재직 사용자. **요청자가 조회할 수 있는 사업**(참여, 소관 팀장, PMO는 일반 사업)이면서 그 주에 진행 중인 사업만 모은다. AI 요약 없이 정리만 한다.
+
+```json
+{ "week": "2026-W49", "weekStart": "2026-11-30", "submittedCount": 3,
+  "missingProjects": ["가상 조용한 사업"], "markdown": "# 주간 보고 2026-W49 (11/30 ~ 12/04)\n\n작성 3건 / 대상 4건\n…" }
+```
+
+- PMO가 비참여 사업의 업데이트를 읽으면 사업별로 감사 로그에 남는다.
+- **미작성 알림**: 매주 금요일 15:00(`weekly.reminder.cron`), 그 주 업데이트가 없는 진행 중 사업의 활성 PM에게 `WEEKLY_REMINDER`. `weekly.reminder.enabled=false`면 끈다.
 
 ---
 
@@ -507,6 +626,8 @@ Base URL: `/api/v1`
 | `ACCESS_DECIDED` | 열람 요청 승인·거절, 권한 회수 (받는 사람: 요청한 PMO) |
 | `MENTIONED` | 댓글에서 언급됨 |
 | `COMMENT_ADDED` | 관찰 중인 업무·이슈·결정에 새 댓글 |
+| `ISSUE_ASSIGNED` | 이슈 담당자로 지정됨 |
+| `WEEKLY_REMINDER` | 금요일 15:00, 이번 주 주간 업데이트 미작성 (받는 사람: 사업 활성 PM) |
 
 ### PATCH /api/v1/notifications/{notificationId}/read
 읽음 처리. **응답 `204`** · **`404`**: 없는 알림 또는 다른 사람의 알림
