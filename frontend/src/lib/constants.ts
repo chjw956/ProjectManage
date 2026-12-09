@@ -86,6 +86,7 @@ export const EVENT_TYPE_LABEL: Record<string, string> = {
   ISSUE_REOPENED: '이슈 재개',
   CHANGE: '변경',
   KICKOFF: '착수',
+  START: '착수',
   MEETING: '회의',
   SUBMIT: '제출',
   SCHEDULE_CHANGED: '일정 변경',
@@ -104,7 +105,7 @@ export const EVENT_TYPE_GROUPS: { key: string; label: string; types: string[] }[
   { key: 'schedule', label: '일정', types: ['SCHEDULE_CHANGED', 'ACTUAL_DATE_CHANGED', 'MILESTONE', 'MILESTONE_DELETED'] },
   { key: 'member', label: '사람', types: ['MEMBER_CHANGED'] },
   { key: 'work', label: '업무', types: ['STATUS_CHANGED', 'PROGRESS_UPDATED', 'TASK_DELETED'] },
-  { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'KICKOFF', 'SUBMIT', 'CHANGE'] },
+  { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'KICKOFF', 'START', 'SUBMIT', 'CHANGE'] },
 ]
 
 export const ISSUE_GRADE_LABEL: Record<string, string> = { HIGH: '상', MID: '중', LOW: '하' }

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useListTimeline } from '@/api/generated/timeline/timeline'
 import type { TimelineItem } from '@/api/generated/model'
-import { inputClass } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 import { EVENT_TYPE_GROUPS, EVENT_TYPE_LABEL } from '@/lib/constants'
 import { formatDate } from '@/lib/date'
@@ -62,6 +61,10 @@ function EventRow({ e }: { e: TimelineItem }) {
     </li>
   )
 }
+
+/** 필터 줄 입력: 공용 inputClass는 block w-full이라 한 줄에 놓이지 않는다 */
+const filterInputClass =
+  'rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none'
 
 /** 히스토리 타임라인 (design 4.3, slice-collab-work §F). 필터는 URL에 둔다 */
 export function TimelinePage() {
@@ -133,11 +136,11 @@ export function TimelinePage() {
           })}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <input aria-label="시작일" type="date" value={from} onChange={(e) => set({ from: e.target.value || null })} className={`${inputClass} mt-0 w-36 py-1`} />
+          <input aria-label="시작일" type="date" value={from} onChange={(e) => set({ from: e.target.value || null })} className={`${filterInputClass} w-36`} />
           <span className="text-slate-400">~</span>
-          <input aria-label="종료일" type="date" value={to} onChange={(e) => set({ to: e.target.value || null })} className={`${inputClass} mt-0 w-36 py-1`} />
+          <input aria-label="종료일" type="date" value={to} onChange={(e) => set({ to: e.target.value || null })} className={`${filterInputClass} w-36`} />
           <input aria-label="키워드 검색" placeholder="요약·사유 검색" value={qInput} onChange={(e) => setQInput(e.target.value)}
-            className={`${inputClass} mt-0 w-44 py-1`} />
+            className={`${filterInputClass} w-44`} />
         </div>
       </div>
 
