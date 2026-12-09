@@ -96,7 +96,7 @@ public class ProjectController {
             new ProjectHomeResponse.NextMilestoneInfo(
                 d.nextMilestone().getName(),
                 d.nextMilestone().getPlannedDate(),
-                ChronoUnit.DAYS.between(today, d.nextMilestone().getPlannedDate())
+                ChronoUnit.DAYS.between(d.nextMilestone().getPlannedDate(), today)
             );
 
         List<ProjectHomeResponse.RecentEventInfo> recentEvents = d.recentEvents().stream()
@@ -128,7 +128,7 @@ public class ProjectController {
         return new ProjectSummaryResponse.NextMilestoneInfo(
             m.getName(),
             m.getPlannedDate(),
-            ChronoUnit.DAYS.between(today, m.getPlannedDate())
+            ChronoUnit.DAYS.between(m.getPlannedDate(), today)
         );
     }
 }

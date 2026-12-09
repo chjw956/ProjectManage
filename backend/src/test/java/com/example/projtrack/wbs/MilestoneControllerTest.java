@@ -58,7 +58,7 @@ class MilestoneControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].milestoneId").value(1))
             .andExpect(jsonPath("$[0].name").value("1차 중간 보고"))
-            .andExpect(jsonPath("$[0].dDay").value(102));  // 2026-11-19 → 2027-03-01 = 102일
+            .andExpect(jsonPath("$[0].dDay").value(-102));  // 2026-11-19 → 2027-03-01: 102일 남음 = -102
     }
 
     @Test

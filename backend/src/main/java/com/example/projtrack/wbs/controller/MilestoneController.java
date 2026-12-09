@@ -68,7 +68,7 @@ public class MilestoneController {
 
     private MilestoneResponse toResponse(Milestone m, LocalDate today) {
         long dDay = m.getPlannedDate() != null
-            ? ChronoUnit.DAYS.between(today, m.getPlannedDate())
+            ? ChronoUnit.DAYS.between(m.getPlannedDate(), today)
             : 0L;
         return new MilestoneResponse(
             m.getMilestoneId(),
