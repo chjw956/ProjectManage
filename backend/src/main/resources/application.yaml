@@ -36,12 +36,37 @@ onlyoffice:
 local:
   dev-user: kminj
 
-# e-HR 연동 (docs/plans/slice-auth-ehr.md §4). 실제 구현 전까지 기본은 꺼 둔다.
+# e-HR 연동 (docs/plans/slice-auth-ehr.md §4, slice-ehr-db.md §3). 기본은 꺼 둔다.
 ehr:
-  client: none            # none | fake
+  client: none            # none | fake | db
   sync:
     enabled: false
     cron: "0 0 2 * * *"
     abort-if-shrink-ratio: 0.3
     abort-if-revoke-over: 10
     abort-if-revoke-ratio: 0.03
+  # client=db: 사내 e-HR(hub-portal, MariaDB) 조회 전용. 접속 정보는 환경변수로만 받는다 (커밋 금지)
+  db:
+    url: ${EHR_DB_URL:}          # jdbc:mariadb://<사내 호스트>:3306/hub-portal?characterEncoding=utf8mb4
+    username: ${EHR_DB_USER:}
+    password: ${EHR_DB_PASSWORD:}
+    connect-timeout-ms: 5000
+    query-timeout-sec: 60
+    # 별칭이 계약이다 (JdbcEhrClient). 비밀번호 해시·연락처·생년월일·성별은 가져오지 않는다
+    employee-query: |
+      SELECT u.emp_no, u.login_id, u.user_name AS name, u.email,
+             u.dept_cd AS dept_code, d.dept_name,
+             s.code_name AS rank_name, u.job_cd AS position_code,
+             CASE WHEN u.job_cd IN ('33','38') THEN 'Y' ELSE 'N' END AS dept_head,
+             u.retire_flag AS status_code
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON d.dept_cd = u.dept_cd
+        LEFT JOIN sys_code_mst s ON s.code_grp_cd = 'SPOT_CD' AND s.code = u.spot_cd
+    dept-query: |
+      SELECT dept_cd AS dept_code, dept_name, NULLIF(up_dept_cd, '') AS parent_dept_code,
+             CASE WHEN use_flag = 'Y' THEN 1 ELSE 0 END AS active
+        FROM sys_dept
+  mapping:
+    status:                   # retire_flag. 휴직(LEAVE)은 구분할 값이 없어 나중에 처리 (E-9)
+      "N": ACTIVE
+      "Y": RETIRED

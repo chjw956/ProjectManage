@@ -210,10 +210,11 @@ IT에 추가로 받을 것 (조사 노트 §5): 읽기 전용 계정, 접속 호
 | 단계 | 내용 | 완료 기준 |
 | --- | --- | --- |
 | 0 | 접속 준비·스키마 조사(§7), 조회 SQL·매핑 초안 | 조사 노트, dry-run 가능한 설정 |
-| 1 | 의존성(E-1), `EhrProperties.db/mapping`, `StatusCodeMapper`, `JdbcEhrClient` + 테스트 | `JdbcEhrClientTest` 통과 |
+| 1 ✅ | 의존성(E-1), `EhrProperties.db/mapping`, `StatusCodeMapper`, `JdbcEhrClient` + 테스트 | `JdbcEhrClientTest` 통과 |
 | 2 | V9(스테이징·dry_run), 동기화에 스테이징·코드 검증·dry-run·보관 정리, 관리자 API `?dryRun=true` | `EhrSyncServiceTest` 확장 통과 |
 | 3 | `docs/api.md`(관리자 API `dryRun`), `features.md` 8장, `design.md` 8장, `backend/CLAUDE.md`(e-HR 설정) | 문서 갱신, 전체 테스트·lint·typecheck |
 | 4 | 운영 전환 절차(§6) | dry-run 결과 확인 후 반영 |
 
+- **1단계 완료 (2026-12-10)**: `mariadb-java-client`·`testcontainers-mariadb`, `EhrProperties.db/mapping`, `StatusCodeMapper`, `JdbcEhrClient`(`ehr.client=db`). 조회 SQL·재직상태 매핑은 `application.yaml`에 조사 노트 초안대로 넣었다. 모르는 재직 코드는 지금은 조회 실패(`FAILED`)로 처리하고, 2단계에서 스테이징 검증(`ABORTED`)으로 옮긴다. 테스트: `StatusCodeMapperTest` 6건, `JdbcEhrClientTest` 10건, 백엔드 전체 330건 통과
 - 0단계는 IT 회신이 필요하다. 1~2단계는 **Testcontainers MariaDB에 가상 e-HR 스키마**를 만들어 먼저 개발하고, 조사 결과가 나오면 SQL·매핑만 바꾼다.
 - 화면은 이번 범위 밖이다(동기화 이력·역할 지정 화면은 5단계 관리자 콘솔).

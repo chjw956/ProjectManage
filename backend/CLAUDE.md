@@ -66,6 +66,7 @@ com.example.projtrack
 - local 프로필에서는 `X-Dev-User` 헤더로 시드 사용자(kminj·parkth·choisj·jungha·hanyr·lseoy)를 바꿔 권한을 확인한다. 다른 프로필에서는 무시된다
 - Testcontainers는 **2.x**를 쓴다. Docker Desktop 29는 Docker API 1.44 이상만 허용하므로 1.x로 내리지 않는다.
   - artifactId: `testcontainers-junit-jupiter`, `testcontainers-postgresql` (1.x의 `junit-jupiter`, `postgresql`과 다름)
+  - e-HR DB 조회 테스트(`JdbcEhrClientTest`)는 `testcontainers-mariadb`의 `org.testcontainers.mariadb.MariaDBContainer`로 가상 e-HR 스키마를 만든다
   - Spring Boot BOM이 1.x를 관리하므로 `pom.xml` `<properties>`에 `testcontainers.version`을 2.x 최신으로 명시한다.
 
 ## 명령어
