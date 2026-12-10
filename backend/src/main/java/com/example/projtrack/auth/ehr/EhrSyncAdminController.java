@@ -15,10 +15,11 @@ public class EhrSyncAdminController {
 
     private final EhrSyncAdminService service;
 
-    @Operation(summary = "e-HR 동기화 즉시 실행")
+    @Operation(summary = "e-HR 동기화 즉시 실행",
+        description = "dryRun=true면 반영하지 않고 예정 건수(생성·갱신·회수·부서 이동)만 계산한다")
     @PostMapping
-    public EhrSyncRunResponse run() {
-        return service.runNow();
+    public EhrSyncRunResponse run(@RequestParam(defaultValue = "false") boolean dryRun) {
+        return service.runNow(dryRun);
     }
 
     @Operation(summary = "최근 동기화 이력 20건")

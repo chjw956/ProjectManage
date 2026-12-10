@@ -118,7 +118,7 @@ ehr:
 ehr_stg_dept     (run_id FK, dept_code, dept_name, parent_dept_code, active)
 ehr_stg_employee (run_id FK, emp_no, login_id, name, email, dept_code, dept_name,
                   rank_name, position_code, dept_head, status_code, mapped_status)
-ehr_sync_run + dry_run BOOLEAN, planned JSONB   -- dry-run 예정 건수
+ehr_sync_run + dry_run BOOLEAN   -- dry-run이면 기존 건수 칸(created·updated·revoked·dept_changed)이 예정 건수
 ```
 
 - 원본 코드(`status_code`)와 변환 값(`mapped_status`)을 함께 남겨 매핑 오류를 추적한다.
@@ -211,10 +211,11 @@ IT에 추가로 받을 것 (조사 노트 §5): 읽기 전용 계정, 접속 호
 | --- | --- | --- |
 | 0 | 접속 준비·스키마 조사(§7), 조회 SQL·매핑 초안 | 조사 노트, dry-run 가능한 설정 |
 | 1 ✅ | 의존성(E-1), `EhrProperties.db/mapping`, `StatusCodeMapper`, `JdbcEhrClient` + 테스트 | `JdbcEhrClientTest` 통과 |
-| 2 | V9(스테이징·dry_run), 동기화에 스테이징·코드 검증·dry-run·보관 정리, 관리자 API `?dryRun=true` | `EhrSyncServiceTest` 확장 통과 |
+| 2 ✅ | V9(스테이징·dry_run), 동기화에 스테이징·코드 검증·dry-run·보관 정리, 관리자 API `?dryRun=true` | `EhrSyncServiceTest` 확장 통과 |
 | 3 | `docs/api.md`(관리자 API `dryRun`), `features.md` 8장, `design.md` 8장, `backend/CLAUDE.md`(e-HR 설정) | 문서 갱신, 전체 테스트·lint·typecheck |
 | 4 | 운영 전환 절차(§6) | dry-run 결과 확인 후 반영 |
 
 - **1단계 완료 (2026-12-10)**: `mariadb-java-client`·`testcontainers-mariadb`, `EhrProperties.db/mapping`, `StatusCodeMapper`, `JdbcEhrClient`(`ehr.client=db`). 조회 SQL·재직상태 매핑은 `application.yaml`에 조사 노트 초안대로 넣었다. 모르는 재직 코드는 지금은 조회 실패(`FAILED`)로 처리하고, 2단계에서 스테이징 검증(`ABORTED`)으로 옮긴다. 테스트: `StatusCodeMapperTest` 6건, `JdbcEhrClientTest` 10건, 백엔드 전체 330건 통과
+- **2단계 완료 (2026-12-10)**: V9(`ehr_stg_dept`·`ehr_stg_employee`, `ehr_sync_run.dry_run`), `EhrStagingStore`, 동기화에 스테이징 → 검증 → dry-run → 보관 정리. 모르는 재직 코드는 클라이언트가 원본 코드와 `status=null`로 넘기고 동기화가 `ABORTED`로 멈춘다. 필수값(사번·이름·부서코드)이 빈 행은 `max(abort-if-invalid-over 5, 전체×1%)` 이하면 건너뛰고 넘으면 중단, 사번 중복은 중단. 예정 건수는 별도 JSONB 대신 기존 건수 칸을 쓴다. 관리자 API `?dryRun=true`. 테스트: `EhrSyncServiceTest` 8건 추가(35건), 백엔드 전체 338건 통과
 - 0단계는 IT 회신이 필요하다. 1~2단계는 **Testcontainers MariaDB에 가상 e-HR 스키마**를 만들어 먼저 개발하고, 조사 결과가 나오면 SQL·매핑만 바꾼다.
 - 화면은 이번 범위 밖이다(동기화 이력·역할 지정 화면은 5단계 관리자 콘솔).

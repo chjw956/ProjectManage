@@ -45,6 +45,10 @@ ehr:
     abort-if-shrink-ratio: 0.3
     abort-if-revoke-over: 10
     abort-if-revoke-ratio: 0.03
+    abort-if-invalid-over: 5       # 필수값(사번·이름·부서코드)이 빈 행: max(over, 전체×ratio) 이하면 그 행만 건너뜀
+    abort-if-invalid-ratio: 0.01
+  staging:
+    keep-runs: 7                  # e-HR 원본(스테이징)을 남길 최근 회차 수
   # client=db: 사내 e-HR(hub-portal, MariaDB) 조회 전용. 접속 정보는 환경변수로만 받는다 (커밋 금지)
   db:
     url: ${EHR_DB_URL:}          # jdbc:mariadb://<사내 호스트>:3306/hub-portal?characterEncoding=utf8mb4

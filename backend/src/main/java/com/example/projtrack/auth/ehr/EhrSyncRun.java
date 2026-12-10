@@ -30,6 +30,10 @@ public class EhrSyncRun extends AuditableEntity {
     @Column(nullable = false)
     private String status;
 
+    /** true면 반영하지 않고 예정 건수만 계산한 회차. 건수 칸 = 예정 건수 */
+    @Column(name = "dry_run", nullable = false)
+    private boolean dryRun;
+
     @Column(name = "fetched_count")
     private Integer fetchedCount;
 

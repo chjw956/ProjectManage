@@ -17,7 +17,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * e-HR DB(사내망 MariaDB)를 조회 전용으로 읽는다 ({@code ehr.client=db}, docs/plans/slice-ehr-db.md §3).
@@ -32,7 +31,8 @@ import java.util.TreeSet;
  * <p>e-HR DataSource는 스프링 빈으로 등록하지 않는다(등록하면 기본 PostgreSQL 자동 설정이 꺼진다).
  * 처음 조회할 때 작은 읽기 전용 풀을 만들고, 앱 종료 시 닫는다. 동기화 배치에서만 호출된다.</p>
  *
- * <p>재직상태 코드가 매핑에 없으면 예외를 던져 회차를 실패시킨다(결정 E-6). 짐작해서 권한을 회수하지 않는다.</p>
+ * <p>재직상태 코드가 매핑에 없으면 {@code status = null}로 넘기고, 동기화가 회차를 중단한다(결정 E-6).
+ * 짐작해서 권한을 회수하지 않는다. 원본 코드는 {@code statusCode}로 함께 넘겨 스테이징에 남긴다.</p>
  */
 @Slf4j
 @Component
@@ -58,14 +58,9 @@ public class JdbcEhrClient implements EhrClient {
             throw new EhrDataException("재직상태 매핑이 없습니다 (ehr.mapping.status)");
         }
         List<EhrEmployee> result = new ArrayList<>();
-        Set<String> unknownCodes = new TreeSet<>();
         query(db.employeeQuery(), "ehr.db.employee-query", EMPLOYEE_REQUIRED, (rs, cols) -> {
             String rawStatus = text(rs, "status_code");
             EmploymentStatus status = statusMapper.map(rawStatus).orElse(null);
-            if (status == null) {
-                unknownCodes.add(rawStatus == null ? "(빈 값)" : rawStatus.strip());
-                return;
-            }
             result.add(new EhrEmployee(
                 text(rs, "emp_no"),
                 optText(rs, cols, "login_id"),
@@ -76,12 +71,9 @@ public class JdbcEhrClient implements EhrClient {
                 optText(rs, cols, "rank_name"),
                 optText(rs, cols, "position_code"),
                 flag(optText(rs, cols, "dept_head"), false),
+                rawStatus,
                 status));
         });
-        if (!unknownCodes.isEmpty()) {
-            throw new EhrDataException("매핑에 없는 재직상태 코드: " + String.join(", ", unknownCodes)
-                + " (ehr.mapping.status에 추가한 뒤 다시 실행)");
-        }
         return result;
     }
 

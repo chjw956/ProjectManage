@@ -26,11 +26,14 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * e-HR → 로컬 app_user 동기화 (docs/plans/slice-auth-ehr.md §4.3~4.5).
+ * e-HR → 로컬 app_user 동기화 (docs/plans/slice-auth-ehr.md §4.3~4.5, slice-ehr-db.md §2).
+ *
+ * <p>순서: 조회 → 스테이징(원본 그대로) → 검증 → 안전장치 → (dry-run이면 예정 건수만) → 반영 → 스테이징 정리</p>
  *
  * <ul>
  *   <li>조회 실패 → FAILED, DB 변경 없음. 플랫폼은 마지막 동기화 값으로 계속 동작한다</li>
- *   <li>안전장치(빈 목록, 건수 급감, 대량 회수) → ABORTED, DB 변경 없음</li>
+ *   <li>검증(모르는 재직 코드, 사번 중복, 필수값 누락 과다)·안전장치(빈 목록, 건수 급감, 대량 회수) → ABORTED, DB 변경 없음</li>
+ *   <li>dry-run → 사용자·부서·참여·알림·타임라인을 바꾸지 않고 예정 건수만 기록</li>
  *   <li>사용자마다 별도 트랜잭션: 한 명이 실패해도 나머지는 반영한다</li>
  *   <li>퇴사·휴직 → 활성 참여 left_at = 오늘 + 사업마다 MEMBER_CHANGED(AUTO). 행은 지우지 않는다</li>
  *   <li>부서 이동 → 권한 유지, 참여 사업 PM에게 알림</li>
@@ -52,6 +55,7 @@ public class EhrSyncService {
     private final ProjectMemberRepository memberRepo;
     private final EhrSyncRunRepository runRepo;
     private final EhrChangeLogRepository changeLogRepo;
+    private final EhrStagingStore stagingStore;
     private final HistoryRecorder historyRecorder;
     private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
@@ -61,7 +65,8 @@ public class EhrSyncService {
     public EhrSyncService(ObjectProvider<EhrClient> clientProvider, EhrProperties props,
                           AppUserRepository userRepo, AppUserRoleRepository roleRepo, DeptRepository deptRepo,
                           ProjectMemberRepository memberRepo, EhrSyncRunRepository runRepo,
-                          EhrChangeLogRepository changeLogRepo, HistoryRecorder historyRecorder,
+                          EhrChangeLogRepository changeLogRepo, EhrStagingStore stagingStore,
+                          HistoryRecorder historyRecorder,
                           NotificationService notificationService, ObjectMapper objectMapper, Clock clock,
                           PlatformTransactionManager txManager) {
         this.clientProvider = clientProvider;
@@ -72,6 +77,7 @@ public class EhrSyncService {
         this.memberRepo = memberRepo;
         this.runRepo = runRepo;
         this.changeLogRepo = changeLogRepo;
+        this.stagingStore = stagingStore;
         this.historyRecorder = historyRecorder;
         this.notificationService = notificationService;
         this.objectMapper = objectMapper;
@@ -82,7 +88,16 @@ public class EhrSyncService {
 
     // =========================================================================
 
+    /** 실제 반영 (매일 배치·관리자 실행). */
     public EhrSyncRunResponse sync() {
+        return sync(false);
+    }
+
+    /**
+     * @param dryRun true면 조회·스테이징·검증·안전장치까지만 하고, 반영 대신 예정 건수만 계산한다.
+     *               사용자·부서·참여·알림·타임라인은 바뀌지 않는다 (slice-ehr-db.md §2, §6)
+     */
+    public EhrSyncRunResponse sync(boolean dryRun) {
         OffsetDateTime now = OffsetDateTime.now(clock);
 
         // 0. RUNNING 등록. DB 부분 유일 인덱스(V5)가 동시 실행을 막는다
@@ -93,6 +108,7 @@ public class EhrSyncService {
                 EhrSyncRun r = new EhrSyncRun();
                 r.setStartedAt(now);
                 r.setStatus("RUNNING");
+                r.setDryRun(dryRun);
                 return runRepo.saveAndFlush(r).getRunId();
             });
         } catch (DataIntegrityViolationException e) {
@@ -106,10 +122,22 @@ public class EhrSyncService {
 
         // 이후 어떤 예외가 나도 RUNNING으로 남기지 않는다 (남으면 6시간 동안 동기화가 막힌다)
         try {
-            return run(runId);
+            return run(runId, dryRun);
         } catch (RuntimeException e) {
             log.error("e-HR 동기화 중 오류", e);
             return finish(runId, "FAILED", null, "동기화 중 오류: " + e.getMessage());
+        } finally {
+            purgeStaging();
+        }
+    }
+
+    /** 보관 회차를 넘긴 스테이징 삭제. 실패해도 동기화 결과에는 영향이 없다. */
+    private void purgeStaging() {
+        try {
+            int removed = tx.execute(s -> stagingStore.purgeOlderThan(props.staging().keepRuns()));
+            if (removed > 0) log.info("e-HR 스테이징 정리: {}행", removed);
+        } catch (RuntimeException e) {
+            log.warn("e-HR 스테이징 정리 실패", e);
         }
     }
 
@@ -123,33 +151,59 @@ public class EhrSyncService {
         }
     }
 
-    private EhrSyncRunResponse run(Long runId) {
+    private EhrSyncRunResponse run(Long runId, boolean dryRun) {
         // 1. 조회 — 실패해도 DB는 그대로
-        List<EhrEmployee> employees;
+        List<EhrEmployee> fetched;
         List<EhrDept> depts;
         try {
             EhrClient client = clientProvider.getIfAvailable();
             if (client == null) {
                 throw new IllegalStateException("e-HR 연동이 설정되지 않았습니다 (ehr.client)");
             }
-            employees = client.fetchAllEmployees();
+            fetched = client.fetchAllEmployees();
             depts = client.fetchAllDepts();
         } catch (RuntimeException e) {
             log.error("e-HR 조회 실패", e);
             return finish(runId, "FAILED", null, "e-HR 조회 실패: " + e.getMessage());
         }
 
-        // 2. 안전장치
+        // 2. 스테이징: 받은 값 그대로 남긴다 (검증에 걸려도 무엇이 왔는지 볼 수 있게)
+        tx.executeWithoutResult(s -> stagingStore.save(runId,
+            runRepo.findById(runId).map(EhrSyncRun::getCreatedBy).orElse("system"), fetched, depts));
+
+        // 3. 검증: 모르는 재직 코드·사번 중복·필수값 누락
+        Validation v = validate(fetched);
+        if (v.abortReason() != null) {
+            log.warn("e-HR 동기화 중단(검증): {}", v.abortReason());
+            return finish(runId, "ABORTED", counts(fetched.size()), v.abortReason());
+        }
+        List<EhrEmployee> employees = v.valid();
+
+        // 4. 안전장치
         String abortReason = tx.execute(s -> checkGuards(employees));
         if (abortReason != null) {
             log.warn("e-HR 동기화 중단: {}", abortReason);
-            return finish(runId, "ABORTED", counts(employees.size()), abortReason);
+            return finish(runId, "ABORTED", counts(fetched.size()), abortReason);
         }
 
-        // 3. 반영
+        // 5. dry-run: 반영하지 않고 예정 건수만
+        if (dryRun) {
+            Counts planned = counts(fetched.size());
+            long unmatched = runReadOnly(() -> {
+                employees.forEach(e -> planned.add(plan(e)));
+                return countUnmatched(employees);
+            });
+            List<String> msg = new ArrayList<>();
+            msg.add("dry-run: 반영하지 않음 (건수는 예정)");
+            if (v.skipped() > 0) msg.add("필수값 누락 " + v.skipped() + "명 제외");
+            if (unmatched > 0) msg.add("미매칭 " + unmatched + "명");
+            return finish(runId, "SUCCESS", planned, String.join(", ", msg));
+        }
+
+        // 6. 반영
         tx.executeWithoutResult(s -> upsertDepts(depts));
 
-        Counts c = counts(employees.size());
+        Counts c = counts(fetched.size());
         LocalDate today = LocalDate.now(clock);
         for (EhrEmployee e : employees) {
             try {
@@ -163,6 +217,7 @@ public class EhrSyncService {
 
         long unmatched = tx.execute(s -> countUnmatched(employees));
         List<String> msg = new ArrayList<>();
+        if (v.skipped() > 0) msg.add("필수값 누락 " + v.skipped() + "명 제외");
         if (unmatched > 0) msg.add("미매칭 " + unmatched + "명");
         if (c.failed > 0) msg.add("반영 실패 " + c.failed + "명");
         return finish(runId, "SUCCESS", c, msg.isEmpty() ? null : String.join(", ", msg));
@@ -171,6 +226,59 @@ public class EhrSyncService {
     // =========================================================================
     // 안전장치
     // =========================================================================
+
+    /**
+     * @param valid       반영할 행 (필수값이 빈 행은 뺐다)
+     * @param skipped     필수값이 비어 건너뛴 행 수
+     * @param abortReason 있으면 회차 전체 중단
+     */
+    private record Validation(List<EhrEmployee> valid, int skipped, String abortReason) {
+        static Validation abort(String reason) {
+            return new Validation(List.of(), 0, reason);
+        }
+    }
+
+    /**
+     * 반영 전에 데이터 자체를 본다 (slice-ehr-db.md §2-4).
+     * <ul>
+     *   <li>매핑에 없는 재직상태 코드 → 중단 (결정 E-6: 잘못 회수하는 것보다 하루 늦는 것이 안전)</li>
+     *   <li>사번 중복 → 중단 (매칭 키가 흔들린다)</li>
+     *   <li>사번·이름·부서코드가 빈 행 → 한도 이하면 그 행만 건너뛰고, 넘으면 중단</li>
+     * </ul>
+     */
+    private Validation validate(List<EhrEmployee> fetched) {
+        Map<String, Long> unknown = fetched.stream()
+            .filter(e -> e.status() == null)
+            .collect(Collectors.groupingBy(e -> e.statusCode() == null ? "(빈 값)" : e.statusCode().strip(),
+                TreeMap::new, Collectors.counting()));
+        if (!unknown.isEmpty()) {
+            return Validation.abort("매핑에 없는 재직상태 코드: " + unknown.entrySet().stream()
+                .map(en -> en.getKey() + "(" + en.getValue() + "명)").collect(Collectors.joining(", "))
+                + " — ehr.mapping.status에 추가한 뒤 다시 실행");
+        }
+
+        List<EhrEmployee> valid = fetched.stream()
+            .filter(e -> !blank(e.empNo()) && !blank(e.name()) && !blank(e.deptCode()))
+            .toList();
+        int invalid = fetched.size() - valid.size();
+        var sync = props.sync();
+        long invalidLimit = Math.max(sync.abortIfInvalidOver(), (long) Math.ceil(fetched.size() * sync.abortIfInvalidRatio()));
+        if (invalid > invalidLimit) {
+            return Validation.abort("필수값(사번·이름·부서코드) 누락 " + invalid + "명이 한도 " + invalidLimit + "명을 넘음");
+        }
+
+        long duplicated = valid.stream()
+            .collect(Collectors.groupingBy(e -> e.empNo().strip(), Collectors.counting()))
+            .values().stream().filter(n -> n > 1).count();
+        if (duplicated > 0) {
+            return Validation.abort("사번 중복 " + duplicated + "건");
+        }
+        return new Validation(valid, invalid, null);
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
+    }
 
     private String checkGuards(List<EhrEmployee> employees) {
         if (employees.isEmpty()) {
@@ -221,6 +329,49 @@ public class EhrSyncService {
             return new Snapshot(u.getDisplayName(), u.getEmail(), u.getDeptCode(), u.getDept(), u.getRankName(),
                 u.getPositionCode(), u.isDeptHead(), u.getEmploymentStatus());
         }
+
+        /** {@link #copy}를 적용한 뒤의 모습 (u는 바꾸지 않는다) */
+        static Snapshot target(EhrEmployee e, AppUser u) {
+            return new Snapshot(e.name(), emailAfter(e, u), e.deptCode(), e.deptName(), e.rankName(),
+                e.positionCode(), e.deptHead(), e.status().name());
+        }
+    }
+
+    /** e-HR 메일이 비면 기존 값을 둔다 */
+    private static String emailAfter(EhrEmployee e, AppUser u) {
+        return e.email() != null ? e.email() : (u.getEmail() != null ? u.getEmail() : "");
+    }
+
+    /**
+     * dry-run용: {@link #applyEmployee}가 낼 결과를 DB를 바꾸지 않고 계산한다.
+     * 분류 기준(생성·갱신·회수·부서 이동)은 applyEmployee와 같아야 한다 (테스트로 맞춘다).
+     */
+    private Outcome plan(EhrEmployee e) {
+        Optional<AppUser> found = findUser(e);
+        if (found.isEmpty()) {
+            return Outcome.CREATED;
+        }
+        AppUser u = found.get();
+        Snapshot before = Snapshot.of(u);
+        Snapshot after = Snapshot.target(e, u);
+        if (before.equals(after)) {
+            return Outcome.UNCHANGED;
+        }
+        Outcome o = new Outcome(false, true, false, false);
+        if ("ACTIVE".equals(before.status()) && !"ACTIVE".equals(after.status())) {
+            o = o.withRevoked();
+        }
+        if (!Objects.equals(before.deptCode(), after.deptCode())) {
+            o = o.withDeptChanged();
+        }
+        return o;
+    }
+
+    private <T> T runReadOnly(java.util.function.Supplier<T> work) {
+        TransactionTemplate ro = new TransactionTemplate(Objects.requireNonNull(tx.getTransactionManager()));
+        ro.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        ro.setReadOnly(true);
+        return ro.execute(s -> work.get());
     }
 
     private Outcome applyEmployee(Long runId, EhrEmployee e, LocalDate today) {
@@ -285,7 +436,7 @@ public class EhrSyncService {
 
     private static void copy(EhrEmployee e, AppUser u) {
         u.setDisplayName(e.name());
-        u.setEmail(e.email() != null ? e.email() : (u.getEmail() != null ? u.getEmail() : ""));
+        u.setEmail(emailAfter(e, u));
         u.setDeptCode(e.deptCode());
         u.setDept(e.deptName());
         u.setRankName(e.rankName());

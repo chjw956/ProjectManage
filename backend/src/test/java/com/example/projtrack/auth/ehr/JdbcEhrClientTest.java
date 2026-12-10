@@ -125,14 +125,19 @@ class JdbcEhrClientTest {
     // ---- 오류 ----
 
     @Test
-    void unknownStatusCode_failsWholeFetchWithCodes() {
+    void unknownStatusCode_keepsRawCodeWithNullStatus() {
         JdbcEhrClient client = client(props(
             "SELECT emp_no, user_name AS name, dept_cd AS dept_code, retire_flag AS status_code FROM sys_user",
-            Map.of("N", EmploymentStatus.ACTIVE)));   // Y가 매핑에 없다
+            Map.of("N", EmploymentStatus.ACTIVE)));   // Y가 매핑에 없다 → 동기화가 회차를 중단한다
 
-        assertThatThrownBy(client::fetchAllEmployees)
-            .isInstanceOf(JdbcEhrClient.EhrDataException.class)
-            .hasMessageContaining("매핑에 없는 재직상태 코드: Y");
+        List<EhrEmployee> employees = client.fetchAllEmployees();
+
+        EhrEmployee retired = find(employees, "T0003");
+        assertThat(retired.statusCode()).isEqualTo("Y");
+        assertThat(retired.status()).isNull();
+        EhrEmployee active = find(employees, "T0001");
+        assertThat(active.statusCode()).isEqualTo("N");
+        assertThat(active.status()).isEqualTo(EmploymentStatus.ACTIVE);
     }
 
     @Test

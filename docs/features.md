@@ -278,8 +278,11 @@
 
 - **요청 중에는 e-HR을 호출하지 않는다.** e-HR이 장애 나도 마지막으로 동기화된 정보로 계속 동작한다.
 - **안전장치**: 사원 목록이 비었거나, 직전보다 30% 이상 줄었거나, 회수 대상이 한도를 넘으면 동기화를 중단하고 아무것도 바꾸지 않는다.
-- **관리자**는 `POST /api/v1/admin/ehr-sync`로 즉시 실행하고, `GET /api/v1/admin/ehr-sync/runs`로 이력을 본다.
-- **현재 상태**: 실제 e-HR 연동은 아직 없고, local에서 가짜 e-HR(`FakeEhrClient`)로 동작한다. 연동 방식은 IT 회신을 기다리고 있다 (질문 목록: [`plans/slice-auth-ehr.md`](plans/slice-auth-ehr.md) §9).
+- **검증**: 매핑에 없는 재직상태 코드, 사번 중복, 필수값(사번·이름·부서코드) 누락이 한도를 넘으면 중단한다. 받은 값은 회차마다 스테이징에 남겨(최근 7회차) 원인을 확인할 수 있다.
+- **미리보기(dry-run)**: `?dryRun=true`로 실행하면 반영하지 않고 생성·갱신·회수·부서 이동 예정 건수만 계산한다.
+- **관리자**는 `POST /api/v1/admin/ehr-sync`(미리보기는 `?dryRun=true`)로 즉시 실행하고, `GET /api/v1/admin/ehr-sync/runs`로 이력을 본다.
+- **현재 상태**: 사내 e-HR DB(MariaDB) 조회 기능(`ehr.client: db`)과 미리보기까지 만들었다. 기본은 꺼져 있고, local은 가짜 e-HR(`FakeEhrClient`)로 동작한다. 운영 전환은 조회 전용 계정을 받은 뒤 미리보기로 건수를 확인하고 진행한다 ([`plans/slice-ehr-db.md`](plans/slice-ehr-db.md) §6).
+- **전역 역할(PMO·재무)**은 e-HR로 자동 부여하지 않는다. 시스템 관리자가 확인하고 지정한다.
 
 ---
 

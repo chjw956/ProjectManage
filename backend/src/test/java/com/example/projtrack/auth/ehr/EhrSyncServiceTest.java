@@ -42,7 +42,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
     "ehr.sync.enabled=false",
     "ehr.sync.abort-if-revoke-over=3",
     "ehr.sync.abort-if-revoke-ratio=0.0",
-    "ehr.sync.abort-if-shrink-ratio=0.3"
+    "ehr.sync.abort-if-shrink-ratio=0.3",
+    "ehr.staging.keep-runs=3"
 })
 @Import(TestcontainersConfiguration.class)
 class EhrSyncServiceTest {
@@ -66,8 +67,7 @@ class EhrSyncServiceTest {
     void setUp() {
         fake.reset();
         // 안전장치(직전 성공 대비 급감) 판정이 테스트끼리 섞이지 않게 실행 이력을 비운다
-        jdbc.update("DELETE FROM ehr_change_log");
-        jdbc.update("DELETE FROM ehr_sync_run");
+        clearRuns();
         tag = UUID.randomUUID().toString().substring(0, 6);
         today = LocalDate.now(clock);
     }
@@ -463,7 +463,7 @@ class EhrSyncServiceTest {
         fake.update(no("AU2"), e -> withStatus(e, RETIRED));
 
         AuthFixture.loginAs(adminUser);
-        admin.runNow();
+        admin.runNow(false);
 
         assertThat(jdbc.queryForList(
             "SELECT author FROM timeline_event WHERE project_id = ? AND type = 'MEMBER_CHANGED'", String.class,
@@ -531,10 +531,11 @@ class EhrSyncServiceTest {
     }
 
     @Test
-    @DisplayName("한 사용자 반영 실패(이름 누락) → 나머지는 반영, failedCount=1, SUCCESS")
+    @DisplayName("한 사용자 반영 실패(다른 사번과 로그인 계정 중복) → 나머지는 반영, failedCount=1, SUCCESS")
     void partialFailure() {
+        // 이름 누락 같은 필수값 문제는 검증에서 건너뛴다(fewBlankRowsSkipped). 여기서는 DB 제약에 걸리는 경우
         fake.put(emp("G1", "정상", "D100", false, ACTIVE));
-        fake.put(new EhrEmployee(no("G2"), login("G2"), null, null, "D100", "부서", "선임", null, false, ACTIVE));
+        fake.put(new EhrEmployee(no("G2"), login("G1"), "계정중복", null, "D100", "부서", "선임", null, false, ACTIVE));
 
         var r = sync.sync();
 
@@ -550,17 +551,182 @@ class EhrSyncServiceTest {
     void adminOnly() {
         AppUser plain = syncedUser("A1", "D100", false);
         AuthFixture.loginAs(plain);
-        assertThatThrownBy(() -> admin.runNow()).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> admin.runNow(false)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> admin.recentRuns()).isInstanceOf(AccessDeniedException.class);
 
         roleRepo.save(new AppUserRole(plain.getUserId(), "SYS_ADMIN"));
-        assertThat(admin.runNow().status()).isEqualTo("SUCCESS");
+        assertThat(admin.runNow(false).status()).isEqualTo("SUCCESS");
+        assertThat(admin.runNow(true).dryRun()).isTrue();
         assertThat(admin.recentRuns()).isNotEmpty();
+    }
+
+    // =========================================================================
+    // 스테이징·검증·dry-run (slice-ehr-db.md §2, §4)
+    // =========================================================================
+
+    @Test
+    @DisplayName("스테이징: 회차마다 받은 값 그대로 (원본 코드·매핑 결과)")
+    void stagingKeepsRawRows() {
+        fake.put(emp("S1", "스테이징", "D100", true, ACTIVE));
+        fake.put(emp("S2", "스테이징2", "D100", false, RETIRED));
+        fake.putDept(new EhrDept("D100", "가상부서", null, true));
+
+        var r = sync.sync();
+
+        List<Map<String, Object>> rows = jdbc.queryForList(
+            "SELECT emp_no, status_code, mapped_status, dept_head FROM ehr_stg_employee WHERE run_id = ? ORDER BY emp_no",
+            r.runId());
+        assertThat(rows).extracting(m -> m.get("emp_no")).containsExactly(no("S1"), no("S2"));
+        assertThat(rows.get(0)).containsEntry("status_code", "ACTIVE").containsEntry("mapped_status", "ACTIVE")
+            .containsEntry("dept_head", true);
+        assertThat(rows.get(1)).containsEntry("mapped_status", "RETIRED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ehr_stg_dept WHERE run_id = ?", Integer.class, r.runId()))
+            .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("모르는 재직 코드 → ABORTED, 반영 없음, 스테이징에는 원본 코드가 남음")
+    void unknownStatusCodeAborts() {
+        AppUser u = syncedUser("K1", "D100", false);
+        fake.update(no("K1"), e -> withDept(e, "D200", "다른부서"));
+        fake.putRaw(new EhrEmployee(no("K2"), login("K2"), "모름", null, "D100", "부서", null, null, false, "X9", null));
+
+        var r = sync.sync();
+
+        assertThat(r.status()).isEqualTo("ABORTED");
+        assertThat(r.message()).contains("매핑에 없는 재직상태 코드: X9(1명)", "ehr.mapping.status");
+        assertThat(userRepo.findByEmpNo(no("K2"))).isEmpty();
+        assertThat(userRepo.findById(u.getUserId()).orElseThrow().getDeptCode()).isEqualTo("D100");
+        assertThat(jdbc.queryForList(
+            "SELECT mapped_status FROM ehr_stg_employee WHERE run_id = ? AND status_code = 'X9'", r.runId()))
+            .singleElement().satisfies(m -> assertThat(m.get("mapped_status")).isNull());
+    }
+
+    @Test
+    @DisplayName("사번 중복 → ABORTED, 반영 없음")
+    void duplicateEmpNoAborts() {
+        fake.put(emp("D1", "중복", "D100", false, ACTIVE));
+        fake.putRaw(emp("D1", "중복둘", "D200", false, ACTIVE));
+
+        var r = sync.sync();
+
+        assertThat(r.status()).isEqualTo("ABORTED");
+        assertThat(r.message()).isEqualTo("사번 중복 1건");
+        assertThat(userRepo.findByEmpNo(no("D1"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("필수값이 빈 행이 한도 이하 → 그 행만 건너뛰고 나머지 반영")
+    void fewBlankRowsSkipped() {
+        fake.put(emp("B1", "정상", "D100", false, ACTIVE));
+        fake.putRaw(new EhrEmployee(no("B2"), login("B2"), " ", null, "D100", "부서", null, null, false, ACTIVE));
+
+        var r = sync.sync();
+
+        assertThat(r.status()).isEqualTo("SUCCESS");
+        assertThat(r.fetchedCount()).isEqualTo(2);
+        assertThat(r.createdCount()).isEqualTo(1);
+        assertThat(r.message()).contains("필수값 누락 1명 제외");
+        assertThat(userRepo.findByEmpNo(no("B2"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("필수값이 빈 행이 한도(기본 5명)를 넘음 → ABORTED")
+    void manyBlankRowsAbort() {
+        fake.put(emp("M0", "정상", "D100", false, ACTIVE));
+        for (int i = 1; i <= 6; i++) {
+            fake.putRaw(new EhrEmployee(no("M" + i), login("M" + i), "이름", null, null, null, null, null, false, ACTIVE));
+        }
+
+        var r = sync.sync();
+
+        assertThat(r.status()).isEqualTo("ABORTED");
+        assertThat(r.message()).contains("필수값(사번·이름·부서코드) 누락 6명", "한도 5명");
+        assertThat(userRepo.findByEmpNo(no("M0"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("dry-run → 아무것도 바꾸지 않고, 예정 건수는 실제 반영 결과와 같다")
+    void dryRunChangesNothingAndMatchesRealRun() {
+        AppUser leaving = syncedUser("R1", "D100", false);
+        AppUser moving = syncedUser("R2", "D100", false);
+        AppUser same = syncedUser("R3", "D100", false);
+        Project p = project("D100");
+        member(p, leaving, "MEMBER");
+        member(p, moving, "PM");
+        fake.update(no("R1"), e -> withStatus(e, RETIRED));
+        fake.update(no("R2"), e -> withDept(e, "D200", "다른부서"));
+        fake.put(emp("R4", "신규", "D100", false, ACTIVE));
+
+        var dry = sync.sync(true);
+
+        assertThat(dry.status()).isEqualTo("SUCCESS");
+        assertThat(dry.dryRun()).isTrue();
+        assertThat(dry.message()).startsWith("dry-run: 반영하지 않음");
+        assertThat(List.of(dry.createdCount(), dry.updatedCount(), dry.revokedCount(), dry.deptChangedCount()))
+            .containsExactly(1, 2, 1, 1);
+        // 바뀐 것이 없다
+        assertThat(userRepo.findById(leaving.getUserId()).orElseThrow().getEmploymentStatus()).isEqualTo("ACTIVE");
+        assertThat(userRepo.findById(moving.getUserId()).orElseThrow().getDeptCode()).isEqualTo("D100");
+        assertThat(userRepo.findByEmpNo(no("R4"))).isEmpty();
+        assertThat(memberRepo.findActiveByUserId(leaving.getUserId(), today)).hasSize(1);
+        assertThat(changeTypes(leaving)).isEmpty();
+        assertThat(changeTypes(same)).isEmpty();
+        assertThat(memberEvents(p)).isEmpty();
+        assertThat(notifications(p)).isEmpty();
+
+        var real = sync.sync();
+
+        assertThat(real.dryRun()).isFalse();
+        assertThat(List.of(real.createdCount(), real.updatedCount(), real.revokedCount(), real.deptChangedCount()))
+            .containsExactly(1, 2, 1, 1);
+        assertThat(memberRepo.findActiveByUserId(leaving.getUserId(), today)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("dry-run도 검증·안전장치에 걸리면 ABORTED")
+    void dryRunStillChecksGuards() {
+        for (int i = 1; i <= 4; i++) {
+            syncedUser("G" + i, "D100", false);
+        }
+        for (int i = 1; i <= 4; i++) {
+            fake.update(no("G" + i), e -> withStatus(e, RETIRED));
+        }
+
+        var r = sync.sync(true);
+
+        assertThat(r.status()).isEqualTo("ABORTED");
+        assertThat(r.dryRun()).isTrue();
+        assertThat(r.message()).contains("신규 회수 대상 4명");
+    }
+
+    @Test
+    @DisplayName("스테이징은 최근 N회차(테스트 설정 3)만 남기고, 실행 이력은 남긴다")
+    void stagingKeepsRecentRunsOnly() {
+        fake.put(emp("P1", "보관", "D100", false, ACTIVE));
+        List<Long> runIds = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            runIds.add(sync.sync(i % 2 == 0).runId());
+        }
+
+        assertThat(jdbc.queryForList("SELECT DISTINCT run_id FROM ehr_stg_employee ORDER BY run_id", Long.class))
+            .containsExactlyElementsOf(runIds.subList(2, 5));
+        assertThat(jdbc.queryForList("SELECT DISTINCT run_id FROM ehr_stg_dept", Long.class))
+            .allMatch(id -> runIds.subList(2, 5).contains(id));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ehr_sync_run", Integer.class)).isEqualTo(5);
     }
 
     // =========================================================================
     // 헬퍼
     // =========================================================================
+
+    /** 실행 이력·스테이징·변경 기록을 비운다 (스테이징이 실행 이력을 참조하므로 먼저 지운다) */
+    private void clearRuns() {
+        jdbc.update("DELETE FROM ehr_change_log");
+        jdbc.update("DELETE FROM ehr_stg_employee");
+        jdbc.update("DELETE FROM ehr_stg_dept");
+        jdbc.update("DELETE FROM ehr_sync_run");
+    }
 
     private String no(String key) { return "T" + tag + key; }
 
@@ -575,8 +741,7 @@ class EhrSyncServiceTest {
     private AppUser syncedUser(String key, String dept, boolean head) {
         fake.put(emp(key, "사원" + key, dept, head, ACTIVE));
         sync.sync();
-        jdbc.update("DELETE FROM ehr_change_log");
-        jdbc.update("DELETE FROM ehr_sync_run");
+        clearRuns();
         return userRepo.findByEmpNo(no(key)).orElseThrow();
     }
 
