@@ -1,6 +1,6 @@
 # 슬라이스 1: 사업 + WBS (백엔드)
 
-- 참고: `docs/design.md` 4.2 사업 홈, 4.10 WBS·간트, 5장 데이터 모델 / `docs/screens/WBS 간트.png`
+- 참고: `docs/design.md` 4.2 사업 홈, 4.10 WBS·간트, 5장 데이터 모델 / `docs/reference_screens/WBS 간트.png`
 - 적용 스킬: `feature-slice`, `calc-rules`, `history-logging`, `db-migration`
 - 진행 방식: 단계마다 `./mvnw test` 통과 → 커밋 → 다음 단계
 

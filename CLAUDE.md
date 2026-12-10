@@ -13,7 +13,7 @@
 ```
 backend/    Spring Boot API (Java 21, Maven)    → backend/CLAUDE.md
 frontend/   React + TypeScript + Vite           → frontend/CLAUDE.md
-docs/       설계서, API 문서, 화면 참고 이미지(screens/), 의사결정 기록(decisions/)
+docs/       설계서, API 문서, 화면 참고 이미지(reference_screens/), 실행 화면 캡처(screenshots/), 의사결정 기록(decisions/)
 docker-compose.yml   postgres, backend, frontend
 ```
 
@@ -59,7 +59,7 @@ docker-compose.yml   postgres, backend, frontend
 
 - 기능은 **세로 슬라이스**로 만든다: 마이그레이션 → 엔티티 → 서비스+테스트 → 컨트롤러 → OpenAPI 확인 → 화면. (feature-slice 스킬)
 - 계산 로직(진척률, 상태 신호, 예산 시기 분류, 월별 누계)은 **테스트를 먼저 작성**한다. (calc-rules 스킬)
-- 화면은 `docs/screens/`의 참고 이미지가 있으면 그 레이아웃을 따른다.
+- 화면은 `docs/reference_screens/`의 참고 이미지가 있으면 그 레이아웃을 따른다.
 - 3개 파일 이상 바꾸는 작업은 먼저 계획을 제시하고 확인받은 뒤 구현한다.
 - 완료 기준: 관련 테스트 통과 + lint/typecheck 통과 + 영향받는 docs 갱신.
 - 커밋은 Conventional Commits(`feat:`, `fix:`, `refactor:`, `test:`, `docs:`). 본문은 한국어 허용.

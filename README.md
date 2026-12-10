@@ -25,7 +25,7 @@
 ```
 backend/    Spring Boot 4 API (Java 21, Maven), PostgreSQL, Flyway
 frontend/   React + TypeScript + Vite, TanStack Query, orval(API 타입 생성)
-docs/       설계서, API 문서, 기능 안내, 화면 참고 이미지(screens/), 슬라이스 계획(plans/)
+docs/       설계서, API 문서, 기능 안내, 화면 참고 이미지(reference_screens/), 실행 화면 캡처(screenshots/), 슬라이스 계획(plans/)
 backend/compose.yaml   postgres(5432), OnlyOffice 문서 서버(8081)
 ```
 
