@@ -34,9 +34,7 @@ JAR="backend/target/projtrack-${VERSION}.jar"
 [ -f "$JAR" ] || { echo "jar가 없습니다: $JAR" >&2; exit 1; }
 
 echo "== 화면: 설치 + lint + typecheck + 테스트 + 빌드"
-# --legacy-peer-deps: @testing-library/jest-dom 8의 선택 peer(vitest 5)와 프로젝트의 vitest 4가 맞지 않는다.
-# 테스트는 vitest 4로 통과한다. 둘 중 하나를 올리면 이 옵션을 뺀다
-(cd frontend && npm ci --no-audit --no-fund --legacy-peer-deps && npm run lint && npm run typecheck && npm test && npm run build)
+(cd frontend && npm ci --no-audit --no-fund && npm run lint && npm run typecheck && npm test && npm run build)
 
 echo "== 묶기"
 rm -rf "$OUT"
