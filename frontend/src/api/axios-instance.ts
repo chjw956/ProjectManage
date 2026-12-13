@@ -1,5 +1,6 @@
 import Axios from 'axios'
 import type { AxiosRequestConfig } from 'axios'
+import { shouldRedirectToLogin } from '@/lib/login-redirect'
 
 const baseAxios = Axios.create({
   baseURL: '',
@@ -8,9 +9,17 @@ const baseAxios = Axios.create({
   paramsSerializer: { indexes: null },
 })
 
+// 로그인 세션이 없으면(401) 로그인 화면으로 보낸다. CSRF: axios가 같은 출처 요청에 XSRF-TOKEN 쿠키를 X-XSRF-TOKEN 헤더로 자동으로 붙인다
 baseAxios.interceptors.response.use(
   (response) => response,
-  (error: unknown) => Promise.reject(error),
+  (error: unknown) => {
+    if (Axios.isAxiosError(error) && typeof window !== 'undefined'
+      && shouldRedirectToLogin(error.response?.status, error.config?.url, window.location.pathname)) {
+      const next = window.location.pathname + window.location.search
+      window.location.assign(`/login?next=${encodeURIComponent(next)}`)
+    }
+    return Promise.reject(error)
+  },
 )
 
 /**

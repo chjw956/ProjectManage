@@ -36,6 +36,13 @@ onlyoffice:
 local:
   dev-user: kminj
 
+# 연동 API (/api/integration/v1/**, docs/plans/slice-integration.md §A, 결정 I-2)
+# 클라이언트 토큰은 원문이 아니라 SHA-256(16진수)만 둔다. 실제 값은 application-local.yml·환경 변수 (커밋하지 않는다)
+# scopes: read(조회) / write-events(회의록·결재 이벤트) / write-weekly(주간 업데이트)
+integration:
+  web-base-url: ${INTEGRATION_WEB_BASE_URL:http://localhost:5173}
+  clients: []
+
 # e-HR 연동 (docs/plans/slice-auth-ehr.md §4, slice-ehr-db.md §3). 기본은 꺼 둔다.
 ehr:
   client: none            # none | fake | db
@@ -74,3 +81,64 @@ ehr:
     status:                   # retire_flag. 휴직(LEAVE)은 구분할 값이 없어 나중에 처리 (E-9)
       "N": ACTIVE
       "Y": RETIRED
+
+# 애플리케이션 로그 (docs/plans/logging-review.md L-A·L-C, 결정 L-2·L-4·L-8)
+# - 모든 줄에 요청 ID·사용자 계정 (RequestLogFilter·UserMdcFilter의 MDC)
+# - LOG_FILE을 주면 콘솔 + 파일(일별·크기별 회전, gzip). 비우면 콘솔만 (local·테스트)
+# - 보관 기간 기본 90일. 정보보안 규정이 확정되면 LOG_MAX_HISTORY로 맞춘다
+logging:
+  pattern:
+    level: "%5p [%X{reqId:-}] [%X{user:-}]"
+  file:
+    name: ${LOG_FILE:}
+  logback:
+    rollingpolicy:
+      max-history: ${LOG_MAX_HISTORY:90}
+      max-file-size: ${LOG_MAX_FILE_SIZE:100MB}
+      total-size-cap: ${LOG_TOTAL_SIZE_CAP:10GB}
+
+# 로그인 (docs/plans/pilot-auth-deploy.md, 결정 PD-1~PD-5). local 프로필은 쓰지 않는다(X-Dev-User)
+# mode: none(로그인 불가) | ldap(사내 AD, LDAPS만) | fake(개발·테스트 전용, prod 프로필에서 거부)
+auth:
+  mode: ${AUTH_MODE:none}
+  ldap:
+    domain: ${AUTH_LDAP_DOMAIN:}
+    url: ${AUTH_LDAP_URL:}
+    root-dn: ${AUTH_LDAP_ROOT_DN:}
+    match: ${AUTH_LDAP_MATCH:username}
+  lockout:
+    max-failures: 5
+    window: 10m
+    duration: 15m
+
+server:
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:60m}
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+# 알림 채널 (docs/plans/slice-notify.md, 결정 N-6·N-7)
+# - 모드: off(보내지 않음) | log(가짜: 받는 사람 계정·유형·제목만 로그). 6c에서 smtp·webhook 추가
+# - 운영 기본 off. local 프로필은 아래에서 log로 켠다
+notify:
+  channels:
+    mail:
+      mode: ${NOTIFY_MAIL_MODE:off}
+    messenger:
+      mode: ${NOTIFY_MESSENGER_MODE:off}
+  retention-days: ${NOTIFY_RETENTION_DAYS:90}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+notify:
+  channels:
+    mail:
+      mode: ${NOTIFY_MAIL_MODE:log}
+    messenger:
+      mode: ${NOTIFY_MESSENGER_MODE:log}

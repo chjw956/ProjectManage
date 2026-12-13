@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/setup'
 import { location, renderProjectPage } from '@/test/renderPage'
+import { govProjectHomeFixture } from '@/test/fixtures/projectHome'
 import { budgetFixture, maskedBudgetFixture } from '@/test/handlers/budgetHandlers'
 import { BudgetPage } from './index'
 
@@ -131,5 +132,41 @@ describe('BudgetPage', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: '전체 접기' }))
     expect(screen.queryByLabelText('계획일 2026.10.31')).not.toBeInTheDocument()
+  })
+
+  describe('정부사업', () => {
+    const asGov = () => server.use(http.get('/api/v1/projects/1', () => HttpResponse.json(govProjectHomeFixture)))
+
+    it('사내 사업이면 정부사업 화면 안내가 없다', async () => {
+      renderBudget()
+      await screen.findByText('계획 총액')
+      expect(screen.queryByRole('link', { name: '정부사업 화면' })).not.toBeInTheDocument()
+    })
+
+    it('정부사업이면 협약·비목은 정부사업 화면 링크로 안내한다', async () => {
+      asGov()
+      renderBudget()
+      expect(await screen.findByRole('link', { name: '정부사업 화면' })).toHaveAttribute('href', '/projects/1/gov?tab=grant')
+    })
+
+    it('집행 항목 등록에 비목을 고를 수 있다', async () => {
+      let body: Record<string, unknown> | undefined
+      server.use(http.post('/api/v1/projects/1/payments', async ({ request }) => {
+        body = await request.json() as Record<string, unknown>
+        return HttpResponse.json({ paymentId: 1 }, { status: 201 })
+      }))
+      asGov()
+      const user = userEvent.setup()
+      renderBudget()
+      await screen.findByRole('link', { name: '정부사업 화면' })
+      await user.click(screen.getByRole('button', { name: '+ 새 집행 항목' }))
+      const dialog = screen.getByRole('dialog', { name: '새 집행 항목' })
+      await user.type(within(dialog).getByLabelText(/항목명/), '가상 시험 장비')
+      await user.type(within(dialog).getByLabelText(/계획일/), '2027-01-05')
+      await vi.waitFor(() => expect(within(dialog).getByRole('option', { name: '연구장비비' })).toBeInTheDocument())
+      await user.selectOptions(within(dialog).getByLabelText('비목'), '연구장비비')
+      await user.click(within(dialog).getByRole('button', { name: '저장' }))
+      await vi.waitFor(() => expect(body).toMatchObject({ name: '가상 시험 장비', budgetLineId: 4 }))
+    })
   })
 })

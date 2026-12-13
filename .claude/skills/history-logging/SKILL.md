@@ -11,15 +11,35 @@ description: 사업의 일정·상태·담당자·예산·기준일·결정을 �
 | --- | --- | --- | --- |
 | Task·마일스톤 계획일 변경 | O | SCHEDULE_CHANGED | `수출 승인 서류 작성: 종료 10/30 → 11/14` |
 | Task 상태 변경 | **정방향**(예정→진행중→검토→완료, 건너뛰기 포함) X, **되돌림** O (결정 D-5) | STATUS_CHANGED (정방향 중요도 0, 되돌림 1) | `대외기관 사전 협의: 상태 진행중 → 완료` |
-| 사업 상태·단계 변경 | O | PROJECT_STATUS_CHANGED | |
+| 사업 단계 변경 | X | PHASE_CHANGED | `단계: 계획 → 실행` |
+| 사업 기간 변경 | O | SCHEDULE_CHANGED (ref PROJECT) | `사업 기간: 2026-03-01~2027-02-28 → 2026-03-01~2027-08-31` |
+| 보안등급·주관 부서 변경 (이름·요약은 X) | O, 보안등급은 감사 로그 `SECURITY_CHANGED`도 | PROJECT_UPDATED | `사업 정보 변경: 보안등급 일반 → 대외비` |
+| 사업 보관(종료)·보관 해제 | O | PROJECT_ARCHIVED / PROJECT_UNARCHIVED (중요도 2) | `사업 보관(종료)` |
+| 사업 등록 | X | PROJECT_CREATED (중요도 2, ref PROJECT) | `사업 등록: 가상 데이터 플랫폼 구축` |
+| NAS 폴더 추가·변경·삭제 (순서만 바뀌면 기록 없음) | X | FOLDER_CHANGED (ref FOLDER) | `NAS 폴더 변경: 계약서` |
+| 문서 링크 붙이기·떼기 | X | DOCUMENT_LINKED / DOCUMENT_UNLINKED (중요도 0, 증빙 파일은 1, ref = 대상) | `문서 첨부: 가상 설계서 → 핵심 모듈 개발` |
+| OnlyOffice 저장 (콜백) | X | FILE_SAVED (중요도 0, 출처 AUTO, 작성자 = 편집자 계정, `recordBy`) | `문서 저장: 계약서 초안.xlsx` |
+| 새 사업에 템플릿 적용 (등록 시) | X | TEMPLATE_APPLIED | `템플릿 'X'로 구성: 공정 4 · Task 8 · 마일스톤 3 · 의무 일정 5 · 비목 4` |
+| 온보딩 브리핑 고정 (활성 PM) | 선택(메모 첫 줄) | BRIEFING_PINNED | `온보딩 브리핑 고정` |
+| 연동: 회의록 수신 | X | MEETING (출처 AUTO, 작성자 = 요청 사용자, 외부 ID) | `회의: 가상 착수 회의` |
+| 연동: 결재 완료 수신 | X | APPROVAL_DONE (출처 AUTO, 외부 ID) | `결재 완료: 가상 선금 지급 (FAKE-2026-001)` |
 | 담당자·참여자 변경 | O (단 **Task 첫 배정**과 **참여자 추가**는 X, 결정 D-5·S1-3) | MEMBER_CHANGED (첫 배정은 이벤트 없이 알림만) | `PM: 홍길동 → 김철수` |
 | 기준 이벤트 일자 변경 | O | BASE_EVENT_CHANGED | `JV 설립: 2027-03-01 → 미정` |
 | 집행 항목 등록 (계획만) | X | 기록 없음 | |
 | 실집행 입력 (미집행 → 집행, 처음부터 집행 포함) | X | PAYMENT_EXECUTED | `기계 개조 공사 선금 집행 (2026-12-10)` |
 | 집행 계획일·계획금액 변경, 실집행 수정·취소 | O | PAYMENT_CHANGED | `기계 개조 공사: 계획일 2026-11-30 → 2026-12-31, 계획금액 변경` |
 | 집행 항목 삭제 | O | PAYMENT_DELETED | |
+| 협약 기간·금액 변경 (첫 등록은 X) | O (승인일은 사유에) | GRANT_CHANGED | `협약 변경: 기간 2026-03-01~2027-02-28 → 2026-03-01~2027-08-28, 정부출연금 변경` |
+| 비목 예산 변경·삭제 (등록·이름 변경은 X) | O | BUDGET_CHANGED | `비목 인건비: 예산 변경` |
+| 의무 일정 기한 변경 (등록·명칭·메모는 X) | O | OBLIGATION_CHANGED | `1차년도 중간보고: 기한 2026-12-23 → 2027-01-15` |
+| 의무 일정 완료 처리 | X | OBLIGATION_DONE (중요도 2) | `1차년도 중간보고 제출 완료` |
+| 의무 일정 완료 취소 | O | OBLIGATION_CHANGED | `1차년도 중간보고: 완료 취소` |
+| 의무 일정 삭제 | O | OBLIGATION_DELETED | |
+| 증빙 확인완료 (제출 → 확인완료, PM·PMO) | X | EVIDENCE_CONFIRMED | `가상 AI 서버 도입 선금: 세금계산서 확인` |
+| 증빙 확인 취소·해당없음 | O | EVIDENCE_CHANGED | `…: 세금계산서 해당없음` |
+| 증빙 미제출 ↔ 제출 (파일 붙이기·떼기), 해당없음 해제, 유형 추가·빼기 | X | (기록 없음) | |
 
-- **집행 이벤트 요약에는 금액을 넣지 않는다** (slice-budget.md 결정 B-7). 금액은 전·후 상태(`plannedAmount`·`actualAmount`)에만 두고, 타임라인 API가 예산 금액 권한이 없는 사용자에게는 지운다.
+- **집행·협약·비목 이벤트 요약에는 금액을 넣지 않는다** (slice-budget.md 결정 B-7). 금액은 전·후 상태(`plannedAmount`·`actualAmount`)에만 두고, 타임라인 API가 예산 금액 권한이 없는 사용자에게는 지운다.
 | 결정 등록·변경 | **선택 이유 필수** (`reason` 필드) | DECISION (중요도 2, 변경이면 요약 `결정 변경: …`) | 결정 내용 |
 | 결정 폐기 | O | DECISION_DISCARDED | |
 | 이슈 등록 | X | ISSUE_OPENED (중요도 1, 상급이면 2) | `ERP 보안 감사 요건 추가 이슈 등록` |

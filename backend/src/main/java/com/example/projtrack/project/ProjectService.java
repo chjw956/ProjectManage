@@ -3,6 +3,9 @@ package com.example.projtrack.project;
 import com.example.projtrack.auth.ProjectAccessChecker;
 import com.example.projtrack.auth.policy.ProjectScope;
 import com.example.projtrack.budget.repository.PaymentRepository;
+import com.example.projtrack.gov.domain.Obligation;
+import com.example.projtrack.gov.repository.GovGrantRepository;
+import com.example.projtrack.gov.repository.ObligationRepository;
 import com.example.projtrack.history.domain.Issue;
 import com.example.projtrack.history.domain.TimelineEvent;
 import com.example.projtrack.history.repository.IssueRepository;
@@ -47,6 +50,13 @@ public class ProjectService {
     private final NasService nasService;
     private final ProjectMemberRepository memberRepo;
     private final PaymentRepository paymentRepo;
+    private final GovGrantRepository grantRepo;
+    private final ObligationRepository obligationRepo;
+    private final com.example.projtrack.evidence.EvidenceService evidenceService;
+    private final com.example.projtrack.auth.repository.DeptRepository deptRepo;
+    private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
+    private final com.example.projtrack.template.TemplateService templateService;
+    private final com.example.projtrack.history.HistoryRecorder history;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -63,6 +73,15 @@ public class ProjectService {
         project.setPhase(req.phase());
         project.setStartDate(req.startDate());
         project.setEndDate(req.endDate());
+        if (req.templateId() != null) {
+            if (req.startDate() == null) {
+                throw new IllegalArgumentException("템플릿을 쓰려면 시작일(협약 시작일)을 입력하세요.");
+            }
+            if (req.endDate() == null) project.setEndDate(templateService.defaultEnd(req.templateId(), req.startDate()));
+            if (project.getEndDate().isBefore(project.getStartDate())) {
+                throw new IllegalArgumentException("종료일은 시작일 이후여야 합니다.");
+            }
+        }
         project.setSummary(req.summary());
         // status = "NORMAL" (기본값), securityLevel = "NORMAL" (기본값)
         project.setOwnerDeptCode(creator.deptCode());
@@ -75,6 +94,16 @@ public class ProjectService {
         pm.setJoinedAt(LocalDate.now(clock));
         memberRepo.save(pm);
 
+        // 사업 등록을 타임라인 첫 기록으로 남긴다 (logging-review.md L-E, 중요도 2)
+        java.util.Map<String, Object> created = new java.util.LinkedHashMap<>();
+        created.put("name", saved.getName());
+        created.put("type", saved.getType());
+        created.put("startDate", saved.getStartDate());
+        created.put("endDate", saved.getEndDate());
+        created.put("templateId", req.templateId());
+        history.record(saved.getProjectId(), "PROJECT_CREATED", "사업 등록: " + saved.getName(),
+            null, created, null, "PROJECT", saved.getProjectId(), com.example.projtrack.history.HistoryRecorder.IMPORTANCE_MAJOR);
+
         // 증적자료 폴더(선택): 같은 트랜잭션에서 등록 → 실패 시 사업 등록도 롤백
         if (hasText(req.evidenceFolderPath())) {
             if (!hasText(req.evidenceFolderLabel())) {
@@ -82,6 +111,11 @@ public class ProjectService {
             }
             nasService.createFolder(saved.getProjectId(),
                 req.evidenceFolderLabel().strip(), req.evidenceFolderPath().strip(), null);
+        }
+
+        // 사업 템플릿(선택): 같은 트랜잭션에서 구성 → 실패하면 사업 등록도 롤백
+        if (req.templateId() != null) {
+            templateService.apply(saved, req.templateId(), saved.getStartDate(), saved.getEndDate());
         }
 
         var statusSignal = new ProjectStatusCalculator.StatusSignal("NORMAL", List.of());
@@ -105,7 +139,13 @@ public class ProjectService {
      * </ul>
      */
     public List<ProjectSummaryData> listProjectSummaries() {
-        List<Project> projects = projectRepo.findAll();
+        return listProjectSummaries(false);
+    }
+
+    /** @param includeArchived 보관(종료) 사업도 포함 (대시보드 "보관 포함", slice-admin.md A-2) */
+    public List<ProjectSummaryData> listProjectSummaries(boolean includeArchived) {
+        List<Project> projects = projectRepo.findAll().stream()
+            .filter(p -> includeArchived || !p.isArchived()).toList();
         Map<Long, ProjectScope> scopes = accessChecker.scopeOf(projects);
         LocalDate today = LocalDate.now(clock);
         return projects.stream()
@@ -160,7 +200,7 @@ public class ProjectService {
                 .map(i -> new ProjectStatusCalculator.IssueInfo(i.getGrade(), i.getStatus(), i.getTargetDate()))
                 .toList(),
             lastEventDate,
-            (int) paymentRepo.countDelayed(projectId, today), null
+            (int) paymentRepo.countDelayed(projectId, today), (int) obligationRepo.countOverdue(projectId, today)
         );
         var statusSignal = statusCalculator.calc(statusInput, today);
 
@@ -168,7 +208,12 @@ public class ProjectService {
         List<Task> allTasks = taskRepo.findByProjectProjectIdOrderBySortOrderAsc(projectId);
         int progress = computeProjectProgress(allTasks);
 
-        return new ProjectHomeData(project, recentEvents, openIssueCount, nextMilestone, statusSignal, progress);
+        HomeMeta meta = new HomeMeta(accessChecker.canManage(projectId), accessChecker.canUnarchive(projectId),
+            project.getOwnerDeptCode() == null ? null
+                : deptRepo.findById(project.getOwnerDeptCode()).map(com.example.projtrack.auth.domain.Dept::getDeptName).orElse(null),
+            project.getArchivedBy() == null ? null
+                : userRepo.findById(project.getArchivedBy()).map(com.example.projtrack.auth.domain.AppUser::getDisplayName).orElse(null));
+        return new ProjectHomeData(project, recentEvents, openIssueCount, nextMilestone, statusSignal, progress, meta);
     }
 
     // -------------------------------------------------------------------------
@@ -182,8 +227,18 @@ public class ProjectService {
         long openIssueCount,
         Milestone nextMilestone,
         ProjectStatusCalculator.StatusSignal statusSignal,
-        int progress
-    ) {}
+        int progress,
+        HomeMeta meta
+    ) {
+        public ProjectHomeData(Project project, List<TimelineEvent> recentEvents, long openIssueCount, Milestone nextMilestone,
+                               ProjectStatusCalculator.StatusSignal statusSignal, int progress) {
+            this(project, recentEvents, openIssueCount, nextMilestone, statusSignal, progress,
+                new HomeMeta(false, false, null, null));
+        }
+    }
+
+    /** 사업 홈 화면 버튼·표시용: 관리(정보 수정·보관), 보관 해제(PMO), 주관 부서 이름, 보관한 사람 */
+    public record HomeMeta(boolean canManage, boolean canUnarchive, String ownerDeptName, String archivedByName) {}
 
     /** 포트폴리오 목록 카드용 요약 데이터. masked면 project의 이름·ID와 상태 신호만 응답에 쓴다. */
     public record ProjectSummaryData(
@@ -192,17 +247,19 @@ public class ProjectService {
         Long openIssueCount,        // masked면 null
         ProjectStatusCalculator.StatusSignal statusSignal,
         Milestone nextMilestone,    // null 가능
+        Obligation nextObligation,  // 정부사업의 가장 가까운 미완료 의무 일정 (기한 초과 포함), null 가능
+        Integer evidenceMissing,    // 정부사업의 증빙 누락 건수, 사내 사업이면 null
         boolean masked
     ) {
         public ProjectSummaryData(Project project, int progress, long openIssueCount,
                                   ProjectStatusCalculator.StatusSignal statusSignal, Milestone nextMilestone) {
-            this(project, progress, openIssueCount, statusSignal, nextMilestone, false);
+            this(project, progress, openIssueCount, statusSignal, nextMilestone, null, null, false);
         }
 
         /** 기밀 사업 마스킹 행: 상태만 남기고 사유(마일스톤·이슈 정보 포함 가능)는 비운다. */
         public static ProjectSummaryData masked(Project project, ProjectStatusCalculator.StatusSignal signal) {
             return new ProjectSummaryData(project, null, null,
-                new ProjectStatusCalculator.StatusSignal(signal.status(), List.of()), null, true);
+                new ProjectStatusCalculator.StatusSignal(signal.status(), List.of()), null, null, null, true);
         }
     }
 
@@ -241,11 +298,23 @@ public class ProjectService {
             openIssues.stream()
                 .map(i -> new ProjectStatusCalculator.IssueInfo(i.getGrade(), i.getStatus(), i.getTargetDate()))
                 .toList(),
-            lastEventDate, (int) paymentRepo.countDelayed(projectId, today), null
+            lastEventDate, (int) paymentRepo.countDelayed(projectId, today),
+            (int) obligationRepo.countOverdue(projectId, today)
         );
         var statusSignal = statusCalculator.calc(statusInput, today);
 
-        return new ProjectSummaryData(p, progress, openIssueCount, statusSignal, nextMilestone);
+        // 정부사업: 가장 가까운 미완료 의무 일정 (기한 초과 포함, 대시보드 D-n 배지·14일 이내 경고)
+        Obligation nextObligation = !"GOV".equals(p.getType()) ? null
+            : grantRepo.findByProjectId(projectId)
+                .flatMap(g -> obligationRepo.findByGrantIdOrderByDeadlineAscObligationIdAsc(g.getGrantId()).stream()
+                    .filter(o -> o.getDoneDate() == null).findFirst())
+                .orElse(null);
+
+        // 정부사업: 증빙 누락 건수 (상태 신호에는 넣지 않고 배지로만, V-5)
+        var evidence = evidenceService.missingSummary(projectId);
+
+        return new ProjectSummaryData(p, progress, openIssueCount, statusSignal, nextMilestone, nextObligation,
+            evidence == null ? null : evidence.missing(), false);
     }
 
     /**

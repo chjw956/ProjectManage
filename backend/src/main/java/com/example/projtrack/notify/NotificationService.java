@@ -1,7 +1,10 @@
 package com.example.projtrack.notify;
 
 import com.example.projtrack.auth.ProjectAccessChecker;
+import com.example.projtrack.notify.channel.DeliveriesQueued;
+import com.example.projtrack.notify.channel.NotificationRouting;
 import com.example.projtrack.notify.domain.Notification;
+import com.example.projtrack.notify.domain.NotificationDelivery;
 import com.example.projtrack.notify.dto.NotificationResponse;
 import com.example.projtrack.notify.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
 
-/** 앱 내 알림. 메일·메신저 발송은 notify 슬라이스에서 추가한다. */
+/** 앱 내 알림 + 메일·메신저 발송 대기 (slice-notify.md). 호출처는 {@link #send}만 쓴다. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -24,17 +27,57 @@ public class NotificationService {
     private final NotificationRepository repo;
     private final ProjectAccessChecker accessChecker;
     private final Clock clock;
+    private final com.example.projtrack.notify.repository.NotificationDeliveryRepository deliveryRepo;
+    private final com.example.projtrack.notify.repository.NotificationPreferenceRepository prefRepo;
+    private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
+    private final com.example.projtrack.notify.channel.NotificationChannels channels;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    /** 시스템이 알림을 만든다 (배치용, 권한 검사 없음). 같은 사람에게 중복 발송하지 않는다. */
+    /**
+     * 시스템이 알림을 만든다 (권한 검사 없음). 같은 사람에게 중복 발송하지 않는다.
+     * 켜진 바깥 채널(메일·메신저)이 있으면 받는 사람의 수신 설정대로 발송 대기를 같은 트랜잭션에 넣고,
+     * 커밋 뒤 {@code NotificationDispatcher}가 보낸다 (결정 N-1).
+     */
     @Transactional
     public void send(Collection<Long> recipientIds, Long projectId, String type, String message) {
-        for (Long id : new LinkedHashSet<>(recipientIds)) {
+        var ids = new LinkedHashSet<>(recipientIds);
+        java.util.Map<Long, Notification> byRecipient = new java.util.LinkedHashMap<>();
+        for (Long id : ids) {
             Notification n = new Notification();
             n.setRecipientId(id);
             n.setProjectId(projectId);
             n.setType(type);
             n.setMessage(message);
-            repo.save(n);
+            byRecipient.put(id, repo.save(n));
+        }
+        enqueue(byRecipient, type);
+    }
+
+    private void enqueue(java.util.Map<Long, Notification> byRecipient, String type) {
+        var available = channels.available();
+        if (available.isEmpty() || byRecipient.isEmpty()) return;
+        var recipients = userRepo.findAllById(byRecipient.keySet()).stream()
+            .map(u -> new NotificationRouting.Recipient(u.getUserId(), u.getUsername(), u.getEmail(),
+                "ACTIVE".equals(u.getEmploymentStatus())))
+            .toList();
+        java.util.Map<NotificationRouting.PrefKey, Boolean> overrides = new java.util.HashMap<>();
+        prefRepo.findByUserIdInAndType(byRecipient.keySet(), type)
+            .forEach(p -> overrides.put(new NotificationRouting.PrefKey(p.getUserId(), p.getChannel()), p.isEnabled()));
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        List<Long> queued = new java.util.ArrayList<>();
+        for (var t : NotificationRouting.route(type, recipients, available, overrides)) {
+            NotificationDelivery d = new NotificationDelivery();
+            d.setNotificationId(byRecipient.get(t.recipient().userId()).getNotificationId());
+            d.setChannel(t.channel());
+            d.setRecipientId(t.recipient().userId());
+            d.setAddress(t.address());
+            d.setStatus("PENDING");
+            d.setNextAttemptAt(now);
+            queued.add(deliveryRepo.save(d).getDeliveryId());
+        }
+        if (!queued.isEmpty()) {
+            events.publishEvent(new DeliveriesQueued(queued));
         }
     }
 

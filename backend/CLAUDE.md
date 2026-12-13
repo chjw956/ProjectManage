@@ -69,6 +69,28 @@ com.example.projtrack
   - e-HR DB 조회 테스트(`JdbcEhrClientTest`)는 `testcontainers-mariadb`의 `org.testcontainers.mariadb.MariaDBContainer`로 가상 e-HR 스키마를 만든다
   - Spring Boot BOM이 1.x를 관리하므로 `pom.xml` `<properties>`에 `testcontainers.version`을 2.x 최신으로 명시한다.
 
+## 로그 (docs/plans/logging-review.md)
+
+- 세 층을 섞지 않는다: 업무 히스토리 = 타임라인(`HistoryRecorder`), 보안 추적 = 감사 로그(`AuditRecorder`), 장애 분석 = 앱 로그(SLF4J).
+- 앱 로그 줄에는 MDC `reqId`·`user`가 자동으로 붙는다 (`RequestLogFilter`·`UserMdcFilter`). 로그 메시지에 **금액·토큰·본문·개인정보(사번 외)**를 넣지 않는다.
+- 레벨: 거부·외부 연동 실패 WARN, 사용자 입력 오류 INFO, 예상 못 한 오류만 ERROR(스택 포함). 배치·스케줄러는 시작·결과 건수를 INFO로.
+- 권한 거부는 `ProjectAccessChecker`가 감사 로그 `DENIED`를 남긴다. 판정만 필요하면 `check*`를 try/catch하지 말고 `is*`·`can*`(기록 없음)을 쓴다.
+- `audit_log`는 추가만 된다 (V17 트리거). 테스트에서 지우거나 고치지 않는다.
+- 운영 파일 로그: 환경 변수 `LOG_FILE`(경로), `LOG_MAX_HISTORY`(일, 기본 90).
+
+## 알림 (docs/plans/slice-notify.md)
+
+- 알림은 `NotificationService.send`로만 만든다. 메일·메신저 발송 대기(`notification_delivery`)는 그 안에서 같은 트랜잭션에 들어가고 커밋 뒤 `NotificationDispatcher`가 보낸다. 호출처에서 채널을 직접 부르지 않는다.
+- 새 알림 유형을 만들면 `NotificationRouting.RULES`에 이름·기본값을 넣는다(없으면 바깥 채널로 안 나간다). V 마이그레이션의 `ck_notification_type`도 함께.
+- 알림 메시지에 예산 금액을 넣지 않는다. 기밀 사업은 바깥 채널에서 사업명·메시지가 자동으로 빠진다.
+- 채널 모드: `notify.channels.mail|messenger.mode` = `off`(운영 기본) / `log`(local 기본, 가짜 발송). 6c에서 실제 채널을 `NotificationChannels`에 더한다.
+
+## 로그인 (docs/plans/pilot-auth-deploy.md)
+
+- `auth.mode` = `none`(기본, 로그인 503) / `ldap`(사내 AD, `ldaps://`만) / `fake`(개발·테스트, prod 프로필에서 시작 거부). local 프로필은 `X-Dev-User`라 로그인을 쓰지 않는다.
+- 세션 쿠키 + CSRF(`XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). MockMvc로 쓰기 요청을 보내는 테스트는 `.with(csrf())`를 붙인다.
+- 로그인 흐름 테스트는 `auth.mode=fake` + `auth.fake-users.계정=비밀번호` (`LoginApiTest`). 실제 AD 연결은 개발 서버에서 수동 확인.
+
 ## 명령어
 
 - 실행: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (`backend/`에서 실행. `mvnw`는 루트에 없다)

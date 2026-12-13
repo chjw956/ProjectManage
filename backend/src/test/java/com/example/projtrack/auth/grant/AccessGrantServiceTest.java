@@ -173,4 +173,18 @@ class AccessGrantServiceTest {
         loginAs(activeUser(em, "other", "D300"));
         assertThatThrownBy(() -> service.list(secret.getProjectId())).isInstanceOf(AccessDeniedException.class);
     }
+
+    @Test
+    @DisplayName("내가 보낸 요청 전체(mine): PMO만, 사업명과 함께 최신순 (관리자 콘솔)")
+    void mine() {
+        loginAs(pmo);
+        service.request(secret.getProjectId(), "분기 점검", 7);
+        var mine = service.mine();
+        assertThat(mine).singleElement().satisfies(m -> {
+            assertThat(m.projectName()).isEqualTo("가상 기밀 사업");
+            assertThat(m.grant().status()).isEqualTo("REQUESTED");
+        });
+        loginAs(pm);
+        assertThatThrownBy(() -> service.mine()).isInstanceOf(AccessDeniedException.class);
+    }
 }

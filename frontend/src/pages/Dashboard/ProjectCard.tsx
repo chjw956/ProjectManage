@@ -65,7 +65,7 @@ function MaskedProjectCard({ projectId, name, signalKey }: {
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
-  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone, masked } = project
+  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone, nextObligation, evidenceMissing, masked, archived } = project
 
   const signalKey = (statusSignal?.status ?? 'NORMAL') as keyof typeof SIGNAL_STYLE
   const signal = SIGNAL_STYLE[signalKey]
@@ -78,7 +78,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
   }
 
   return (
-    <div className={`bg-white rounded-xl border border-slate-200 border-l-4 ${BORDER_LEFT[signalKey]} shadow-sm hover:shadow-md transition-shadow flex flex-col`}>
+    <div className={`bg-white rounded-xl border border-slate-200 border-l-4 ${BORDER_LEFT[signalKey]} shadow-sm hover:shadow-md transition-shadow flex flex-col ${archived ? 'opacity-70' : ''}`}>
       {/* 카드 헤더 */}
       <div className="p-5 pb-4">
         <div className="flex items-start justify-between gap-2 mb-3">
@@ -87,6 +87,9 @@ export function ProjectCard({ project }: ProjectCardProps) {
               {typeLabel}
             </span>
             <span className="text-xs text-slate-500">{phase}</span>
+            {archived && (
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">보관됨</span>
+            )}
           </div>
           {/* 상태 신호 배지 */}
           <span className={`flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full border ${signal.badge}`}>
@@ -147,6 +150,30 @@ export function ProjectCard({ project }: ProjectCardProps) {
           </span>
         )}
       </div>
+
+      {/* 정부사업 의무 일정: 기한 초과 빨강, 14일 이내 주황 */}
+      {nextObligation && (
+        <div className="-mt-1 flex items-center justify-between gap-2 px-5 pb-3 text-xs">
+          <span className="min-w-0 truncate text-slate-500">
+            의무 일정 <span className="font-medium text-slate-700">{nextObligation.title}</span>
+          </span>
+          <span
+            data-testid="obligation-badge"
+            className={`shrink-0 rounded-full px-2 py-0.5 font-bold ${
+              (nextObligation.dDay ?? 0) > 0 ? 'bg-red-100 text-red-700'
+                : (nextObligation.dDay ?? 0) >= -14 ? 'bg-orange-100 text-orange-700' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {(nextObligation.dDay ?? 0) > 0 ? `기한 초과 ${nextObligation.dDay}일` : displayDDay(nextObligation.dDay ?? 0)}
+          </span>
+        </div>
+      )}
+
+      {(evidenceMissing ?? 0) > 0 && (
+        <div className="-mt-1 px-5 pb-3 text-xs">
+          <span data-testid="evidence-badge" className="rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-700">증빙 누락 {evidenceMissing}</span>
+        </div>
+      )}
 
       {/* 푸터 */}
       <div className="px-5 py-3 border-t border-slate-100 bg-slate-50 rounded-b-xl flex items-center justify-between">

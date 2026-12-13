@@ -96,6 +96,18 @@ export const EVENT_TYPE_LABEL: Record<string, string> = {
   MEMBER_CHANGED: '담당·참여 변경',
   TASK_DELETED: '업무 삭제',
   MILESTONE_DELETED: '마일스톤 삭제',
+  PHASE_CHANGED: '단계 변경',
+  PROJECT_UPDATED: '사업 정보 변경',
+  PROJECT_ARCHIVED: '보관(종료)',
+  PROJECT_UNARCHIVED: '보관 해제',
+  TEMPLATE_APPLIED: '템플릿 구성',
+  BRIEFING_PINNED: '브리핑 고정',
+  APPROVAL_DONE: '결재 완료',
+  PROJECT_CREATED: '사업 등록',
+  DOCUMENT_LINKED: '문서 첨부',
+  DOCUMENT_UNLINKED: '문서 첨부 해제',
+  FOLDER_CHANGED: 'NAS 폴더',
+  FILE_SAVED: '문서 저장',
 }
 
 /** 타임라인 필터 묶음 (유형 여러 개를 한 번에) */
@@ -105,7 +117,8 @@ export const EVENT_TYPE_GROUPS: { key: string; label: string; types: string[] }[
   { key: 'schedule', label: '일정', types: ['SCHEDULE_CHANGED', 'ACTUAL_DATE_CHANGED', 'MILESTONE', 'MILESTONE_DELETED'] },
   { key: 'member', label: '사람', types: ['MEMBER_CHANGED'] },
   { key: 'work', label: '업무', types: ['STATUS_CHANGED', 'PROGRESS_UPDATED', 'TASK_DELETED'] },
-  { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'KICKOFF', 'START', 'SUBMIT', 'CHANGE'] },
+  { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'APPROVAL_DONE', 'KICKOFF', 'START', 'SUBMIT', 'CHANGE', 'BRIEFING_PINNED'] },
+  { key: 'document', label: '문서', types: ['DOCUMENT_LINKED', 'DOCUMENT_UNLINKED', 'FOLDER_CHANGED', 'FILE_SAVED'] },
 ]
 
 export const ISSUE_GRADE_LABEL: Record<string, string> = { HIGH: '상', MID: '중', LOW: '하' }
@@ -141,3 +154,33 @@ export const PAYMENT_STATUS_COLOR: Record<string, string> = {
   PAID: 'bg-emerald-100 text-emerald-700',
   DELAYED: 'bg-red-100 text-red-700',
 }
+
+/** 정부사업 의무 일정 유형 (slice-evidence.md §A) */
+export const OBLIGATION_TYPES = ['REPORT', 'SETTLEMENT', 'OUTCOME', 'OTHER'] as const
+export const OBLIGATION_TYPE_LABEL: Record<string, string> = { REPORT: '보고', SETTLEMENT: '정산', OUTCOME: '성과 보고', OTHER: '기타' }
+/** 캘린더 칩 색 (유형별) */
+export const OBLIGATION_TYPE_COLOR: Record<string, string> = {
+  REPORT: 'bg-blue-100 text-blue-800 border-blue-200',
+  SETTLEMENT: 'bg-amber-100 text-amber-800 border-amber-200',
+  OUTCOME: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  OTHER: 'bg-slate-100 text-slate-700 border-slate-200',
+}
+/** 의무 일정 상태 (서버 계산) */
+export const OBLIGATION_STATUS_LABEL: Record<string, string> = { PENDING: '대기', DONE: '완료', OVERDUE: '기한 초과' }
+export const OBLIGATION_STATUS_COLOR: Record<string, string> = {
+  PENDING: 'bg-slate-100 text-slate-600',
+  DONE: 'bg-emerald-100 text-emerald-700',
+  OVERDUE: 'bg-red-100 text-red-700',
+}
+
+/** 증빙 상태 (slice-evidence.md §D). 누락은 서버가 계산한 missing으로 따로 표시 */
+export const EVIDENCE_STATUS_LABEL: Record<string, string> = {
+  MISSING: '미제출', SUBMITTED: '제출', CONFIRMED: '확인완료', NOT_APPLICABLE: '해당없음',
+}
+export const EVIDENCE_STATUS_COLOR: Record<string, string> = {
+  MISSING: 'bg-slate-100 text-slate-600',
+  SUBMITTED: 'bg-blue-100 text-blue-700',
+  CONFIRMED: 'bg-emerald-100 text-emerald-700',
+  NOT_APPLICABLE: 'bg-slate-100 text-slate-400 line-through',
+}
+export const EVIDENCE_TARGET_LABEL: Record<string, string> = { PAYMENT: '집행', OBLIGATION: '의무 일정' }

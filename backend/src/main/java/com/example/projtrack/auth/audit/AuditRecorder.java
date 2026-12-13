@@ -1,5 +1,8 @@
 package com.example.projtrack.auth.audit;
 
+import com.example.projtrack.integration.IntegrationAuthFilter;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.example.projtrack.auth.policy.AccessBasis;
 import com.example.projtrack.auth.policy.UserContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,6 +46,35 @@ public class AuditRecorder {
         save(now, user.userId(), user.username(), action, projectId, basis.name(), currentRequest(), null);
     }
 
+    /**
+     * 파일 내려받기 (logging-review.md L-F, 결정 L-6). 비참여자(PMO·열람 권한)와 기밀 사업만, 매번 남긴다.
+     * 경로는 남기지 않고 파일 이름만 detail에 둔다.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void download(UserContext user, Long projectId, AccessBasis basis, String fileName) {
+        save(OffsetDateTime.now(clock), user.userId(), user.username(), "DOWNLOAD", projectId, basis.name(),
+            currentRequest(), java.util.Map.of("file", fileName == null ? "" : fileName));
+    }
+
+    /**
+     * 권한 거부 시도 (logging-review.md L-3). 같은 계정·사업(사업 없으면 같은 계정·기능)은 10분에 1건.
+     * 등록되지 않은 계정도 계정 이름으로 남긴다 (actorUserId null).
+     *
+     * @param required 필요했던 권한 (예: "READ", "PMO", "SYS_ADMIN", "ACTIVE_USER")
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void denied(Long actorUserId, String actorUsername, Long projectId, String required) {
+        if (actorUsername == null) return;
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime since = now.minusMinutes(READ_DEDUP_MINUTES);
+        boolean recent = projectId == null
+            ? repo.existsByActorUsernameAndProjectIdIsNullAndActionAndOccurredAtAfter(actorUsername, "DENIED", since)
+            : repo.existsByActorUsernameAndProjectIdAndActionAndOccurredAtAfter(actorUsername, projectId, "DENIED", since);
+        if (recent) return;
+        save(now, actorUserId, actorUsername, "DENIED", projectId, null, currentRequest(),
+            java.util.Map.of("required", required));
+    }
+
     /** 권한 요청·승인·역할 변경 등 사건 기록 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void event(Long actorUserId, String actorUsername, String action, Long projectId, Object detail) {
@@ -59,8 +91,29 @@ public class AuditRecorder {
         log.setProjectId(projectId);
         log.setBasis(basis);
         log.setTarget(target);
-        log.setDetail(detail == null ? null : objectMapper.writeValueAsString(detail));
+        log.setDetail(withVia(detail));
         repo.save(log);
+    }
+
+    /**
+     * 연동 API를 거친 요청이면 detail에 {@code via: 클라이언트 ID}를 붙인다 (slice-integration.md §A).
+     * detail이 JSON 객체가 아니면 {@code {via, detail}}로 감싼다.
+     */
+    private String withVia(Object detail) {
+        String via = null;
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
+                && attrs.getRequest().getAttribute(IntegrationAuthFilter.CLIENT_ATTR) instanceof String id) {
+            via = id;
+        }
+        if (via == null) return detail == null ? null : objectMapper.writeValueAsString(detail);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("via", via);
+        if (detail != null) {
+            Object tree = objectMapper.convertValue(detail, Object.class);
+            if (tree instanceof Map<?, ?> m) m.forEach((k, v) -> out.put(String.valueOf(k), v));
+            else out.put("detail", tree);
+        }
+        return objectMapper.writeValueAsString(out);
     }
 
     /** "GET /api/v1/projects/3" 형태. 요청 밖(배치)이면 null */

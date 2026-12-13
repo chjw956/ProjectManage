@@ -72,7 +72,7 @@ class BudgetServiceTest {
                                           LocalDate actual, Long actualAmount, String reason) {
         return new BudgetDtos.PaymentRequest(name, "ADVANCE", "OWN", planned,
             plannedAmount == null ? null : won(plannedAmount), actual, actualAmount == null ? null : won(actualAmount),
-            false, null, null, null, reason);
+            false, null, null, null, reason, null);
     }
 
     private BudgetDtos.Payment create(String name, LocalDate planned, long amount) {
@@ -203,7 +203,7 @@ class BudgetServiceTest {
         BudgetDtos.Payment c = create("가상 항목", today.plusDays(10), 10_000_000);
 
         budget.update(p.getProjectId(), c.paymentId(), new BudgetDtos.PaymentRequest("가상 항목(수정)", "ADVANCE", "JOINT",
-            today.plusDays(10), won(10_000_000), null, null, true, "FAKE-1", "https://gw.example.internal/1", "메모", null));
+            today.plusDays(10), won(10_000_000), null, null, true, "FAKE-1", "https://gw.example.internal/1", "메모", null, null));
 
         assertThat(events("PAYMENT_CHANGED")).isEmpty();
         assertThat(budget.get(p.getProjectId(), c.paymentId()).executorType()).isEqualTo("JOINT");
@@ -239,7 +239,7 @@ class BudgetServiceTest {
         assertThatThrownBy(() -> budget.create(p.getProjectId(), req("짝 없음", today, 1L, today, null, null)))
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> budget.create(p.getProjectId(), new BudgetDtos.PaymentRequest("링크", "ADVANCE", "OWN",
-            today, won(1), null, null, false, null, "file:///etc/passwd", null, null)))
+            today, won(1), null, null, false, null, "file:///etc/passwd", null, null, null)))
             .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -294,7 +294,7 @@ class BudgetServiceTest {
         create("가상 서버", today.plusDays(10), 100_000_000);
         create("가상 용역", today.plusDays(40), 300_000_000);
         budget.create(p.getProjectId(), new BudgetDtos.PaymentRequest("가상 미지정", "FINAL", null,
-            today.plusDays(50), won(50_000_000), null, null, false, null, null, null, null));
+            today.plusDays(50), won(50_000_000), null, null, false, null, null, null, null, null));
 
         BudgetDtos.Overview o = budget.overview(p.getProjectId(), new BudgetService.Filter("서버", null, null, null, null));
 

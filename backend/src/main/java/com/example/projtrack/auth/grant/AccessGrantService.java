@@ -124,13 +124,8 @@ public class AccessGrantService {
     @Transactional(readOnly = true)
     public List<AccessGrantResponse> list(Long projectId) {
         UserContext user = accessChecker.requireActiveUser();
-        boolean pm;
-        try {
-            accessChecker.checkActivePm(projectId);
-            pm = true;
-        } catch (AccessDeniedException e) {
-            pm = false;
-        }
+        // 판정만 한다 (거부 기록을 남기지 않게 예외 대신 boolean)
+        boolean pm = accessChecker.isActivePm(projectId);
         List<ProjectAccessGrant> grants;
         if (pm) {
             grants = grantRepo.findByProjectIdOrderByCreatedAtDesc(projectId);
@@ -141,6 +136,19 @@ public class AccessGrantService {
         }
         return grants.stream().map(this::toResponse).toList();
     }
+
+    /** PMO 본인이 보낸 열람 요청 전체 (관리자 콘솔 "기밀 열람 요청" 탭, slice-admin.md §A). 사업명은 PMO가 목록에서도 보는 값 */
+    @Transactional(readOnly = true)
+    public List<MyAccessGrant> mine() {
+        UserContext user = accessChecker.requirePmo();
+        var grants = grantRepo.findByGranteeUserIdOrderByCreatedAtDesc(user.userId());
+        Map<Long, String> names = new java.util.HashMap<>();
+        projectRepo.findAllById(grants.stream().map(ProjectAccessGrant::getProjectId).distinct().toList())
+            .forEach(p -> names.put(p.getProjectId(), p.getName()));
+        return grants.stream().map(g -> new MyAccessGrant(names.get(g.getProjectId()), toResponse(g))).toList();
+    }
+
+    public record MyAccessGrant(String projectName, AccessGrantResponse grant) {}
 
     // -------------------------------------------------------------------------
 

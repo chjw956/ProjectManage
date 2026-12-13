@@ -1,0 +1,79 @@
+# =============================================================================
+# 운영 프로필 (docs/plans/pilot-auth-deploy.md §B, docs/ops/deploy.md)
+# 값은 모두 환경 변수로 받는다. 이 파일에는 비밀값·서버 주소를 두지 않는다.
+# 환경 변수 목록: deploy/projtrack.env.example → 서버의 /etc/projtrack/projtrack.env
+# 기본값이 없는 변수(DB·웹 주소)는 비어 있으면 서버가 시작하지 않는다.
+# =============================================================================
+
+spring:
+  datasource:
+    # 실행 계정: 읽기·쓰기만, 테이블 소유자 아님 (결정 PD-7, deploy/db/roles.sql.example)
+    url: ${DB_URL}
+    username: ${DB_APP_USER}
+    password: ${DB_APP_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+  flyway:
+    # 마이그레이션은 소유자 계정으로만. 시드(가상 데이터)는 넣지 않는다
+    user: ${DB_OWNER_USER}
+    password: ${DB_OWNER_PASSWORD}
+    locations: classpath:db/migration
+  docker:
+    compose:
+      enabled: false
+
+server:
+  # nginx 뒤에서만 받는다 (nginx → 127.0.0.1:8080)
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
+  # nginx가 넘기는 X-Forwarded-* 로 HTTPS·호스트를 인식 (쿠키 Secure·링크)
+  forward-headers-strategy: native
+  error:
+    include-stacktrace: never
+    include-message: never
+  servlet:
+    session:
+      cookie:
+        secure: ${SESSION_COOKIE_SECURE:true}
+
+# API 문서 화면은 운영에서 끈다 (개발 서버에서 본다)
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+auth:
+  mode: ${AUTH_MODE:ldap}
+
+nas:
+  allowed-roots: ${NAS_ALLOWED_ROOTS}
+
+onlyoffice:
+  # 문서 서버가 없으면 비워 둔다 (파일럿 P-6: 링크만)
+  server-url: ${ONLYOFFICE_SERVER_URL:}
+  # 문서 서버가 백엔드를 부르는 주소. 보통 웹 주소(nginx 경유)
+  callback-host: ${ONLYOFFICE_CALLBACK_HOST:${WEB_BASE_URL}}
+  jwt-secret: ${ONLYOFFICE_JWT_SECRET:}
+
+integration:
+  web-base-url: ${WEB_BASE_URL}
+
+ehr:
+  client: ${EHR_CLIENT:db}
+  sync:
+    # 첫 동기화는 관리자 콘솔에서 dry-run으로 건수를 확인한 뒤 켠다 (slice-ehr-db.md §6)
+    enabled: ${EHR_SYNC_ENABLED:false}
+
+logging:
+  file:
+    name: ${LOG_FILE:/var/log/projtrack/projtrack.log}

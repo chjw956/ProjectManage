@@ -9,16 +9,22 @@ import {
 import { ServerError } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 
-type TargetType = 'TASK' | 'ISSUE' | 'DECISION' | 'PAYMENT'
+type TargetType = 'TASK' | 'ISSUE' | 'DECISION' | 'PAYMENT' | 'EVIDENCE'
 
 /** 첨부 = 원본 위치 링크 (NAS 경로 또는 URL, 업로드 없음) */
-export function AttachmentList({ projectId, targetType, targetId, canWrite }: {
+export function AttachmentList({ projectId, targetType, targetId, canWrite, title: heading = '첨부', onChanged }: {
   projectId: number; targetType: TargetType; targetId: number; canWrite: boolean
+  title?: string
+  /** 붙이거나 뗀 뒤 (증빙: 파일 유무로 상태가 바뀌므로 상위 목록도 새로 읽는다) */
+  onChanged?: () => void
 }) {
   const queryClient = useQueryClient()
   const params = { targetType, targetId }
   const { data } = useListAttachments(projectId, params)
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: getListAttachmentsQueryKey(projectId, params) })
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: getListAttachmentsQueryKey(projectId, params) })
+    onChanged?.()
+  }
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [source, setSource] = useState<'NAS' | 'URL'>('NAS')
@@ -29,9 +35,9 @@ export function AttachmentList({ projectId, targetType, targetId, canWrite }: {
   const remove = useRemoveAttachment({ mutation: { onSuccess: invalidate } })
 
   return (
-    <section aria-label="첨부" className="space-y-2">
+    <section aria-label={heading} className="space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-800">첨부 {data ? `(${data.length})` : ''}</h3>
+        <h3 className="text-sm font-semibold text-slate-800">{heading} {data ? `(${data.length})` : ''}</h3>
         {canWrite && !open && (
           <button type="button" onClick={() => setOpen(true)} className="text-xs text-blue-600 hover:underline">+ 링크 붙이기</button>
         )}

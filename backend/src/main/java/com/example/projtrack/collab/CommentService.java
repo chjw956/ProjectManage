@@ -64,6 +64,7 @@ public class CommentService {
 
     public CommentWriteResponse create(Long projectId, String targetType, Long targetId, Long parentId, String body) {
         accessChecker.checkRead(projectId);
+        accessChecker.requireNotArchived(projectId);   // 보관 사업은 읽기 전용 (댓글 포함)
         UserContext me = accessChecker.requireActiveUser();
         var target = targets.require(targetType, targetId, projectId);
         if (parentId != null) {
@@ -125,6 +126,7 @@ public class CommentService {
 
     public CommentResponse edit(Long projectId, Long commentId, String body) {
         accessChecker.checkRead(projectId);
+        accessChecker.requireNotArchived(projectId);   // 보관 사업은 읽기 전용 (댓글 포함)
         Comment c = ownComment(projectId, commentId);
         c.setBody(body.strip());
         c.setEditedAt(OffsetDateTime.now(clock));
@@ -135,6 +137,7 @@ public class CommentService {
     /** 삭제는 흔적을 남긴다 (본문은 응답에서 숨김) */
     public void delete(Long projectId, Long commentId) {
         accessChecker.checkRead(projectId);
+        accessChecker.requireNotArchived(projectId);   // 보관 사업은 읽기 전용 (댓글 포함)
         Comment c = ownComment(projectId, commentId);
         c.setDeletedAt(OffsetDateTime.now(clock));
         commentRepo.save(c);

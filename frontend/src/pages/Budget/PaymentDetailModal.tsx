@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useDeletePayment, useGetPayment } from '@/api/generated/budget/budget'
-import type { PaymentResponse } from '@/api/generated/model'
+import type { BudgetLineResponse, PaymentResponse } from '@/api/generated/model'
 import { Modal, dangerButtonClass, secondaryButtonClass } from '@/components/Modal'
 import { DeleteConfirmModal } from '@/features/gantt/DeleteConfirmModal'
+import { EvidenceChecklist } from '@/features/evidence/EvidenceChecklist'
 import { CollabSection } from '@/features/records/CollabSection'
 import { toErrorMessage } from '@/lib/api-error'
 import { EXECUTOR_LABEL, PAY_TYPE_LABEL, PAYMENT_STATUS_COLOR, PAYMENT_STATUS_LABEL, TIMING_LABEL } from '@/lib/constants'
@@ -10,8 +11,10 @@ import { formatDate } from '@/lib/date'
 import { formatMillion } from '@/lib/money'
 
 /** 집행 항목 상세: 계획·실집행, 결재 문서, 증빙(공통 첨부)·댓글. 수정·삭제는 PM만 */
-export function PaymentDetailModal({ projectId, paymentId, canEdit, onEdit, onChanged, onClose }: {
+export function PaymentDetailModal({ projectId, paymentId, canEdit, lines, onEdit, onChanged, onClose }: {
   projectId: number; paymentId: number; canEdit: boolean
+  /** 정부사업의 비목 (사내 사업이면 undefined) */
+  lines?: BudgetLineResponse[]
   onEdit: (p: PaymentResponse) => void; onChanged: () => void; onClose: () => void
 }) {
   const { data: p, isLoading, isError, error } = useGetPayment(projectId, paymentId)
@@ -43,6 +46,7 @@ export function PaymentDetailModal({ projectId, paymentId, canEdit, onEdit, onCh
               {row('결재 문서', p.approvalDocUrl
                 ? <a href={p.approvalDocUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">{p.approvalDocNo || p.approvalDocUrl}</a>
                 : (p.approvalDocNo || '—'))}
+              {lines && row('비목', lines.find((l) => l.lineId === p.budgetLineId)?.name ?? <span className="text-amber-700">미연결</span>)}
               {row('출처', p.source === 'WA' ? 'WA 법인카드' : '수동 입력')}
               {p.memo && row('비고', <span className="whitespace-pre-wrap">{p.memo}</span>)}
               {p.incomplete && (
@@ -51,7 +55,8 @@ export function PaymentDetailModal({ projectId, paymentId, canEdit, onEdit, onCh
                 </p>
               )}
             </dl>
-            <CollabSection projectId={projectId} targetType="PAYMENT" targetId={paymentId} attachmentTitle="증빙 문서" />
+            {lines && <EvidenceChecklist projectId={projectId} targetType="PAYMENT" targetId={paymentId} />}
+            <CollabSection projectId={projectId} targetType="PAYMENT" targetId={paymentId} attachmentTitle={lines ? '관련 문서' : '증빙 문서'} />
           </>
         )}
       </Modal>

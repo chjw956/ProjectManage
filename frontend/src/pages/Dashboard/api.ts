@@ -14,6 +14,8 @@ export interface CreateProjectRequest {
   evidenceFolderLabel?: string | null
   /** 증적자료 폴더 NAS 경로 (선택) */
   evidenceFolderPath?: string | null
+  /** 사업 템플릿 (선택). 있으면 startDate(협약 시작일) 필수, endDate가 없으면 템플릿 기본 기간 */
+  templateId?: number | null
 }
 
 export const createProject = (body: CreateProjectRequest) =>

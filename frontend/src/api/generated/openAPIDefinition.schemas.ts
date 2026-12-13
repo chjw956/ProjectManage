@@ -4,6 +4,19 @@
  * OpenAPI definition
  * OpenAPI spec version: v0
  */
+export interface UpdateProjectRequest {
+  name?: string;
+  phase?: string;
+  summary?: string;
+  startDate?: string;
+  endDate?: string;
+  clearStartDate?: boolean;
+  clearEndDate?: boolean;
+  securityLevel?: string;
+  ownerDeptCode?: string;
+  reason?: string;
+}
+
 export interface WeeklySubmitRequest {
   week?: string;
   doneText?: string;
@@ -112,6 +125,7 @@ export interface PaymentRequest {
      * @maxLength 1000
      */
   reason?: string;
+  budgetLineId?: number;
 }
 
 export interface PaymentResponse {
@@ -134,6 +148,38 @@ export interface PaymentResponse {
   source?: string;
   memo?: string;
   amountMasked?: boolean;
+  budgetLineId?: number;
+}
+
+export interface ObligationRequest {
+  /** @pattern REPORT|SETTLEMENT|OUTCOME|OTHER */
+  type: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  title: string;
+  deadline: string;
+  memo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface ObligationResponse {
+  obligationId?: number;
+  projectId?: number;
+  projectName?: string;
+  type?: string;
+  title?: string;
+  deadline?: string;
+  doneDate?: string;
+  submissionUrl?: string;
+  memo?: string;
+  status?: string;
+  dDay?: number;
 }
 
 export interface MilestoneRequest {
@@ -184,6 +230,70 @@ export interface IssueResponse {
   resolvedAt?: string;
 }
 
+export interface GrantRequest {
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  taskNo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  agency?: string;
+  agreementStart?: string;
+  agreementEnd?: string;
+  /** @minimum 0 */
+  govAmount?: number;
+  /** @minimum 0 */
+  companyAmount?: number;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface GrantResponse {
+  grantId?: number;
+  taskNo?: string;
+  agency?: string;
+  agreementStart?: string;
+  agreementEnd?: string;
+  govAmount?: number;
+  govMillion?: number;
+  companyAmount?: number;
+  companyMillion?: number;
+  totalMillion?: number;
+}
+
+export interface BudgetLineRequest {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  name: string;
+  /** @minimum 0 */
+  budget: number;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface BudgetLineResponse {
+  lineId?: number;
+  name?: string;
+  budget?: number;
+  budgetMillion?: number;
+  executedMillion?: number;
+  remainingMillion?: number;
+  executionRate?: number;
+  paidCount?: number;
+  evidenceMissing?: number;
+}
+
 export interface UpdateFolderRequest {
   /** @minLength 1 */
   label: string;
@@ -224,6 +334,98 @@ export interface BaseEventResponse {
   memo?: string;
 }
 
+export interface TemplateItemSpec {
+  key?: string;
+  kind?: string;
+  parentKey?: string;
+  name?: string;
+  dept?: string;
+  anchor?: string;
+  startOffset?: number;
+  endOffset?: number;
+  milestoneType?: string;
+  obligationType?: string;
+  evidenceTypeIds?: number[];
+}
+
+export interface TemplateRequest {
+  name?: string;
+  projectType?: string;
+  description?: string;
+  defaultMonths?: number;
+  active?: boolean;
+  items?: TemplateItemSpec[];
+}
+
+export interface TemplateDetail {
+  templateId?: number;
+  name?: string;
+  projectType?: string;
+  description?: string;
+  defaultMonths?: number;
+  active?: boolean;
+  items?: TemplateItemSpec[];
+}
+
+export interface NotificationSettingChange {
+  /** @minLength 1 */
+  type: string;
+  /** @minLength 1 */
+  channel: string;
+  enabled: boolean;
+}
+
+export interface UpdateNotificationSettingsRequest {
+  items: NotificationSettingChange[];
+}
+
+export interface NotificationChannelInfo {
+  channel?: string;
+  available?: boolean;
+}
+
+export interface NotificationSettingItem {
+  type?: string;
+  label?: string;
+  inApp?: boolean;
+  mail?: boolean;
+  messenger?: boolean;
+  mailLocked?: boolean;
+  messengerLocked?: boolean;
+}
+
+export interface NotificationSettings {
+  channels?: NotificationChannelInfo[];
+  items?: NotificationSettingItem[];
+}
+
+export interface EvidenceTypeRequest {
+  /**
+     * @minLength 0
+     * @maxLength 50
+     * @pattern [A-Z0-9_]+
+     */
+  code: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  name: string;
+  /** @pattern PAYMENT|OBLIGATION */
+  defaultTarget?: string;
+  sortOrder?: number;
+  active?: boolean;
+}
+
+export interface EvidenceTypeResponse {
+  evidenceTypeId?: number;
+  code?: string;
+  name?: string;
+  defaultTarget?: string;
+  sortOrder?: number;
+  active?: boolean;
+}
+
 export interface SetRolesRequest {
   roles: string[];
   /** @minLength 1 */
@@ -250,11 +452,20 @@ export interface CreateProjectRequest {
   summary?: string;
   evidenceFolderLabel?: string;
   evidenceFolderPath?: string;
+  templateId?: number;
 }
 
 export interface NextMilestoneInfo {
   name?: string;
   plannedDate?: string;
+  dDay?: number;
+}
+
+export interface NextObligationInfo {
+  obligationId?: number;
+  title?: string;
+  type?: string;
+  deadline?: string;
   dDay?: number;
 }
 
@@ -274,7 +485,18 @@ export interface ProjectSummaryResponse {
   openIssueCount?: number;
   statusSignal?: StatusSignalInfo;
   nextMilestone?: NextMilestoneInfo;
+  nextObligation?: NextObligationInfo;
+  evidenceMissing?: number;
+  archived?: boolean;
   masked?: boolean;
+}
+
+export interface ReasonRequest {
+  reason?: string;
+}
+
+export interface TemplateFromProjectRequest {
+  name?: string;
 }
 
 export interface CreateTaskRequest {
@@ -284,6 +506,23 @@ export interface CreateTaskRequest {
   assignee?: string;
   plannedStart?: string;
   plannedEnd?: string;
+}
+
+export interface ObligationReopenRequest {
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason: string;
+}
+
+export interface ObligationCompleteRequest {
+  doneDate?: string;
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
+  submissionUrl?: string;
 }
 
 export interface AddMemberRequest {
@@ -345,6 +584,41 @@ export interface CreateFileRequest {
 export interface CreatedFileResponse {
   fileKey?: string;
   path?: string;
+}
+
+export interface EvidenceAddRequest {
+  /** @pattern PAYMENT|OBLIGATION */
+  targetType: string;
+  targetId: number;
+  evidenceTypeId: number;
+}
+
+export interface EvidenceItemResponse {
+  evidenceItemId?: number;
+  targetType?: string;
+  targetId?: number;
+  targetName?: string;
+  targetDate?: string;
+  budgetLineId?: number;
+  budgetLineName?: string;
+  evidenceTypeId?: number;
+  typeName?: string;
+  status?: string;
+  missing?: boolean;
+  naReason?: string;
+  confirmedByName?: string;
+  confirmedAt?: string;
+  fileCount?: number;
+}
+
+export interface EvidenceDefaultsRequest {
+  /** @pattern PAYMENT|OBLIGATION */
+  targetType?: string;
+  targetId?: number;
+}
+
+export interface EvidenceDefaultsResponse {
+  added?: number;
 }
 
 export interface DecisionCreateRequest {
@@ -429,10 +703,140 @@ export interface CommentWriteResponse {
   unreachableMentions?: string[];
 }
 
+export interface BriefingPinRequest {
+  note?: string;
+}
+
+export interface BriefingGrantInfo {
+  taskNo?: string;
+  agency?: string;
+  agreementStart?: string;
+  agreementEnd?: string;
+}
+
+export interface BriefingOverview {
+  projectId?: number;
+  name?: string;
+  type?: string;
+  phase?: string;
+  startDate?: string;
+  endDate?: string;
+  summary?: string;
+  ownerDeptName?: string;
+  securityLevel?: string;
+  grant?: BriefingGrantInfo;
+}
+
+export interface BriefingNextMilestone {
+  name?: string;
+  plannedDate?: string;
+  dDay?: number;
+}
+
+export interface BriefingNextObligation {
+  obligationId?: number;
+  title?: string;
+  deadline?: string;
+  dDay?: number;
+}
+
+export interface BriefingStatus {
+  status?: string;
+  reasons?: string[];
+  progress?: number;
+  nextMilestone?: BriefingNextMilestone;
+  nextObligation?: BriefingNextObligation;
+}
+
+export interface BriefingEvent {
+  eventId?: number;
+  date?: string;
+  type?: string;
+  summary?: string;
+}
+
+export interface BriefingDecision {
+  decisionId?: number;
+  date?: string;
+  content?: string;
+  background?: string;
+  reason?: string;
+  decider?: string;
+}
+
+export interface BriefingIssue {
+  issueId?: number;
+  title?: string;
+  grade?: string;
+  targetDate?: string;
+  assignee?: string;
+  overdue?: boolean;
+}
+
+export interface BriefingOpen {
+  issues?: BriefingIssue[];
+  openIssueTotal?: number;
+  overdueObligations?: number;
+  delayedTasks?: number;
+  evidenceMissing?: number;
+}
+
+export interface BriefingDoc {
+  documentId?: number;
+  title?: string;
+  source?: string;
+  location?: string;
+  refCount?: number;
+}
+
+export interface BriefingFolder {
+  folderId?: number;
+  label?: string;
+  path?: string;
+}
+
+export interface BriefingPerson {
+  userId?: number;
+  name?: string;
+  dept?: string;
+  role?: string;
+  recentActivity?: number;
+}
+
+export interface Briefing {
+  generatedOn?: string;
+  overview?: BriefingOverview;
+  status?: BriefingStatus;
+  events?: BriefingEvent[];
+  majorEventTotal?: number;
+  decisions?: BriefingDecision[];
+  validDecisionTotal?: number;
+  open?: BriefingOpen;
+  documents?: BriefingDoc[];
+  folders?: BriefingFolder[];
+  people?: BriefingPerson[];
+}
+
+export interface BriefingPin {
+  briefingId?: number;
+  pinnedAt?: string;
+  pinnedByName?: string;
+  note?: string;
+}
+
+export interface BriefingView {
+  briefing?: Briefing;
+  showing?: string;
+  pinned?: BriefingPin;
+  changesSincePin?: number;
+  canPin?: boolean;
+  history?: BriefingPin[];
+}
+
 export interface CreateAttachmentRequest {
   /**
      * @minLength 1
-     * @pattern TASK|ISSUE|DECISION|PAYMENT
+     * @pattern TASK|ISSUE|DECISION|PAYMENT|EVIDENCE
      */
   targetType: string;
   targetId: number;
@@ -487,6 +891,10 @@ export interface Revoke {
   reason: string;
 }
 
+export interface NotificationRetryResult {
+  requeued?: number;
+}
+
 export interface EhrSyncRunResponse {
   runId?: number;
   startedAt?: string;
@@ -500,6 +908,42 @@ export interface EhrSyncRunResponse {
   deptChangedCount?: number;
   failedCount?: number;
   message?: string;
+}
+
+export interface IntegrationMeetingRequest {
+  externalId?: string;
+  date?: string;
+  title?: string;
+  summary?: string;
+  url?: string;
+}
+
+export interface IntegrationRecorded {
+  eventId?: number;
+  created?: boolean;
+  url?: string;
+}
+
+export interface IntegrationApprovalRequest {
+  externalId?: string;
+  date?: string;
+  docNo?: string;
+  title?: string;
+  url?: string;
+  paymentId?: number;
+}
+
+export interface LoginRequest {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  username: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  password: string;
 }
 
 export interface ChangeStatusRequest {
@@ -548,6 +992,16 @@ export interface IssueStatusRequest {
   reason?: string;
 }
 
+export interface EvidenceStatusRequest {
+  /** @pattern MISSING|SUBMITTED|CONFIRMED|NOT_APPLICABLE */
+  status: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
 export interface EditCommentRequest {
   /** @minLength 1 */
   body: string;
@@ -578,6 +1032,12 @@ export interface UserSummary {
   rankName?: string;
 }
 
+export interface ArchiveInfo {
+  archivedAt?: string;
+  archivedByName?: string;
+  reason?: string;
+}
+
 export interface RecentEventInfo {
   eventId?: number;
   eventDate?: string;
@@ -590,7 +1050,9 @@ export interface ProjectHomeResponse {
   name?: string;
   type?: string;
   phase?: string;
-  status?: string;
+  securityLevel?: string;
+  ownerDeptCode?: string;
+  ownerDeptName?: string;
   startDate?: string;
   endDate?: string;
   summary?: string;
@@ -599,6 +1061,9 @@ export interface ProjectHomeResponse {
   statusSignal?: StatusSignalInfo;
   nextMilestone?: NextMilestoneInfo;
   recentEvents?: RecentEventInfo[];
+  archive?: ArchiveInfo;
+  canManage?: boolean;
+  canUnarchive?: boolean;
 }
 
 export interface WeeklyOverview {
@@ -641,6 +1106,27 @@ export interface TimelinePage {
 export interface TaskNodeResponse {
   process?: TaskResponse;
   subtasks?: TaskResponse[];
+}
+
+export interface ObligationList {
+  items?: ObligationResponse[];
+  canEdit?: boolean;
+  hasGrant?: boolean;
+}
+
+export interface GrantOverview {
+  grant?: GrantResponse;
+  lines?: BudgetLineResponse[];
+  budgetMillion?: number;
+  executedMillion?: number;
+  remainingMillion?: number;
+  executionRate?: number;
+  unlinkedCount?: number;
+  excludedCount?: number;
+  mismatch?: boolean;
+  canEditGrant?: boolean;
+  canEditLines?: boolean;
+  amountVisible?: boolean;
 }
 
 export interface GanttTaskRow {
@@ -686,6 +1172,31 @@ export interface NasFileInfo {
   lastModified?: string;
   extension?: string;
   path?: string;
+}
+
+export interface EvidenceLineMissing {
+  lineId?: number;
+  lineName?: string;
+  missing?: number;
+}
+
+export interface EvidenceSummary {
+  total?: number;
+  missing?: number;
+  submitted?: number;
+  confirmed?: number;
+  notApplicable?: number;
+  obligationMissing?: number;
+}
+
+export interface EvidenceOverview {
+  items?: EvidenceItemResponse[];
+  summary?: EvidenceSummary;
+  byLine?: EvidenceLineMissing[];
+  canEdit?: boolean;
+  canWrite?: boolean;
+  canConfirm?: boolean;
+  canExport?: boolean;
 }
 
 export interface BudgetInputCheck {
@@ -747,6 +1258,35 @@ export interface Card {
 export interface BoardResponse {
   cards?: Card[];
   doneHidden?: number;
+}
+
+export interface TemplateSummary {
+  templateId?: number;
+  name?: string;
+  projectType?: string;
+  description?: string;
+  defaultMonths?: number;
+  active?: boolean;
+  processCount?: number;
+  taskCount?: number;
+  milestoneCount?: number;
+  obligationCount?: number;
+  budgetLineCount?: number;
+}
+
+export interface TemplatePreviewRow {
+  key?: string;
+  kind?: string;
+  parentKey?: string;
+  name?: string;
+  start?: string;
+  end?: string;
+}
+
+export interface TemplatePreview {
+  start?: string;
+  end?: string;
+  rows?: TemplatePreviewRow[];
 }
 
 export interface Customization {
@@ -839,6 +1379,161 @@ export interface MyWorkResponse {
   mentions?: MentionItem[];
 }
 
+export interface PmRef {
+  userId?: number;
+  displayName?: string;
+}
+
+export interface AdminProjectRow {
+  projectId?: number;
+  name?: string;
+  type?: string;
+  securityLevel?: string;
+  ownerDeptName?: string;
+  pms?: PmRef[];
+  status?: string;
+  reasons?: string[];
+  progress?: number;
+  nextObligationDDay?: number;
+  evidenceMissing?: number;
+  executionRate?: number;
+  lastEventDate?: string;
+  archived?: boolean;
+  archivedAt?: string;
+  masked?: boolean;
+  canManage?: boolean;
+}
+
+export interface NotificationChannelStatus {
+  channel?: string;
+  mode?: string;
+  pending?: number;
+  failed?: number;
+  sent24h?: number;
+  failed24h?: number;
+  lastError?: string;
+  lastErrorAt?: string;
+}
+
+export interface IntegrationClientInfo {
+  id?: string;
+  scopes?: string[];
+  tokenConfigured?: boolean;
+}
+
+export interface AuditLogRow {
+  auditId?: number;
+  occurredAt?: string;
+  actorUserId?: number;
+  actorUsername?: string;
+  actorName?: string;
+  action?: string;
+  projectId?: number;
+  projectName?: string;
+  basis?: string;
+  target?: string;
+  detail?: string;
+}
+
+export interface AuditLogPage {
+  items?: AuditLogRow[];
+  total?: number;
+  page?: number;
+  size?: number;
+}
+
+export interface MyAccessGrant {
+  projectName?: string;
+  grant?: AccessGrantResponse;
+}
+
+export interface IntegrationNextMilestone {
+  name?: string;
+  plannedDate?: string;
+  dDay?: number;
+}
+
+export interface IntegrationNextObligation {
+  title?: string;
+  deadline?: string;
+  dDay?: number;
+}
+
+export interface IntegrationProjectRow {
+  projectId?: number;
+  name?: string;
+  type?: string;
+  phase?: string;
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+  reasons?: string[];
+  progress?: number;
+  openIssueCount?: number;
+  nextMilestone?: IntegrationNextMilestone;
+  nextObligation?: IntegrationNextObligation;
+  evidenceMissing?: number;
+  url?: string;
+}
+
+export interface IntegrationPerson {
+  userId?: number;
+  name?: string;
+  dept?: string;
+  role?: string;
+}
+
+export interface IntegrationRecentEvent {
+  eventId?: number;
+  date?: string;
+  type?: string;
+  summary?: string;
+}
+
+export interface IntegrationProjectDetail {
+  project?: IntegrationProjectRow;
+  summary?: string;
+  ownerDeptName?: string;
+  people?: IntegrationPerson[];
+  recentEvents?: IntegrationRecentEvent[];
+}
+
+export interface LinkedTimelinePage {
+  url?: string;
+  data?: TimelinePage;
+}
+
+export interface LinkedListObligationResponse {
+  url?: string;
+  data?: ObligationResponse[];
+}
+
+export interface LinkedListIssueResponse {
+  url?: string;
+  data?: IssueResponse[];
+}
+
+export interface LinkedListDecisionResponse {
+  url?: string;
+  data?: DecisionResponse[];
+}
+
+export interface IntegrationBudgetRate {
+  executionRate?: number;
+  delayed?: number;
+  totalCount?: number;
+  url?: string;
+}
+
+export interface LinkedBriefing {
+  url?: string;
+  data?: Briefing;
+}
+
+export interface AuthConfig {
+  mode?: string;
+}
+
 export interface DeleteRequest {
   /** @minLength 1 */
   reason: string;
@@ -852,9 +1547,18 @@ export interface PaymentDeleteRequest {
   reason: string;
 }
 
+export type ListProjectsParams = {
+  includeArchived?: boolean;
+};
+
 export type ListIssuesParams = {
   /** open | closed | all */
   status?: string;
+};
+
+export type GetEvidenceParams = {
+  targetType?: string;
+  targetId?: number;
 };
 
 export type ListDecisionsParams = {
@@ -871,6 +1575,10 @@ export type ListAttachmentsParams = {
   targetId: number;
 };
 
+export type ListTemplatesParams = {
+  includeInactive?: boolean;
+};
+
 export type OnlyOfficeCallbackParams = {
   key: string;
 };
@@ -878,6 +1586,10 @@ export type OnlyOfficeCallbackParams = {
 export type OnlyOfficeCallbackBody = {[key: string]: unknown};
 
 export type OnlyOfficeCallback200 = {[key: string]: number};
+
+export type ListEvidenceTypesParams = {
+  includeInactive?: boolean;
+};
 
 export type RunParams = {
   dryRun?: boolean;
@@ -918,13 +1630,28 @@ export type GetBudgetParams = {
   status?: string;
 };
 
+export type GetBriefingParams = {
+  view?: string;
+};
+
 export type GetBoardParams = {
   includeAllDone?: boolean;
+};
+
+export type PreviewTemplateParams = {
+  start: string;
+  months?: number;
+  end?: string;
 };
 
 export type GetConfigParams = {
   key: string;
   mode?: string;
+};
+
+export type GetObligationCalendarParams = {
+  from: string;
+  to: string;
 };
 
 export type ListNotificationsParams = {
@@ -933,6 +1660,46 @@ export type ListNotificationsParams = {
 
 export type SearchAdminUsersParams = {
   q?: string;
+};
+
+export type ProjectsParams = {
+  q?: string;
+  type?: string;
+  archived?: string;
+};
+
+export type AuditLogsParams = {
+  from: string;
+  to: string;
+  actor?: string;
+  action?: string;
+  projectId?: number;
+  page?: number;
+  size?: number;
+};
+
+export type IntegrationProjectsParams = {
+  q?: string;
+  type?: string;
+  status?: string;
+};
+
+export type IntegrationTimelineParams = {
+  from?: string;
+  to?: string;
+  types?: string[];
+  q?: string;
+  major?: boolean;
+  page?: number;
+  size?: number;
+};
+
+export type IntegrationIssuesParams = {
+  status?: string;
+};
+
+export type IntegrationDecisionsParams = {
+  validOnly?: boolean;
 };
 
 export type StreamFileParams = {

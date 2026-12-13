@@ -14,6 +14,7 @@ TRUNCATE TABLE
     audit_log, project_access_grant,
     notification, ehr_change_log, ehr_sync_run, app_user_role, dept,
     project_folder,
+    template_item_evidence, template_item, project_template,
     budget_line, obligation,
     decision, weekly_update, issue,
     payment, timeline_event,
@@ -66,13 +67,12 @@ VALUES
 -- project  (project_id: ERP=1, AI=2)
 -- 상태 신호는 쿼리 시 계산됨 (status 컬럼은 무시, ProjectStatusCalculator 참조)
 -- -------------------------
-INSERT INTO project (name, type, phase, status, start_date, end_date, summary, security_level, created_by, updated_by)
+INSERT INTO project (name, type, phase, start_date, end_date, summary, security_level, created_by, updated_by)
 VALUES
     (
         '차세대 ERP 구축 프로젝트',
         'INTERNAL',
         '개발',
-        'NORMAL',
         '2026-01-06',
         '2027-06-30',
         '노후 ERP를 클라우드 기반 차세대 시스템으로 전환하는 사내 IT 프로젝트',
@@ -84,7 +84,6 @@ VALUES
         'AI 기반 공정 최적화 기술 개발',
         'GOV',
         '1차 연도',
-        'NORMAL',
         '2026-03-01',
         '2027-02-28',
         '정부 R&D 과제. AI 모델을 활용해 생산 공정의 품질 불량률을 20% 이상 저감',
@@ -332,18 +331,66 @@ VALUES
 -- -------------------------
 -- obligation
 -- -------------------------
-INSERT INTO obligation (grant_id, type, deadline, status, created_by, updated_by)
+-- 상태는 계산 (완료일 있음 → 완료, 없고 기한 경과 → 초과). 화면의 모든 상태가 보이게:
+-- 완료 1, 기한 초과 1(상태 신호 위험), 임박 1(대시보드 D-n·마감 알림), 이후 2
+INSERT INTO obligation (grant_id, type, title, deadline, done_date, submission_url, memo, created_by, updated_by)
 VALUES
-    (1, 'REPORT', '2026-04-15', 'DONE',    'lseoy', 'lseoy'),
-    (1, 'REPORT', '2027-02-28', 'PENDING', 'lseoy', 'lseoy');
+    (1, 'REPORT',     '착수 보고서 제출',          '2026-04-15', '2026-04-14', 'https://gw.example.internal/fake/report-0', NULL, 'lseoy', 'lseoy'),
+    (1, 'SETTLEMENT', '상반기 사업비 중간 정산',    '2026-12-05', NULL, NULL, '가상 전담기관 정산 시스템 제출', 'lseoy', 'lseoy'),
+    (1, 'REPORT',     '1차년도 중간보고',          '2026-12-23', NULL, NULL, NULL, 'lseoy', 'lseoy'),
+    (1, 'REPORT',     '1차년도 연차보고',          '2027-02-28', NULL, NULL, NULL, 'lseoy', 'lseoy'),
+    (1, 'OUTCOME',    '성과 활용 보고 (종료 후 1년)', '2028-02-28', NULL, NULL, '사업 종료 후 추적 기간', 'lseoy', 'lseoy');
 
 -- -------------------------
 -- budget_line
 -- -------------------------
-INSERT INTO budget_line (grant_id, item_name, budget, spent, evidence_status, created_by, updated_by)
+-- 비목 예산 합계 400백만원 = 정부출연금 300 + 기업부담금 100 (불일치 경고 없음). 집행액은 연결된 집행 항목에서 계산
+INSERT INTO budget_line (grant_id, item_name, budget, created_by, updated_by)
 VALUES
-    (1, '인건비',    150000000, 45000000, 'PARTIAL', 'lseoy', 'lseoy'),
-    (1, '연구재료비',  80000000, 12000000, 'PARTIAL', 'lseoy', 'lseoy');
+    (1, '인건비',      150000000, 'lseoy', 'lseoy'),
+    (1, '연구재료비',     80000000, 'lseoy', 'lseoy'),
+    (1, '외주용역비',    120000000, 'lseoy', 'lseoy'),
+    (1, '연구장비비',     50000000, 'lseoy', 'lseoy');
+
+-- 집행 항목 ↔ 비목 연결 (payment_id는 위 INSERT 순서). 비목이 없는 집행은 "미연결"로 보인다
+UPDATE payment SET budget_line_id = 4 WHERE payment_id = 2;        -- 가상 AI 서버 도입 → 연구장비비 (초과 집행)
+UPDATE payment SET budget_line_id = 3 WHERE payment_id IN (3, 4);  -- 가상 데이터 라벨링 용역 → 외주용역비
+UPDATE payment SET budget_line_id = 2 WHERE payment_id = 5;        -- 가상 클라우드 사용료 → 연구재료비 (입력 확인 필요라 집행액에서 빠짐)
+
+-- -------------------------
+-- evidence_item (증빙 체크리스트, slice-evidence.md §D). 유형 코드표(evidence_type)는 V13이 넣는다
+-- 화면의 모든 상태가 보이게: 확인완료·제출·해당없음·누락(집행됨 / 기한 지난 의무 일정)·누락 아님(계획만, 기한 전)
+-- payment_id·obligation_id는 위 INSERT 순서
+-- -------------------------
+INSERT INTO evidence_item (project_id, target_type, target_id, evidence_type_id, status, na_reason,
+                           confirmed_by, confirmed_at, created_by, updated_by)
+SELECT 2, v.target_type, v.target_id, t.evidence_type_id, v.status, v.na_reason,
+       CASE WHEN v.status = 'CONFIRMED' THEN (SELECT user_id FROM app_user WHERE username = 'lseoy') END,
+       CASE WHEN v.status = 'CONFIRMED' THEN TIMESTAMPTZ '2026-05-02 10:00:00+09' END,
+       'lseoy', 'lseoy'
+  FROM (VALUES
+        ('PAYMENT',    2, 'TAX_INVOICE',   'CONFIRMED',      NULL),
+        ('PAYMENT',    2, 'STATEMENT',     'SUBMITTED',      NULL),
+        ('PAYMENT',    2, 'INSPECTION',    'MISSING',        NULL),   -- 누락 (집행됨)
+        ('PAYMENT',    3, 'TAX_INVOICE',   'MISSING',        NULL),   -- 누락
+        ('PAYMENT',    3, 'STATEMENT',     'NOT_APPLICABLE', '가상 용역 계약상 거래명세서 미발행'),
+        ('PAYMENT',    4, 'TAX_INVOICE',   'MISSING',        NULL),   -- 계획만(지연) → 누락 아님
+        ('PAYMENT',    5, 'TAX_INVOICE',   'SUBMITTED',      NULL),
+        ('OBLIGATION', 1, 'RESULT_REPORT', 'CONFIRMED',      NULL),
+        ('OBLIGATION', 2, 'RESULT_REPORT', 'MISSING',        NULL),   -- 누락 (기한 초과)
+        ('OBLIGATION', 3, 'RESULT_REPORT', 'MISSING',        NULL)    -- 기한 전 → 누락 아님
+       ) AS v(target_type, target_id, code, status, na_reason)
+  JOIN evidence_type t ON t.code = v.code;
+
+-- 제출·확인완료 증빙의 파일 링크 (가상 URL)
+INSERT INTO document_link (project_id, title, doc_type, source, original_url, created_by, updated_by)
+SELECT 2, '가상 증빙 ' || e.evidence_item_id, 'pdf', 'URL',
+       'https://gw.example.internal/fake/evidence-' || e.evidence_item_id || '.pdf', 'lseoy', 'lseoy'
+  FROM evidence_item e WHERE e.status IN ('SUBMITTED', 'CONFIRMED') ORDER BY e.evidence_item_id;
+INSERT INTO document_ref (document_id, ref_type, ref_entity_id, created_by, updated_by)
+SELECT d.document_id, 'EVIDENCE', e.evidence_item_id, 'lseoy', 'lseoy'
+  FROM evidence_item e
+  JOIN document_link d ON d.original_url = 'https://gw.example.internal/fake/evidence-' || e.evidence_item_id || '.pdf';
 
 -- -------------------------
 -- project_folder (가상 경로 — 로컬 개발용)
@@ -361,9 +408,9 @@ VALUES
 -- 참여자: 김민준(PM)만. 디지털혁신팀 팀장(최수진)에게는 목록에 이름·상태만 보이고,
 -- 그 외 사용자에게는 목록에도 나오지 않는다.
 -- -------------------------
-INSERT INTO project (name, type, phase, status, start_date, end_date, summary, security_level,
+INSERT INTO project (name, type, phase, start_date, end_date, summary, security_level,
                      owner_dept_code, created_by, updated_by)
-VALUES ('가상 소재 공정 고도화 과제', 'INTERNAL', '실행', 'NORMAL', '2026-05-01', '2027-04-30',
+VALUES ('가상 소재 공정 고도화 과제', 'INTERNAL', '실행', '2026-05-01', '2027-04-30',
         '가상 기밀 사업 (권한 확인용)', 'SECRET', 'D100', 'kminj', 'kminj');
 
 INSERT INTO project_member (project_id, user_id, role, joined_at, created_by, updated_by)
@@ -432,3 +479,53 @@ SELECT 1, '2026-11-27', 'WEEKLY', '주간 업데이트(2026-W48): 핵심 모듈 
   FROM weekly_update w WHERE w.project_id = 1 AND w.week_no = '2026-W48';
 UPDATE weekly_update w SET event_id = e.event_id
   FROM timeline_event e WHERE e.type = 'WEEKLY' AND e.ref_entity_id = w.update_id AND w.week_no = '2026-W48';
+
+-- -------------------------
+-- 사업 템플릿 (5b, 가상 표준 — 실제 기관 양식이 아님)
+-- 가상 R&D 과제(1년): 공정 4 · Task 8 · 마일스톤 3 · 의무 일정 5 · 비목 4
+-- 오프셋은 협약 시작일(START) 또는 종료일(END) 기준 일수
+-- -------------------------
+INSERT INTO project_template (name, project_type, description, default_months, created_by, updated_by)
+VALUES ('가상 R&D 과제 (1년, 가상 표준)', 'GOV', '로컬 확인용 가상 정부과제 표준 구성', 12, 'system', 'system');
+
+INSERT INTO template_item (template_id, kind, name, dept, anchor, start_offset, end_offset, milestone_type, obligation_type, sort_order, created_by, updated_by)
+SELECT t.template_id, v.kind, v.name, v.dept, v.anchor, v.so, v.eo, v.mt, v.ot, v.ord, 'system', 'system'
+  FROM project_template t,
+       (VALUES ('PROCESS',     '가상 착수·설계',     '연구팀', 'START',   0,   59, NULL,       NULL,         1),
+               ('PROCESS',     '가상 핵심 개발',     '연구팀', 'START',  60,  239, NULL,       NULL,         4),
+               ('PROCESS',     '가상 실증·평가',     '연구팀', 'START', 240,  319, NULL,       NULL,         7),
+               ('PROCESS',     '가상 결과 정리',     '연구팀', 'END',   -44,    0, NULL,       NULL,        10),
+               ('MILESTONE',   '가상 착수 보고',     NULL,     'START',  30, NULL, 'REPORT',   NULL,        20),
+               ('MILESTONE',   '가상 시제품 완성',   NULL,     'START', 239, NULL, 'DELIVERY', NULL,        21),
+               ('MILESTONE',   '가상 최종 평가',     NULL,     'END',   -14, NULL, 'REVIEW',   NULL,        22),
+               ('OBLIGATION',  '가상 협약 체결 보고', NULL,    'START',  14, NULL, NULL,       'REPORT',     30),
+               ('OBLIGATION',  '가상 중간보고',      NULL,     'START', 180, NULL, NULL,       'REPORT',     31),
+               ('OBLIGATION',  '가상 최종보고',      NULL,     'END',    30, NULL, NULL,       'REPORT',     32),
+               ('OBLIGATION',  '가상 사업비 정산',   NULL,     'END',    60, NULL, NULL,       'SETTLEMENT', 33),
+               ('OBLIGATION',  '가상 성과 보고(1년 후)', NULL, 'END',   365, NULL, NULL,       'OUTCOME',    34),
+               ('BUDGET_LINE', '가상 인건비',        NULL,     'START', NULL, NULL, NULL,      NULL,        40),
+               ('BUDGET_LINE', '가상 연구장비비',    NULL,     'START', NULL, NULL, NULL,      NULL,        41),
+               ('BUDGET_LINE', '가상 재료비',        NULL,     'START', NULL, NULL, NULL,      NULL,        42),
+               ('BUDGET_LINE', '가상 위탁연구비',    NULL,     'START', NULL, NULL, NULL,      NULL,        43))
+         AS v(kind, name, dept, anchor, so, eo, mt, ot, ord)
+ WHERE t.name = '가상 R&D 과제 (1년, 가상 표준)';
+
+INSERT INTO template_item (template_id, kind, parent_item_id, name, dept, anchor, start_offset, end_offset, sort_order, created_by, updated_by)
+SELECT p.template_id, 'TASK', p.item_id, v.name, '연구팀', p.anchor, v.so, v.eo, v.ord, 'system', 'system'
+  FROM template_item p
+  JOIN (VALUES ('가상 착수·설계', '가상 요구사항 정의',   0,  29, 2),
+               ('가상 착수·설계', '가상 상세 설계',      30,  59, 3),
+               ('가상 핵심 개발', '가상 모델 개발',      60, 179, 5),
+               ('가상 핵심 개발', '가상 시제품 제작',   150, 239, 6),
+               ('가상 실증·평가', '가상 현장 실증',     240, 299, 8),
+               ('가상 실증·평가', '가상 성능 평가',     280, 319, 9),
+               ('가상 결과 정리', '가상 최종보고서 작성', -44, -7, 11),
+               ('가상 결과 정리', '가상 성과 정리',      -14,  0, 12))
+         AS v(parent, name, so, eo, ord) ON v.parent = p.name
+ WHERE p.kind = 'PROCESS';
+
+-- 중간보고에는 회의록 외에 계약서(수동 유형)도 추가 증빙으로
+INSERT INTO template_item_evidence (item_id, evidence_type_id)
+SELECT i.item_id, e.evidence_type_id
+  FROM template_item i, evidence_type e
+ WHERE i.name = '가상 중간보고' AND e.code = 'CONTRACT';

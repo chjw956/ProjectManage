@@ -1,11 +1,21 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { WeeklyReportModal } from '@/features/weekly/WeeklyReportModal'
 import { useListProjects } from '@/api/generated/project'
 import { ProjectCard } from './ProjectCard'
 import { NewProjectModal } from './NewProjectModal'
 
 export function Dashboard() {
-  const { data: projects, isLoading, isError } = useListProjects()
+  // 보관(종료) 사업은 기본으로 숨긴다. "보관 포함"은 URL에 둔다 (slice-admin.md A-2)
+  const [params, setParams] = useSearchParams()
+  const includeArchived = params.get('archived') === '1'
+  const { data: projects, isLoading, isError } = useListProjects(includeArchived ? { includeArchived: true } : undefined)
+  const toggleArchived = () => setParams((prev) => {
+    const next = new URLSearchParams(prev)
+    if (includeArchived) next.delete('archived')
+    else next.set('archived', '1')
+    return next
+  }, { replace: true })
   const [modalOpen, setModalOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
 
@@ -29,8 +39,20 @@ export function Dashboard() {
                   </strong>
                   건
                 </span>
+                {(() => {
+                  const due = projects.filter((p) => p.nextObligation && (p.nextObligation.dDay ?? 0) >= -14).length
+                  return due > 0 ? (
+                    <span>
+                      의무 기한 14일 이내·초과 <strong className="text-red-600">{due}</strong>건
+                    </span>
+                  ) : null
+                })()}
               </div>
             )}
+            <label className="flex items-center gap-1.5 text-sm text-slate-600">
+              <input type="checkbox" checked={includeArchived} onChange={toggleArchived} />
+              보관 포함
+            </label>
             <button
               type="button"
               onClick={() => setReportOpen(true)}

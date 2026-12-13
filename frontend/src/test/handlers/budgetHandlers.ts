@@ -1,5 +1,5 @@
 import { HttpResponse, http } from 'msw'
-import type { BudgetOverview, PaymentResponse } from '@/api/generated/model'
+import type { BudgetOverview, GrantOverview, PaymentResponse } from '@/api/generated/model'
 
 /** 가상 사업·금액 (실제 사업 정보 아님) */
 export const paymentsFixture: PaymentResponse[] = [
@@ -43,8 +43,25 @@ export const maskedBudgetFixture: BudgetOverview = {
 
 export const budgetHandlers = [
   http.get('/api/v1/projects/:projectId/budget', () => HttpResponse.json(budgetFixture)),
+  http.get('/api/v1/projects/:projectId/grant', () => HttpResponse.json(grantFixture)),
   http.get('/api/v1/projects/:projectId/payments/:paymentId', ({ params }) => {
     const p = paymentsFixture.find((x) => x.paymentId === Number(params.paymentId))
     return p ? HttpResponse.json(p) : new HttpResponse(null, { status: 404 })
   }),
 ]
+
+/** 가상 정부 과제의 협약·비목 */
+export const grantFixture: GrantOverview = {
+  grant: { grantId: 1, taskNo: 'FAKE-2026-R&D-00001', agency: '가상전담기관', agreementStart: '2026-03-01',
+    agreementEnd: '2027-02-28', govAmount: 300000000, govMillion: 300, companyAmount: 100000000, companyMillion: 100,
+    totalMillion: 400 },
+  lines: [
+    { lineId: 3, name: '외주용역비', budget: 120000000, budgetMillion: 120, executedMillion: 42, remainingMillion: 78,
+      executionRate: 35, paidCount: 1 },
+    { lineId: 4, name: '연구장비비', budget: 50000000, budgetMillion: 50, executedMillion: 100, remainingMillion: -50,
+      executionRate: 200, paidCount: 1 },
+  ],
+  budgetMillion: 170, executedMillion: 142, remainingMillion: 28, executionRate: 83.5,
+  unlinkedCount: 1, excludedCount: 0, mismatch: true,
+  canEditGrant: true, canEditLines: true, amountVisible: true,
+}

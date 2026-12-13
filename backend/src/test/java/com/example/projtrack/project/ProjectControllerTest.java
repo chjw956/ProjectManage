@@ -30,6 +30,7 @@ class ProjectControllerTest {
 
     @Autowired MockMvc mockMvc;
     @MockitoBean ProjectService projectService;
+    @MockitoBean ProjectManageService projectManageService;
 
     @TestConfiguration
     static class TestConfig {
@@ -63,7 +64,6 @@ class ProjectControllerTest {
     @DisplayName("GET /api/v1/projects/{id} → 200, 사업 홈 반환")
     void getHome_returns200() throws Exception {
         Project p = project(1L, "AI 최적화");
-        p.setStatus("CAUTION");
         p.setSummary("AI 기반 공정 최적화");
         var signal = new ProjectStatusCalculator.StatusSignal("CAUTION", List.of("열린 HIGH 이슈"));
         var data = new ProjectService.ProjectHomeData(p, List.of(), 1L, null, signal, 30);
@@ -168,7 +168,6 @@ class ProjectControllerTest {
         p.setProjectId(id);
         p.setName(name);
         p.setType("INTERNAL");
-        p.setStatus("NORMAL");
         return p;
     }
 

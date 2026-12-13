@@ -267,4 +267,45 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('masked-project-card')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '열람 요청' })).not.toBeInTheDocument()
   })
+
+  it('정부사업 카드에 다음 의무 일정 D-n, 기한 초과는 "기한 초과 n일", 헤더에 14일 이내·초과 건수', async () => {
+    server.use(http.get('/api/v1/projects', () => HttpResponse.json([
+      { ...projectsFixture[0], nextObligation: { obligationId: 1, title: '가상 중간보고', type: 'REPORT', deadline: '2026-12-23', dDay: -10 } },
+      { ...projectsFixture[1], nextObligation: { obligationId: 2, title: '가상 정산', type: 'SETTLEMENT', deadline: '2026-12-05', dDay: 8 } },
+    ])))
+    renderDashboard()
+    const badges = await screen.findAllByTestId('obligation-badge')
+    expect(badges.map((b) => b.textContent)).toEqual(['D-10', '기한 초과 8일'])
+    expect(screen.getByText(/의무 기한 14일 이내·초과/)).toHaveTextContent('2건')
+  })
+
+  it('정부사업 카드에 증빙 누락 배지 (0건이면 없음)', async () => {
+    server.use(http.get('/api/v1/projects', () => HttpResponse.json([
+      { ...projectsFixture[0], evidenceMissing: 0 },
+      { ...projectsFixture[1], evidenceMissing: 3 },
+    ])))
+    renderDashboard()
+    const badges = await screen.findAllByTestId('evidence-badge')
+    expect(badges.map((b) => b.textContent)).toEqual(['증빙 누락 3'])
+  })
+
+  it('사업 템플릿: 유형에 맞는 템플릿만 고르고, 고르면 시작일이 필수이며 templateId를 보낸다', async () => {
+    const bodies = captureCreateBody()
+    const user = userEvent.setup()
+    renderDashboard()
+    await openModalAndFillName(user)
+    const select = await screen.findByLabelText(/사업 템플릿/)
+    expect(within(select).queryByRole('option', { name: '가상 R&D 표준' })).not.toBeInTheDocument()
+    expect(within(select).getByRole('option', { name: '가상 사내 표준' })).toBeInTheDocument()
+    await user.click(screen.getByLabelText('정부'))
+    await user.selectOptions(screen.getByLabelText(/사업 템플릿/), '1')
+    expect(screen.getByText(/의무 일정 1 · 비목 1/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '등록' }))
+    expect(await screen.findByText('템플릿을 쓰려면 시작일(협약 시작일)을 입력하세요')).toBeInTheDocument()
+    expect(bodies).toHaveLength(0)
+    await user.type(screen.getByLabelText('시작일'), '2027-03-01')
+    await user.click(screen.getByRole('button', { name: '등록' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ type: 'GOV', templateId: 1, startDate: '2027-03-01' })
+  })
 })
