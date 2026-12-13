@@ -42,8 +42,9 @@ public final class CollabDtos {
     /** source: NAS(location = NAS 전체 경로, 사업에 등록된 폴더 아래만) 또는 URL(http·https) */
     public record AttachmentResponse(Long documentId, String title, String source, String location, String docType) {}
 
+    /** targetType EVIDENCE = 증빙 항목의 파일 (첨부만, 댓글·관찰 대상은 아님) */
     public record CreateAttachmentRequest(
-        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION|PAYMENT") String targetType,
+        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION|PAYMENT|EVIDENCE") String targetType,
         @NotNull Long targetId,
         @NotBlank String title,
         @NotBlank @Pattern(regexp = "NAS|URL") String source,

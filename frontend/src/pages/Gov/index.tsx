@@ -11,10 +11,11 @@ import { ObligationDetailModal, ObligationFormModal } from '@/features/obligatio
 import { toErrorMessage } from '@/lib/api-error'
 import { OBLIGATION_STATUS_COLOR, OBLIGATION_STATUS_LABEL, OBLIGATION_TYPE_LABEL } from '@/lib/constants'
 import { displayDDay, formatDate } from '@/lib/date'
+import { EvidenceTab } from '@/features/evidence/EvidenceTab'
 import { GovGrantSection } from './GovGrantSection'
 
 /**
- * 정부사업 (design 4.6, slice-evidence.md 결정 V-2). 탭: 협약·비목 / 의무 일정.
+ * 정부사업 (design 4.6, slice-evidence.md 결정 V-2). 탭: 의무 일정 / 증빙 / 협약·비목.
  * 탭·보기 모드·달·열린 일정은 URL에 둔다. 정부사업이 아니면 서버가 404.
  */
 export function GovPage() {
@@ -27,10 +28,10 @@ export function GovPage() {
     else next.delete(k)
     setParams(next, { replace: true })
   }
-  const tab = params.get('tab') === 'grant' ? 'grant' : 'obligations'
+  const tab = params.get('tab') === 'grant' ? 'grant' : params.get('tab') === 'evidence' ? 'evidence' : 'obligations'
   const queryClient = useQueryClient()
   const invalidate = () => {
-    const prefixes = ['grant', 'obligations', 'budget', 'timeline'].map((s) => `/api/v1/projects/${projectId}/${s}`)
+    const prefixes = ['grant', 'obligations', 'budget', 'timeline', 'evidence'].map((s) => `/api/v1/projects/${projectId}/${s}`)
     void queryClient.invalidateQueries({
       predicate: (q) => typeof q.queryKey[0] === 'string'
         && (prefixes.some((p) => (q.queryKey[0] as string).startsWith(p)) || q.queryKey[0] === '/api/v1/obligations'),
@@ -43,13 +44,15 @@ export function GovPage() {
     <div className="flex flex-1 flex-col gap-5 p-6">
       <div>
         <h1 className="text-xl font-bold text-slate-900">정부사업</h1>
-        <p className="mt-1 text-xs text-slate-500">협약·비목 예산과 보고·정산 의무 일정을 관리합니다. 기한을 넘기면 사업 상태가 "위험"이 됩니다.</p>
+        <p className="mt-1 text-xs text-slate-500">보고·정산 의무 일정, 집행·의무 일정별 증빙, 협약·비목 예산을 관리합니다. 기한을 넘기면 사업 상태가 "위험"이 됩니다.</p>
       </div>
       <div role="tablist" className="flex border-b border-slate-200">
         <button type="button" role="tab" aria-selected={tab === 'obligations'} onClick={() => setParam('tab', null)} className={tabClass(tab === 'obligations')}>의무 일정</button>
+        <button type="button" role="tab" aria-selected={tab === 'evidence'} onClick={() => setParam('tab', 'evidence')} className={tabClass(tab === 'evidence')}>증빙</button>
         <button type="button" role="tab" aria-selected={tab === 'grant'} onClick={() => setParam('tab', 'grant')} className={tabClass(tab === 'grant')}>협약·비목</button>
       </div>
       {tab === 'grant' ? <GrantTab projectId={projectId} onChanged={invalidate} />
+        : tab === 'evidence' ? <EvidenceTab projectId={projectId} params={params} setParam={setParam} />
         : <ObligationsTab projectId={projectId} params={params} setParam={setParam} onChanged={invalidate} />}
     </div>
   )

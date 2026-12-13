@@ -50,7 +50,8 @@ public final class GovDtos {
     @Schema(name = "BudgetLineResponse")
     public record Line(
         Long lineId, String name, BigDecimal budget, BigDecimal budgetMillion, BigDecimal executedMillion,
-        BigDecimal remainingMillion, BigDecimal executionRate, int paidCount
+        BigDecimal remainingMillion, BigDecimal executionRate, int paidCount,
+        int evidenceMissing   // 이 비목에 연결된 집행 항목의 증빙 누락 수 (4b, 계산)
     ) {}
 
     /**

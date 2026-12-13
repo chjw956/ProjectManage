@@ -159,3 +159,15 @@ export const OBLIGATION_STATUS_COLOR: Record<string, string> = {
   DONE: 'bg-emerald-100 text-emerald-700',
   OVERDUE: 'bg-red-100 text-red-700',
 }
+
+/** 증빙 상태 (slice-evidence.md §D). 누락은 서버가 계산한 missing으로 따로 표시 */
+export const EVIDENCE_STATUS_LABEL: Record<string, string> = {
+  MISSING: '미제출', SUBMITTED: '제출', CONFIRMED: '확인완료', NOT_APPLICABLE: '해당없음',
+}
+export const EVIDENCE_STATUS_COLOR: Record<string, string> = {
+  MISSING: 'bg-slate-100 text-slate-600',
+  SUBMITTED: 'bg-blue-100 text-blue-700',
+  CONFIRMED: 'bg-emerald-100 text-emerald-700',
+  NOT_APPLICABLE: 'bg-slate-100 text-slate-400 line-through',
+}
+export const EVIDENCE_TARGET_LABEL: Record<string, string> = { PAYMENT: '집행', OBLIGATION: '의무 일정' }

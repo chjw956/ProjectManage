@@ -89,6 +89,12 @@ public class ProjectAccessChecker {
         return AccessPolicy.canConfirmDecision(e.user(), e.info());
     }
 
+    /** 지금 사용자가 쓰기 권한(활성 PM·MEMBER)이 있는지 (화면 버튼 표시용, 거부·감사 기록 없음) */
+    public boolean canWrite(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        return AccessPolicy.canWrite(e.user(), e.info());
+    }
+
     /** 지금 사용자가 사업 관리 권한(활성 PM, PMO(기밀 제외))이 있는지 (화면 버튼 표시용, 거부·감사 기록 없음) */
     public boolean canManage(Long projectId) {
         Evaluation e = evaluate(projectId);

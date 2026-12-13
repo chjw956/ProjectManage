@@ -278,4 +278,14 @@ describe('Dashboard', () => {
     expect(badges.map((b) => b.textContent)).toEqual(['D-10', '기한 초과 8일'])
     expect(screen.getByText(/의무 기한 14일 이내·초과/)).toHaveTextContent('2건')
   })
+
+  it('정부사업 카드에 증빙 누락 배지 (0건이면 없음)', async () => {
+    server.use(http.get('/api/v1/projects', () => HttpResponse.json([
+      { ...projectsFixture[0], evidenceMissing: 0 },
+      { ...projectsFixture[1], evidenceMissing: 3 },
+    ])))
+    renderDashboard()
+    const badges = await screen.findAllByTestId('evidence-badge')
+    expect(badges.map((b) => b.textContent)).toEqual(['증빙 누락 3'])
+  })
 })

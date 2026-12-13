@@ -65,7 +65,7 @@ function MaskedProjectCard({ projectId, name, signalKey }: {
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
-  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone, nextObligation, masked } = project
+  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone, nextObligation, evidenceMissing, masked } = project
 
   const signalKey = (statusSignal?.status ?? 'NORMAL') as keyof typeof SIGNAL_STYLE
   const signal = SIGNAL_STYLE[signalKey]
@@ -163,6 +163,12 @@ export function ProjectCard({ project }: ProjectCardProps) {
           >
             {(nextObligation.dDay ?? 0) > 0 ? `기한 초과 ${nextObligation.dDay}일` : displayDDay(nextObligation.dDay ?? 0)}
           </span>
+        </div>
+      )}
+
+      {(evidenceMissing ?? 0) > 0 && (
+        <div className="-mt-1 px-5 pb-3 text-xs">
+          <span data-testid="evidence-badge" className="rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-700">증빙 누락 {evidenceMissing}</span>
         </div>
       )}
 

@@ -11,6 +11,7 @@ import com.example.projtrack.gov.domain.GovGrant;
 import com.example.projtrack.gov.dto.GovDtos;
 import com.example.projtrack.gov.repository.BudgetLineRepository;
 import com.example.projtrack.gov.repository.GovGrantRepository;
+import com.example.projtrack.evidence.EvidenceService;
 import com.example.projtrack.history.HistoryRecorder;
 import com.example.projtrack.project.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,7 @@ public class GovGrantService {
     private final PaymentRepository paymentRepo;
     private final ProjectAccessChecker accessChecker;
     private final HistoryRecorder recorder;
+    private final EvidenceService evidenceService;
 
     // =========================================================================
     // 조회
@@ -68,13 +70,15 @@ public class GovGrantService {
             lines.stream().map(l -> new GovGrantCalculator.Line(l.getLineId(), l.getBudget())).toList(),
             paid, g == null ? null : g.getGovAmount(), g == null ? null : g.getCompanyAmount());
 
+        var evidence = evidenceService.missingSummary(projectId);
+        Map<Long, Integer> missingByLine = evidence == null ? Map.of() : evidence.missingByLine();
         Map<Long, LineRow> rows = r.rows().stream().collect(Collectors.toMap(LineRow::lineId, Function.identity()));
         List<GovDtos.Line> lineDtos = lines.stream().map(l -> {
             LineRow row = rows.get(l.getLineId());
             return new GovDtos.Line(l.getLineId(), l.getName(),
                 BudgetAmountMasker.won(l.getBudget(), amount), BudgetAmountMasker.million(l.getBudget(), amount),
                 BudgetAmountMasker.million(row.executed(), amount), BudgetAmountMasker.million(row.remaining(), amount),
-                row.rate(), row.paidCount());
+                row.rate(), row.paidCount(), missingByLine.getOrDefault(l.getLineId(), 0));
         }).toList();
 
         return new GovDtos.Overview(toResponse(g, amount), lineDtos,
@@ -211,7 +215,7 @@ public class GovGrantService {
     /** 쓰기 응답: 쓰는 사람(PM·PMO)은 금액 권한이 있다 */
     private static GovDtos.Line lineResponse(BudgetLine l) {
         return new GovDtos.Line(l.getLineId(), l.getName(), l.getBudget(), BudgetAmountMasker.million(l.getBudget(), true),
-            null, null, null, 0);
+            null, null, null, 0, 0);
     }
 
     private static GovDtos.Grant toResponse(GovGrant g, boolean amount) {

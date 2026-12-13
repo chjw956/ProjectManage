@@ -278,6 +278,7 @@ export interface BudgetLineResponse {
   remainingMillion?: number;
   executionRate?: number;
   paidCount?: number;
+  evidenceMissing?: number;
 }
 
 export interface UpdateFolderRequest {
@@ -318,6 +319,33 @@ export interface BaseEventResponse {
   name?: string;
   plannedDate?: string;
   memo?: string;
+}
+
+export interface EvidenceTypeRequest {
+  /**
+     * @minLength 0
+     * @maxLength 50
+     * @pattern [A-Z0-9_]+
+     */
+  code: string;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  name: string;
+  /** @pattern PAYMENT|OBLIGATION */
+  defaultTarget?: string;
+  sortOrder?: number;
+  active?: boolean;
+}
+
+export interface EvidenceTypeResponse {
+  evidenceTypeId?: number;
+  code?: string;
+  name?: string;
+  defaultTarget?: string;
+  sortOrder?: number;
+  active?: boolean;
 }
 
 export interface SetRolesRequest {
@@ -379,6 +407,7 @@ export interface ProjectSummaryResponse {
   statusSignal?: StatusSignalInfo;
   nextMilestone?: NextMilestoneInfo;
   nextObligation?: NextObligationInfo;
+  evidenceMissing?: number;
   masked?: boolean;
 }
 
@@ -469,6 +498,41 @@ export interface CreatedFileResponse {
   path?: string;
 }
 
+export interface EvidenceAddRequest {
+  /** @pattern PAYMENT|OBLIGATION */
+  targetType: string;
+  targetId: number;
+  evidenceTypeId: number;
+}
+
+export interface EvidenceItemResponse {
+  evidenceItemId?: number;
+  targetType?: string;
+  targetId?: number;
+  targetName?: string;
+  targetDate?: string;
+  budgetLineId?: number;
+  budgetLineName?: string;
+  evidenceTypeId?: number;
+  typeName?: string;
+  status?: string;
+  missing?: boolean;
+  naReason?: string;
+  confirmedByName?: string;
+  confirmedAt?: string;
+  fileCount?: number;
+}
+
+export interface EvidenceDefaultsRequest {
+  /** @pattern PAYMENT|OBLIGATION */
+  targetType?: string;
+  targetId?: number;
+}
+
+export interface EvidenceDefaultsResponse {
+  added?: number;
+}
+
 export interface DecisionCreateRequest {
   decisionDate?: string;
   /** @minLength 1 */
@@ -554,7 +618,7 @@ export interface CommentWriteResponse {
 export interface CreateAttachmentRequest {
   /**
      * @minLength 1
-     * @pattern TASK|ISSUE|DECISION|PAYMENT
+     * @pattern TASK|ISSUE|DECISION|PAYMENT|EVIDENCE
      */
   targetType: string;
   targetId: number;
@@ -667,6 +731,16 @@ export interface IssueStatusRequest {
      */
   status: string;
   resolution?: string;
+  reason?: string;
+}
+
+export interface EvidenceStatusRequest {
+  /** @pattern MISSING|SUBMITTED|CONFIRMED|NOT_APPLICABLE */
+  status: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
   reason?: string;
 }
 
@@ -829,6 +903,31 @@ export interface NasFileInfo {
   lastModified?: string;
   extension?: string;
   path?: string;
+}
+
+export interface EvidenceLineMissing {
+  lineId?: number;
+  lineName?: string;
+  missing?: number;
+}
+
+export interface EvidenceSummary {
+  total?: number;
+  missing?: number;
+  submitted?: number;
+  confirmed?: number;
+  notApplicable?: number;
+  obligationMissing?: number;
+}
+
+export interface EvidenceOverview {
+  items?: EvidenceItemResponse[];
+  summary?: EvidenceSummary;
+  byLine?: EvidenceLineMissing[];
+  canEdit?: boolean;
+  canWrite?: boolean;
+  canConfirm?: boolean;
+  canExport?: boolean;
 }
 
 export interface BudgetInputCheck {
@@ -1000,6 +1099,11 @@ export type ListIssuesParams = {
   status?: string;
 };
 
+export type GetEvidenceParams = {
+  targetType?: string;
+  targetId?: number;
+};
+
 export type ListDecisionsParams = {
   validOnly?: boolean;
 };
@@ -1021,6 +1125,10 @@ export type OnlyOfficeCallbackParams = {
 export type OnlyOfficeCallbackBody = {[key: string]: unknown};
 
 export type OnlyOfficeCallback200 = {[key: string]: number};
+
+export type ListEvidenceTypesParams = {
+  includeInactive?: boolean;
+};
 
 export type RunParams = {
   dryRun?: boolean;

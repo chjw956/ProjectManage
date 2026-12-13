@@ -24,6 +24,9 @@ description: 사업의 일정·상태·담당자·예산·기준일·결정을 �
 | 의무 일정 완료 처리 | X | OBLIGATION_DONE (중요도 2) | `1차년도 중간보고 제출 완료` |
 | 의무 일정 완료 취소 | O | OBLIGATION_CHANGED | `1차년도 중간보고: 완료 취소` |
 | 의무 일정 삭제 | O | OBLIGATION_DELETED | |
+| 증빙 확인완료 (제출 → 확인완료, PM·PMO) | X | EVIDENCE_CONFIRMED | `가상 AI 서버 도입 선금: 세금계산서 확인` |
+| 증빙 확인 취소·해당없음 | O | EVIDENCE_CHANGED | `…: 세금계산서 해당없음` |
+| 증빙 미제출 ↔ 제출 (파일 붙이기·떼기), 해당없음 해제, 유형 추가·빼기 | X | (기록 없음) | |
 
 - **집행·협약·비목 이벤트 요약에는 금액을 넣지 않는다** (slice-budget.md 결정 B-7). 금액은 전·후 상태(`plannedAmount`·`actualAmount`)에만 두고, 타임라인 API가 예산 금액 권한이 없는 사용자에게는 지운다.
 | 결정 등록·변경 | **선택 이유 필수** (`reason` 필드) | DECISION (중요도 2, 변경이면 요약 `결정 변경: …`) | 결정 내용 |

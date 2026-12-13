@@ -3,6 +3,7 @@ import { useDeletePayment, useGetPayment } from '@/api/generated/budget/budget'
 import type { BudgetLineResponse, PaymentResponse } from '@/api/generated/model'
 import { Modal, dangerButtonClass, secondaryButtonClass } from '@/components/Modal'
 import { DeleteConfirmModal } from '@/features/gantt/DeleteConfirmModal'
+import { EvidenceChecklist } from '@/features/evidence/EvidenceChecklist'
 import { CollabSection } from '@/features/records/CollabSection'
 import { toErrorMessage } from '@/lib/api-error'
 import { EXECUTOR_LABEL, PAY_TYPE_LABEL, PAYMENT_STATUS_COLOR, PAYMENT_STATUS_LABEL, TIMING_LABEL } from '@/lib/constants'
@@ -54,7 +55,8 @@ export function PaymentDetailModal({ projectId, paymentId, canEdit, lines, onEdi
                 </p>
               )}
             </dl>
-            <CollabSection projectId={projectId} targetType="PAYMENT" targetId={paymentId} attachmentTitle="증빙 문서" />
+            {lines && <EvidenceChecklist projectId={projectId} targetType="PAYMENT" targetId={paymentId} />}
+            <CollabSection projectId={projectId} targetType="PAYMENT" targetId={paymentId} attachmentTitle={lines ? '관련 문서' : '증빙 문서'} />
           </>
         )}
       </Modal>

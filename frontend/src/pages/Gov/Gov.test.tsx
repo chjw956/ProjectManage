@@ -5,6 +5,7 @@ import { server } from '@/test/setup'
 import { location, renderProjectPage } from '@/test/renderPage'
 import { grantFixture } from '@/test/handlers/budgetHandlers'
 import { obligationListFixture } from '@/test/handlers/obligationHandlers'
+import { evidenceOverviewFixture } from '@/test/handlers/evidenceHandlers'
 import { GovPage } from './index'
 
 const renderGov = (q = '') => renderProjectPage('/projects/:projectId/gov', <GovPage />, `/projects/1/gov${q}`)
@@ -154,4 +155,70 @@ describe('GovPage', () => {
     })
   })
 
+
+  describe('증빙 탭', () => {
+    it('요약·비목별 누락은 서버 값, 누락 카드를 누르면 URL 필터로 누락만', async () => {
+      const user = userEvent.setup()
+      renderGov('?tab=evidence')
+      expect(await screen.findByRole('region', { name: '비목별 누락' })).toHaveTextContent('가상 장비비 1')
+      expect(screen.getByText('3 / 3건')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /누락/, pressed: false }))
+      expect(location.search).toContain('ev=missing')
+      expect(screen.getByText('1 / 3건')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '검수조서' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: '정산용 CSV 내려받기' })).toHaveAttribute('href', '/api/v1/projects/1/evidence/export')
+    })
+
+    it('금액 권한이 없으면 CSV 링크가 없다', async () => {
+      server.use(http.get('/api/v1/projects/1/evidence', () => HttpResponse.json({ ...evidenceOverviewFixture, canExport: false })))
+      renderGov('?tab=evidence')
+      await screen.findByRole('region', { name: '비목별 누락' })
+      expect(screen.queryByRole('link', { name: '정산용 CSV 내려받기' })).not.toBeInTheDocument()
+    })
+
+    it('확인완료 증빙의 확인 취소는 사유가 필수다', async () => {
+      let body: Record<string, unknown> | undefined
+      server.use(http.patch('/api/v1/projects/1/evidence/1/status', async ({ request }) => {
+        body = await request.json() as Record<string, unknown>
+        return HttpResponse.json({})
+      }))
+      const user = userEvent.setup()
+      renderGov('?tab=evidence&evidence=1')
+      const dialog = await screen.findByRole('dialog', { name: '세금계산서' })
+      await user.click(within(dialog).getByRole('button', { name: '확인 취소' }))
+      await user.click(within(dialog).getByRole('button', { name: '확인 취소' }))
+      expect(within(dialog).getByText('확인 취소 사유를 입력하세요')).toBeInTheDocument()
+      await user.type(within(dialog).getByLabelText(/확인 취소 사유/), '가상 금액 불일치')
+      await user.click(within(dialog).getByRole('button', { name: '확인 취소' }))
+      await vi.waitFor(() => expect(body).toEqual({ status: 'SUBMITTED', reason: '가상 금액 불일치' }))
+    })
+
+    it('제출된 증빙은 확인완료를 사유 없이 보낸다', async () => {
+      let body: Record<string, unknown> | undefined
+      server.use(http.patch('/api/v1/projects/1/evidence/3/status', async ({ request }) => {
+        body = await request.json() as Record<string, unknown>
+        return HttpResponse.json({})
+      }))
+      const user = userEvent.setup()
+      renderGov('?tab=evidence&evidence=3')
+      const dialog = await screen.findByRole('dialog', { name: '결과보고서' })
+      await user.click(within(dialog).getByRole('button', { name: '확인완료' }))
+      await vi.waitFor(() => expect(body).toEqual({ status: 'CONFIRMED' }))
+    })
+
+    it('의무 일정 상세에 그 일정의 증빙 체크리스트가 보이고, PM은 유형을 추가한다', async () => {
+      let body: Record<string, unknown> | undefined
+      server.use(http.post('/api/v1/projects/1/evidence', async ({ request }) => {
+        body = await request.json() as Record<string, unknown>
+        return HttpResponse.json({}, { status: 201 })
+      }))
+      const user = userEvent.setup()
+      renderGov('?obligation=2')
+      const list = await screen.findByRole('region', { name: '증빙 체크리스트' })
+      expect(await within(list).findByRole('button', { name: '결과보고서' })).toBeInTheDocument()
+      await user.selectOptions(await within(list).findByLabelText('추가할 증빙 유형'), '계약서')
+      await user.click(within(list).getByRole('button', { name: '+ 추가' }))
+      await vi.waitFor(() => expect(body).toEqual({ targetType: 'OBLIGATION', targetId: 2, evidenceTypeId: 7 }))
+    })
+  })
 })
