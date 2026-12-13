@@ -4,15 +4,15 @@ import {
   getListEvidenceTypesQueryKey, useCreateEvidenceType, useListEvidenceTypes, useUpdateEvidenceType,
 } from '@/api/generated/evidence/evidence'
 import type { EvidenceTypeResponse } from '@/api/generated/model'
-import { Modal, ServerError, inputClass, primaryButtonClass, secondaryButtonClass } from '@/components/Modal'
+import { ServerError, inputClass, primaryButtonClass } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 import { EVIDENCE_TARGET_LABEL } from '@/lib/constants'
 
 /**
- * 증빙 유형 코드표 관리 (PMO, 결정 D-8). 관리자 콘솔(5단계) 전까지 증빙 탭에서 연다.
+ * 증빙 유형 코드표 관리 (PMO, 결정 D-8). 관리자 콘솔 "증빙 유형" 탭 (slice-admin.md A-9).
  * 지우지 않고 "사용 안 함"으로 끈다. 기본 대상이 있으면 그 대상을 등록할 때 자동으로 들어간다.
  */
-export function EvidenceTypesModal({ onClose }: { onClose: () => void }) {
+export function EvidenceTypesPanel() {
   const queryClient = useQueryClient()
   const { data, isLoading } = useListEvidenceTypes({ includeInactive: true })
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListEvidenceTypesQueryKey() })
@@ -41,9 +41,11 @@ export function EvidenceTypesModal({ onClose }: { onClose: () => void }) {
   })
 
   return (
-    <Modal title="증빙 유형 관리" subtitle="PMO 전용 · 변경은 감사 로그에 남습니다" onClose={onClose} widthClass="max-w-2xl"
-      footer={<button type="button" onClick={onClose} className={secondaryButtonClass}>닫기</button>}>
-      <div className="space-y-3 px-6 py-4">
+    <section className="rounded-lg border border-slate-200 bg-white">
+      <p className="border-b border-slate-100 px-4 py-3 text-xs text-slate-500">
+        집행 항목·의무 일정에 필요한 증빙 종류. 변경은 감사 로그에 남습니다. 지우지 않고 "사용 안 함"으로 끕니다.
+      </p>
+      <div className="space-y-3 px-4 py-4">
         {isLoading && <div className="h-24 animate-pulse rounded bg-slate-100" />}
         <table className="w-full text-sm">
           <thead className="text-xs text-slate-500">
@@ -86,6 +88,6 @@ export function EvidenceTypesModal({ onClose }: { onClose: () => void }) {
         )}
         <ServerError message={create.error ? toErrorMessage(create.error) : update.error ? toErrorMessage(update.error) : null} />
       </div>
-    </Modal>
+    </section>
   )
 }

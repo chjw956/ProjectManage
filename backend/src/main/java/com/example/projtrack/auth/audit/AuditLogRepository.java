@@ -10,6 +10,8 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     boolean existsByActorUserIdAndProjectIdAndActionAndOccurredAtAfter(
         Long actorUserId, Long projectId, String action, OffsetDateTime after);
 
+    boolean existsByActorUserIdAndActionAndOccurredAtAfter(Long actorUserId, String action, OffsetDateTime after);
+
     List<AuditLog> findByProjectIdOrderByOccurredAtDesc(Long projectId);
 
     List<AuditLog> findByActorUserIdOrderByOccurredAtDesc(Long actorUserId);

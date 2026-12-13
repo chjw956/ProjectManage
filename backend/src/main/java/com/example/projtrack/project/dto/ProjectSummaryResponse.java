@@ -23,6 +23,7 @@ public record ProjectSummaryResponse(
     NextMilestoneInfo nextMilestone,     // null 가능 — 다음 마일스톤 없을 때, masked
     NextObligationInfo nextObligation,   // 정부사업의 가장 가까운 미완료 의무 일정 (기한 초과 포함). 없거나 masked면 null
     Integer evidenceMissing,             // 정부사업의 증빙 누락 건수. 사내 사업·masked면 null
+    boolean archived,                    // 보관(종료)된 사업 (includeArchived=true일 때만 나온다)
     boolean masked
 ) {
     public record StatusSignalInfo(String status, List<String> reasons) {}

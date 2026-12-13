@@ -76,7 +76,8 @@ public class ObligationService {
         if (from.plusDays(400).isBefore(to)) {
             throw new IllegalArgumentException("기간은 400일 이내로 조회하세요.");
         }
-        List<Project> gov = projectRepo.findAll().stream().filter(p -> "GOV".equals(p.getType())).toList();
+        List<Project> gov = projectRepo.findAll().stream()
+            .filter(p -> "GOV".equals(p.getType()) && !p.isArchived()).toList();   // 보관 사업은 캘린더 제외
         Map<Long, ProjectScope> scopes = accessChecker.scopeOf(gov);
         Map<Long, Project> visible = gov.stream()
             .filter(p -> scopes.getOrDefault(p.getProjectId(), ProjectScope.NONE).canRead())

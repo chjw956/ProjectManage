@@ -66,13 +66,12 @@ VALUES
 -- project  (project_id: ERP=1, AI=2)
 -- 상태 신호는 쿼리 시 계산됨 (status 컬럼은 무시, ProjectStatusCalculator 참조)
 -- -------------------------
-INSERT INTO project (name, type, phase, status, start_date, end_date, summary, security_level, created_by, updated_by)
+INSERT INTO project (name, type, phase, start_date, end_date, summary, security_level, created_by, updated_by)
 VALUES
     (
         '차세대 ERP 구축 프로젝트',
         'INTERNAL',
         '개발',
-        'NORMAL',
         '2026-01-06',
         '2027-06-30',
         '노후 ERP를 클라우드 기반 차세대 시스템으로 전환하는 사내 IT 프로젝트',
@@ -84,7 +83,6 @@ VALUES
         'AI 기반 공정 최적화 기술 개발',
         'GOV',
         '1차 연도',
-        'NORMAL',
         '2026-03-01',
         '2027-02-28',
         '정부 R&D 과제. AI 모델을 활용해 생산 공정의 품질 불량률을 20% 이상 저감',
@@ -409,9 +407,9 @@ VALUES
 -- 참여자: 김민준(PM)만. 디지털혁신팀 팀장(최수진)에게는 목록에 이름·상태만 보이고,
 -- 그 외 사용자에게는 목록에도 나오지 않는다.
 -- -------------------------
-INSERT INTO project (name, type, phase, status, start_date, end_date, summary, security_level,
+INSERT INTO project (name, type, phase, start_date, end_date, summary, security_level,
                      owner_dept_code, created_by, updated_by)
-VALUES ('가상 소재 공정 고도화 과제', 'INTERNAL', '실행', 'NORMAL', '2026-05-01', '2027-04-30',
+VALUES ('가상 소재 공정 고도화 과제', 'INTERNAL', '실행', '2026-05-01', '2027-04-30',
         '가상 기밀 사업 (권한 확인용)', 'SECRET', 'D100', 'kminj', 'kminj');
 
 INSERT INTO project_member (project_id, user_id, role, joined_at, created_by, updated_by)

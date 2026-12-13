@@ -89,6 +89,48 @@ public class ProjectAccessChecker {
         return AccessPolicy.canConfirmDecision(e.user(), e.info());
     }
 
+    /** 보관(종료): 활성 PM 또는 PMO(기밀 제외). PMO는 감사 기록 (slice-admin.md A-2) */
+    public UserContext checkArchive(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        if (!AccessPolicy.canArchive(e.user(), e.info())) {
+            boolean alreadyArchived = e.info().archived() && e.user() != null
+                && AccessPolicy.canRead(e.user(), e.info());
+            throw alreadyArchived ? new IllegalArgumentException("이미 보관된 사업입니다.") : denied(projectId);
+        }
+        audit(e, projectId, "MANAGE");
+        return e.user();
+    }
+
+    /** 보관 해제: PMO만 (기밀 사업 포함). 참여자가 아니면 감사 기록 */
+    public UserContext checkUnarchive(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        if (e.user() == null || !e.user().active() || !e.user().hasRole(AccessPolicy.PMO)) {
+            throw denied(projectId);
+        }
+        if (!AccessPolicy.canUnarchive(e.user(), e.info())) {
+            throw new IllegalArgumentException("보관된 사업이 아닙니다.");
+        }
+        if (e.info().activeRoles().isEmpty()) {
+            auditRecorder.access(e.user(), projectId, "MANAGE", com.example.projtrack.auth.policy.AccessBasis.PMO);
+        }
+        return e.user();
+    }
+
+    /** 지금 사용자가 보관 해제할 수 있는지 (화면 버튼 표시용) */
+    public boolean canUnarchive(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        return e.user() != null && AccessPolicy.canUnarchive(e.user(), e.info());
+    }
+
+    /** 보관된 사업이면 거부 (조회 권한만으로 하는 쓰기 — 댓글 등) */
+    public void requireNotArchived(Long projectId) {
+        Project p = projectRepo.findById(projectId)
+            .orElseThrow(() -> new NoSuchElementException("Project not found: " + projectId));
+        if (p.getArchivedAt() != null) {
+            throw new AccessDeniedException("보관(종료)된 사업은 읽기 전용입니다: " + projectId);
+        }
+    }
+
     /** 지금 사용자가 쓰기 권한(활성 PM·MEMBER)이 있는지 (화면 버튼 표시용, 거부·감사 기록 없음) */
     public boolean canWrite(Long projectId) {
         Evaluation e = evaluate(projectId);
@@ -226,7 +268,7 @@ public class ProjectAccessChecker {
 
     private static ProjectAccessInfo info(Project p, java.util.Set<String> roles, boolean grantActive) {
         return new ProjectAccessInfo(p.getProjectId(), p.getType(), p.getSecurityLevel(),
-            p.getOwnerDeptCode(), roles, grantActive);
+            p.getOwnerDeptCode(), roles, grantActive, p.getArchivedAt() != null);
     }
 
     /** 참여자가 아닌 관리 목적 접근(PMO·열람 권한)은 감사 로그에 남긴다 */

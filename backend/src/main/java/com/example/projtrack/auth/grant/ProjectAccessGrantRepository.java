@@ -26,6 +26,8 @@ public interface ProjectAccessGrantRepository extends JpaRepository<ProjectAcces
 
     List<ProjectAccessGrant> findByProjectIdOrderByCreatedAtDesc(Long projectId);
 
+    List<ProjectAccessGrant> findByGranteeUserIdOrderByCreatedAtDesc(Long granteeUserId);
+
     List<ProjectAccessGrant> findByProjectIdAndGranteeUserIdOrderByCreatedAtDesc(Long projectId, Long userId);
 
     boolean existsByProjectIdAndGranteeUserIdAndStatus(Long projectId, Long userId, String status);

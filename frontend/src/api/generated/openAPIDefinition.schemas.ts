@@ -4,6 +4,19 @@
  * OpenAPI definition
  * OpenAPI spec version: v0
  */
+export interface UpdateProjectRequest {
+  name?: string;
+  phase?: string;
+  summary?: string;
+  startDate?: string;
+  endDate?: string;
+  clearStartDate?: boolean;
+  clearEndDate?: boolean;
+  securityLevel?: string;
+  ownerDeptCode?: string;
+  reason?: string;
+}
+
 export interface WeeklySubmitRequest {
   week?: string;
   doneText?: string;
@@ -408,7 +421,12 @@ export interface ProjectSummaryResponse {
   nextMilestone?: NextMilestoneInfo;
   nextObligation?: NextObligationInfo;
   evidenceMissing?: number;
+  archived?: boolean;
   masked?: boolean;
+}
+
+export interface ReasonRequest {
+  reason?: string;
 }
 
 export interface CreateTaskRequest {
@@ -774,6 +792,12 @@ export interface UserSummary {
   rankName?: string;
 }
 
+export interface ArchiveInfo {
+  archivedAt?: string;
+  archivedByName?: string;
+  reason?: string;
+}
+
 export interface RecentEventInfo {
   eventId?: number;
   eventDate?: string;
@@ -786,7 +810,9 @@ export interface ProjectHomeResponse {
   name?: string;
   type?: string;
   phase?: string;
-  status?: string;
+  securityLevel?: string;
+  ownerDeptCode?: string;
+  ownerDeptName?: string;
   startDate?: string;
   endDate?: string;
   summary?: string;
@@ -795,6 +821,9 @@ export interface ProjectHomeResponse {
   statusSignal?: StatusSignalInfo;
   nextMilestone?: NextMilestoneInfo;
   recentEvents?: RecentEventInfo[];
+  archive?: ArchiveInfo;
+  canManage?: boolean;
+  canUnarchive?: boolean;
 }
 
 export interface WeeklyOverview {
@@ -1081,6 +1110,57 @@ export interface MyWorkResponse {
   mentions?: MentionItem[];
 }
 
+export interface PmRef {
+  userId?: number;
+  displayName?: string;
+}
+
+export interface AdminProjectRow {
+  projectId?: number;
+  name?: string;
+  type?: string;
+  securityLevel?: string;
+  ownerDeptName?: string;
+  pms?: PmRef[];
+  status?: string;
+  reasons?: string[];
+  progress?: number;
+  nextObligationDDay?: number;
+  evidenceMissing?: number;
+  executionRate?: number;
+  lastEventDate?: string;
+  archived?: boolean;
+  archivedAt?: string;
+  masked?: boolean;
+  canManage?: boolean;
+}
+
+export interface AuditLogRow {
+  auditId?: number;
+  occurredAt?: string;
+  actorUserId?: number;
+  actorUsername?: string;
+  actorName?: string;
+  action?: string;
+  projectId?: number;
+  projectName?: string;
+  basis?: string;
+  target?: string;
+  detail?: string;
+}
+
+export interface AuditLogPage {
+  items?: AuditLogRow[];
+  total?: number;
+  page?: number;
+  size?: number;
+}
+
+export interface MyAccessGrant {
+  projectName?: string;
+  grant?: AccessGrantResponse;
+}
+
 export interface DeleteRequest {
   /** @minLength 1 */
   reason: string;
@@ -1093,6 +1173,10 @@ export interface PaymentDeleteRequest {
      */
   reason: string;
 }
+
+export type ListProjectsParams = {
+  includeArchived?: boolean;
+};
 
 export type ListIssuesParams = {
   /** open | closed | all */
@@ -1189,6 +1273,22 @@ export type ListNotificationsParams = {
 
 export type SearchAdminUsersParams = {
   q?: string;
+};
+
+export type ProjectsParams = {
+  q?: string;
+  type?: string;
+  archived?: string;
+};
+
+export type AuditLogsParams = {
+  from: string;
+  to: string;
+  actor?: string;
+  action?: string;
+  projectId?: number;
+  page?: number;
+  size?: number;
 };
 
 export type StreamFileParams = {

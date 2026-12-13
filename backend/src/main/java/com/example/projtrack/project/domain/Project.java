@@ -28,8 +28,6 @@ public class Project extends AuditableEntity {
 
     private String phase;
 
-    @Column(nullable = false)
-    private String status = "NORMAL";       // NORMAL, CAUTION, DANGER, CLOSED
 
     @Column(name = "start_date")
     private LocalDate startDate;
@@ -45,4 +43,18 @@ public class Project extends AuditableEntity {
     /** 주관 부서 코드. 팀장 조회 범위 판정에 쓴다. null이면 팀장 조회 대상 아님 */
     @Column(name = "owner_dept_code")
     private String ownerDeptCode;
+
+    /** 보관(종료) 일시. 있으면 읽기 전용 (slice-admin.md A-2). 상태 신호와 별개 */
+    @Column(name = "archived_at")
+    private java.time.OffsetDateTime archivedAt;
+
+    @Column(name = "archived_by")
+    private Long archivedBy;
+
+    @Column(name = "archived_reason", columnDefinition = "TEXT")
+    private String archivedReason;
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
 }

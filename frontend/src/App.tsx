@@ -15,6 +15,7 @@ import { TimelinePage } from '@/pages/Timeline'
 import { WeeklyPage } from '@/pages/Weekly'
 import { GovPage } from '@/pages/Gov'
 import { ObligationsPage } from '@/pages/Obligations'
+import { AdminPage } from '@/pages/Admin'
 import { useGetHome } from '@/api/generated/project/project'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/api/generated/me/me'
@@ -60,6 +61,21 @@ function ObligationsLink({ active }: { active: boolean }) {
   )
 }
 
+function AdminLink({ active }: { active: boolean }) {
+  const { data: me } = useMe()
+  const roles = me?.roles ?? []
+  if (!roles.includes('PMO') && !roles.includes('SYS_ADMIN')) return null
+  return (
+    <Link to="/admin" className={navClass(active)}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+        <circle cx="8" cy="8" r="2.2" />
+        <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" strokeLinecap="round" />
+      </svg>
+      관리
+    </Link>
+  )
+}
+
 function Sidebar() {
   const { pathname } = useLocation()
   const isDashboard = pathname === '/dashboard' || pathname === '/'
@@ -82,6 +98,7 @@ function Sidebar() {
   const isBudget = isProjectContext && pathname.includes('/budget')
   const isGov = isProjectContext && pathname.includes('/gov')
   const isObligations = pathname === '/obligations'
+  const isAdmin = pathname === '/admin'
   const { data: home } = useGetHome(Number(projectId), { query: { enabled: isProjectContext, retry: false } })
 
   return (
@@ -247,6 +264,7 @@ function Sidebar() {
             </Link>
             <MyWorkLink active={isMyWork} />
             <ObligationsLink active={isObligations} />
+            <AdminLink active={isAdmin} />
           </>
         )}
       </nav>
@@ -395,6 +413,14 @@ export default function App() {
             element={
               <Layout>
                 <MyWorkPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <Layout>
+                <AdminPage />
               </Layout>
             }
           />

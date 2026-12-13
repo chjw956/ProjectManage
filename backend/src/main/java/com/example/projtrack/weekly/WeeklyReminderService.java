@@ -35,6 +35,7 @@ public class WeeklyReminderService {
         String week = WeekCalculator.weekOf(today);
         LocalDate monday = WeekCalculator.monday(week);
         List<Project> running = projectRepo.findAll().stream()
+            .filter(p -> !p.isArchived())   // 보관 사업은 알림 제외
             .filter(p -> WeeklyReportService.inWeek(p, monday, today))
             .toList();
         if (running.isEmpty()) return 0;

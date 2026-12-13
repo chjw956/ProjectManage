@@ -48,6 +48,7 @@ public class WeeklyReportService {
         Map<Long, ProjectScope> scopes = accessChecker.scopeOf(all);
         List<Project> targets = all.stream()
             .filter(p -> scopes.getOrDefault(p.getProjectId(), ProjectScope.NONE).canRead())
+            .filter(p -> !p.isArchived())
             .filter(p -> inWeek(p, monday, friday))
             .sorted(Comparator.comparing(Project::getName))
             .toList();
