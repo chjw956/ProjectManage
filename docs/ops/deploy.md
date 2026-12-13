@@ -118,6 +118,8 @@ scripts/build-release.sh          # 커밋된 상태에서. Docker(테스트용 
 
 백엔드·화면 테스트와 lint·typecheck를 모두 통과해야 묶음이 만들어진다. 테스트를 건너뛰는 옵션은 없다.
 
+빌드 PC: Java 21, Docker, **Node 24 LTS**(vitest 5 지원 범위: 22.12 이상의 22, 24, 26 이상. 홀수 버전 25는 설치 때 경고가 난다).
+
 ## 4. 정기 배포 (주 1회, 결정 PD-8)
 
 ```bash
