@@ -2,6 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useListIntegrationClients } from '@/api/generated/admin/admin'
+import {
+  getListNotificationChannelsQueryKey,
+  useListNotificationChannels,
+  useRetryFailedNotifications,
+} from '@/api/generated/notification/notification'
 import { useAuditLogs } from '@/api/generated/admin-console/admin-console'
 import { getRunsQueryKey, useRun, useRuns } from '@/api/generated/admin-e-hr/admin-e-hr'
 import { getSearchAdminUsersQueryKey, useSearchAdminUsers, useSetUserRoles } from '@/api/generated/admin-users/admin-users'
@@ -27,7 +32,7 @@ const RUN_STATUS: Record<string, string> = {
 const RUN_LABEL: Record<string, string> = { SUCCESS: '성공', FAILED: '실패', ABORTED: '중단', RUNNING: '실행 중' }
 const AUDIT_ACTION_LABEL: Record<string, string> = {
   READ: '조회', WRITE: '수정', MANAGE: '관리', DOWNLOAD: '다운로드',
-  ACCESS_REQUESTED: '열람 요청', ACCESS_APPROVED: '열람 승인', ACCESS_REJECTED: '열람 거절', ACCESS_REVOKED: '열람 회수', ACCESS_EXPIRED: '열람 만료',
+  ACCESS_REQUESTED: '열람 요청', ACCESS_APPROVED: '열람 승인', ACCESS_REJECTED: '열람 거절', ACCESS_REVOKED: '열람 회수', ACCESS_EXPIRED: '열람 만료', NOTIFY_RETRY: '알림 다시 보내기',
   ROLE_CHANGED: '역할 변경', EXPORT: '내보내기', EVIDENCE_TYPE_CHANGED: '증빙 유형 변경',
   SECURITY_CHANGED: '보안등급 변경', AUDIT_VIEWED: '감사 로그 조회', TEMPLATE_CHANGED: '템플릿 변경',
   DENIED: '권한 거부', EHR_SYNC_RUN: 'e-HR 수동 실행',
@@ -329,7 +334,73 @@ export function IntegrationTab() {
           </tbody>
         </table>
       )}
+      <NotificationChannelsSection />
     </div>
+  )
+}
+
+const CHANNEL_NAME: Record<string, string> = { MAIL: '메일', MESSENGER: '메신저' }
+const MODE_LABEL: Record<string, string> = { off: '사용 안 함', log: '가짜 발송(로그)' }
+
+/** 알림 채널 상태 (slice-notify.md §F). 받는 사람·본문은 보이지 않는다 */
+function NotificationChannelsSection() {
+  const queryClient = useQueryClient()
+  const { data, isLoading, isError } = useListNotificationChannels()
+  const [done, setDone] = useState<string | null>(null)
+  const retry = useRetryFailedNotifications({
+    mutation: {
+      onSuccess: async (r, v) => {
+        setDone(`${CHANNEL_NAME[v.channel] ?? v.channel} 실패 ${r.requeued ?? 0}건을 다시 보냈습니다.`)
+        await queryClient.invalidateQueries({ queryKey: getListNotificationChannelsQueryKey() })
+      },
+    },
+  })
+  return (
+    <section className="space-y-2 pt-4">
+      <h3 className="text-sm font-semibold text-slate-800">알림 채널</h3>
+      <p className="text-xs text-slate-500">메일·메신저 발송 상태입니다. 실패는 5·30·120분 뒤 자동으로 다시 보내고, 그래도 안 되면 실패로 남습니다.</p>
+      {isLoading && <div className="h-16 animate-pulse rounded-lg bg-slate-100" />}
+      {isError && <p className="text-sm text-red-700">알림 채널 상태를 불러오지 못했습니다.</p>}
+      {retry.isError && <p role="alert" className="text-sm text-red-700">{toErrorMessage(retry.error)}</p>}
+      {done && <p className="text-sm text-green-700">{done}</p>}
+      {data && data.length === 0 && <EmptyState message="알림 채널이 없습니다." />}
+      {data && data.length > 0 && (
+        <table className="w-full rounded-lg border border-slate-200 bg-white text-sm">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500">
+            <tr>
+              <th className="px-3 py-2">채널</th><th className="px-3 py-2">모드</th><th className="px-3 py-2">대기</th>
+              <th className="px-3 py-2">24시간 발송·실패</th><th className="px-3 py-2">실패(누적)</th><th className="px-3 py-2">마지막 오류</th><th />
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((c) => (
+              <tr key={c.channel} className="border-t border-slate-100">
+                <td className="px-3 py-2 font-medium">{CHANNEL_NAME[c.channel ?? ''] ?? c.channel}</td>
+                <td className="px-3 py-2">{MODE_LABEL[c.mode ?? ''] ?? c.mode}</td>
+                <td className="px-3 py-2">{c.pending ?? 0}</td>
+                <td className="px-3 py-2">{c.sent24h ?? 0} · {c.failed24h ?? 0}</td>
+                <td className={`px-3 py-2 ${(c.failed ?? 0) > 0 ? 'font-semibold text-red-700' : ''}`}>{c.failed ?? 0}</td>
+                <td className="max-w-xs truncate px-3 py-2 text-xs text-slate-600" title={c.lastError ?? ''}>
+                  {c.lastError ? `${dateTime(c.lastErrorAt)} ${c.lastError}` : '-'}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  {(c.failed ?? 0) > 0 && c.mode !== 'off' && (
+                    <button
+                      type="button"
+                      disabled={retry.isPending}
+                      onClick={() => { setDone(null); retry.mutate({ channel: c.channel ?? '' }) }}
+                      className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      실패 다시 보내기
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   )
 }
 

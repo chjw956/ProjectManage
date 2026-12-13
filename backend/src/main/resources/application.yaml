@@ -96,3 +96,26 @@ logging:
       max-history: ${LOG_MAX_HISTORY:90}
       max-file-size: ${LOG_MAX_FILE_SIZE:100MB}
       total-size-cap: ${LOG_TOTAL_SIZE_CAP:10GB}
+
+# 알림 채널 (docs/plans/slice-notify.md, 결정 N-6·N-7)
+# - 모드: off(보내지 않음) | log(가짜: 받는 사람 계정·유형·제목만 로그). 6c에서 smtp·webhook 추가
+# - 운영 기본 off. local 프로필은 아래에서 log로 켠다
+notify:
+  channels:
+    mail:
+      mode: ${NOTIFY_MAIL_MODE:off}
+    messenger:
+      mode: ${NOTIFY_MESSENGER_MODE:off}
+  retention-days: ${NOTIFY_RETENTION_DAYS:90}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+notify:
+  channels:
+    mail:
+      mode: ${NOTIFY_MAIL_MODE:log}
+    messenger:
+      mode: ${NOTIFY_MESSENGER_MODE:log}

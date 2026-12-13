@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import type {
+  NotificationSettings,
   AccessGrantResponse, BoardResponse, CommentResponse, MeResponse, MyWorkResponse, NotificationResponse, UserSummary,
 } from '@/api/generated/model'
 
@@ -12,6 +13,15 @@ export const meFixture: MeResponse = {
 export const pmoMeFixture: MeResponse = {
   userId: 7, username: 'yoonsj', displayName: '윤서준', deptName: '연구지원팀',
   deptHead: false, employmentStatus: 'ACTIVE', roles: ['PMO'],
+}
+
+export const notificationSettingsFixture: NotificationSettings = {
+  channels: [{ channel: 'MAIL', available: true }, { channel: 'MESSENGER', available: false }],
+  items: [
+    { type: 'OBLIGATION_DUE', label: '의무 일정 기한', inApp: true, mail: true, messenger: true, mailLocked: true, messengerLocked: false },
+    { type: 'MENTIONED', label: '멘션', inApp: true, mail: true, messenger: true, mailLocked: false, messengerLocked: false },
+    { type: 'COMMENT_ADDED', label: '관찰 중 새 댓글', inApp: true, mail: false, messenger: false, mailLocked: false, messengerLocked: false },
+  ],
 }
 
 export const notificationsFixture: NotificationResponse[] = [
@@ -75,6 +85,16 @@ export const usersFixture: UserSummary[] = [
 export const collabHandlers = [
   http.get('/api/v1/me', () => HttpResponse.json(meFixture)),
   http.get('/api/v1/notifications', () => HttpResponse.json(notificationsFixture)),
+  http.get('/api/v1/me/notification-settings', () => HttpResponse.json(notificationSettingsFixture)),
+  http.put('/api/v1/me/notification-settings', async ({ request }) => {
+    const body = (await request.json()) as { items: { type: string; channel: string; enabled: boolean }[] }
+    const items = notificationSettingsFixture.items!.map((i) => {
+      const c = body.items.find((x) => x.type === i.type)
+      if (!c) return i
+      return c.channel === 'MAIL' ? { ...i, mail: c.enabled } : { ...i, messenger: c.enabled }
+    })
+    return HttpResponse.json({ ...notificationSettingsFixture, items })
+  }),
   http.patch('/api/v1/notifications/read-all', () => new HttpResponse(null, { status: 204 })),
   http.patch('/api/v1/notifications/:id/read', () => new HttpResponse(null, { status: 204 })),
   http.get('/api/v1/me/work', () => HttpResponse.json(myWorkFixture)),

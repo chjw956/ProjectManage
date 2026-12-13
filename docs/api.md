@@ -945,6 +945,23 @@ Base URL: `/api/v1`
 ### PATCH /api/v1/notifications/read-all
 읽지 않은 내 알림을 모두 읽음 처리. **응답 `204`**
 
+### 메일·메신저 수신 설정 (6b)
+설계: `docs/plans/slice-notify.md` (결정 N-1~N-7). 앱 내 알림은 항상 만든다. 바깥 채널은 켜진 것(`notify.channels.*.mode` ≠ `off`)만 쓰고, 6b의 `log` 모드는 실제로 보내지 않고 로그만 남긴다.
+
+| API | 권한 | 내용 |
+|------|------|------|
+| `GET /api/v1/me/notification-settings` | 재직 사용자 | `{ channels: [{ channel, available }], items: [{ type, label, inApp, mail, messenger, mailLocked, messengerLocked }] }` — `mail`·`messenger`는 지금 적용되는 값(기본값 + 내 설정) |
+| `PUT /api/v1/me/notification-settings` | 재직 사용자 | `{ items: [{ type, channel: "MAIL"\|"MESSENGER", enabled }] }` → 위 형식. 잠긴 칸(`OBLIGATION_DUE`·`PM_REVOKED` 메일)을 끄거나 모르는 유형·채널이면 `400` |
+
+- 보내는 내용: 제목 `[ProjTrack] 유형 이름 · 사업명`, 본문 = 알림 메시지 + 사업 홈 링크 + 수신 설정 링크. **기밀 사업은 `[ProjTrack] 기밀 사업 알림이 있습니다` + 링크만.** 메일 주소 = e-HR 메일, 메신저 ID = 로그인 계정.
+- 재직 중이 아니거나 메일 주소가 없으면 그 채널로 보내지 않는다. 발송은 커밋 뒤, 실패하면 5·30·120분 뒤 재시도 후 `FAILED`. 발송 기록은 90일 뒤 정리.
+
+### 관리자: 알림 채널 (SYS_ADMIN)
+| API | 내용 |
+|------|------|
+| `GET /api/v1/admin/notification-channels` | `[{ channel, mode, pending, failed, sent24h, failed24h, lastError, lastErrorAt }]` (받는 사람·본문 없음) |
+| `POST /api/v1/admin/notification-channels/{channel}/retry-failed` | 실패 건을 다시 대기로 돌리고 바로 보낸다 → `{ requeued }`. 감사 로그 `NOTIFY_RETRY`. 꺼진 채널은 `400` |
+
 ---
 
 ## 내 업무 (My Work)
@@ -1207,7 +1224,7 @@ SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보�
 |------|------|
 | `from`, `to` | **필수** (ISO date, 포함). `to < from`이거나 1년 넘으면 `400` |
 | `actor` | 행위자 계정·이름 부분 일치 |
-| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`(비참여자·기밀 사업 파일 내려받기), `ACCESS_*`(`ACCESS_EXPIRED` = 열람 권한 만료, 행위자 `system`), `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN` |
+| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`(비참여자·기밀 사업 파일 내려받기), `ACCESS_*`(`ACCESS_EXPIRED` = 열람 권한 만료, 행위자 `system`), `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN`, `NOTIFY_RETRY` |
 | `projectId` | 사업 ID |
 | `page`, `size` | 0부터, 기본 50, 최대 200 |
 

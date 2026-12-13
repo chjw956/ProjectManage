@@ -80,7 +80,16 @@ export function NotificationBell() {
           className="absolute left-0 top-9 z-50 w-80 rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl"
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-            <span className="text-sm font-semibold">알림</span>
+            <span className="flex items-center gap-2">
+              <span className="text-sm font-semibold">알림</span>
+              <button
+                type="button"
+                onClick={() => { setOpen(false); navigate('/my/notifications') }}
+                className="text-[11px] text-slate-500 hover:text-blue-600 hover:underline"
+              >
+                알림 설정
+              </button>
+            </span>
             <button
               type="button"
               onClick={() => markAll.mutate()}

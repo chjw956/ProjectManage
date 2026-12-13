@@ -6,6 +6,7 @@ import { WbsPage } from '@/pages/Wbs'
 import { ProjectHome } from '@/pages/ProjectHome'
 import { NasFilesPage } from '@/pages/NasFiles'
 import { MyWorkPage } from '@/pages/MyWork'
+import { NotificationSettingsPage } from '@/pages/NotificationSettings'
 import { MembersPage } from '@/pages/Members'
 import { BoardPage } from '@/pages/Board'
 import { IssuesPage } from '@/pages/Issues'
@@ -422,6 +423,14 @@ export default function App() {
             element={
               <Layout>
                 <MyWorkPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/my/notifications"
+            element={
+              <Layout>
+                <NotificationSettingsPage />
               </Layout>
             }
           />
