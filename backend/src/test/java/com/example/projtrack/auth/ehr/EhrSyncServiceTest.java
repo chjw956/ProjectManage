@@ -531,11 +531,14 @@ class EhrSyncServiceTest {
     }
 
     @Test
-    @DisplayName("한 사용자 반영 실패(다른 사번과 로그인 계정 중복) → 나머지는 반영, failedCount=1, SUCCESS")
+    @DisplayName("한 사용자 반영 실패(이미 다른 사번에 붙은 로컬 계정과 로그인 계정이 같음) → 나머지는 반영, failedCount=1, SUCCESS")
     void partialFailure() {
-        // 이름 누락 같은 필수값 문제는 검증에서 건너뛴다(fewBlankRowsSkipped). 여기서는 DB 제약에 걸리는 경우
+        // 이름 누락 같은 필수값 문제와 e-HR 안의 로그인 계정 중복은 검증에서 건너뛴다.
+        // 여기서는 e-HR 목록 안에서는 유일하지만 로컬 username과 부딪혀 DB 제약에 걸리는 경우
+        syncedUser("G0", "D100", false);
+        fake.remove(no("G0"));
         fake.put(emp("G1", "정상", "D100", false, ACTIVE));
-        fake.put(new EhrEmployee(no("G2"), login("G1"), "계정중복", null, "D100", "부서", "선임", null, false, ACTIVE));
+        fake.put(new EhrEmployee(no("G2"), login("G0"), "계정중복", null, "D100", "부서", "선임", null, false, ACTIVE));
 
         var r = sync.sync();
 
@@ -714,6 +717,84 @@ class EhrSyncServiceTest {
         assertThat(jdbc.queryForList("SELECT DISTINCT run_id FROM ehr_stg_dept", Long.class))
             .allMatch(id -> runIds.subList(2, 5).contains(id));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ehr_sync_run", Integer.class)).isEqualTo(5);
+    }
+
+    // =========================================================================
+    // E-13 퇴직자 신규 생성 안 함, E-10 로그인 계정 중복
+    // =========================================================================
+
+    @Test
+    @DisplayName("E-13: 로컬 계정이 없는 퇴직자는 만들지 않는다 (dry-run 예정 건수도 같음), 사번 없는 기존 계정은 로그인 계정으로 찾아 회수")
+    void retiredWithoutAccountIsNotCreated() {
+        AppUser legacy = userRepo.save(AuthFixture.newUser("legacy-ret", "D100", false, "ACTIVE"));
+        fake.put(emp("E1", "신규재직", "D100", false, ACTIVE));
+        fake.put(emp("E2", "옛퇴직자", "D100", false, RETIRED));
+        fake.put(new EhrEmployee(no("E3"), legacy.getUsername(), "레거시퇴직", null, "D100", "부서",
+            "선임", null, false, RETIRED));
+
+        var dry = sync.sync(true);
+        var real = sync.sync();
+
+        for (var r : List.of(dry, real)) {
+            assertThat(r.status()).isEqualTo("SUCCESS");
+            assertThat(r.createdCount()).isEqualTo(1);
+            assertThat(r.revokedCount()).isEqualTo(1);
+            assertThat(r.failedCount()).isZero();
+            assertThat(r.message()).contains("계정 없는 퇴직자 1명 생성 안 함");
+        }
+        assertThat(userRepo.findByEmpNo(no("E1"))).isPresent();
+        assertThat(userRepo.findByEmpNo(no("E2"))).isEmpty();
+        AppUser linked = userRepo.findById(legacy.getUserId()).orElseThrow();
+        assertThat(linked.getEmpNo()).isEqualTo(no("E3"));
+        assertThat(linked.getEmploymentStatus()).isEqualTo("RETIRED");
+    }
+
+    @Test
+    @DisplayName("E-10: 재직자끼리 로그인 계정이 겹치면 계정이 없는 사람은 건너뛰고(실패 아님), 사번으로 맞는 계정은 그대로 갱신")
+    void duplicateLoginIdAmongActiveIsSkipped() {
+        AppUser known = syncedUser("D1", "D100", false);
+        String shared = login("D1");
+        fake.update(no("D1"), e -> withDept(e, "D200", "다른부서"));
+        fake.put(new EhrEmployee(no("D2"), shared, "겹침1", null, "D100", "부서", "선임", null, false, ACTIVE));
+        fake.put(new EhrEmployee(no("D3"), " " + shared.toUpperCase() + " ", "겹침2", null, "D100", "부서",
+            "선임", null, false, ACTIVE));
+        fake.put(emp("D4", "정상", "D100", false, ACTIVE));
+
+        var dry = sync.sync(true);
+        var real = sync.sync();
+
+        for (var r : List.of(dry, real)) {
+            assertThat(r.status()).isEqualTo("SUCCESS");
+            assertThat(r.createdCount()).isEqualTo(1);
+            assertThat(r.deptChangedCount()).isEqualTo(1);
+            assertThat(r.failedCount()).isZero();
+            assertThat(r.message()).contains("로그인 계정 중복 2명 제외");
+        }
+        assertThat(userRepo.findById(known.getUserId()).orElseThrow().getDeptCode()).isEqualTo("D200");
+        assertThat(userRepo.findByEmpNo(no("D2"))).isEmpty();
+        assertThat(userRepo.findByEmpNo(no("D3"))).isEmpty();
+        assertThat(userRepo.findByEmpNo(no("D4"))).isPresent();
+    }
+
+    @Test
+    @DisplayName("E-10: 재직자 1명과 퇴직자가 로그인 계정이 겹치면 재직자만 기존 계정에 연결, 퇴직자는 그 계정을 가로채지 않음")
+    void duplicateLoginIdWithRetiredPrefersActive() {
+        AppUser legacy = userRepo.save(AuthFixture.newUser("legacy-dup", "D100", false, "ACTIVE"));
+        // 퇴직자를 먼저 넣어, 순서상 먼저 처리돼도 계정을 가져가지 못하는지 본다
+        fake.put(new EhrEmployee(no("K1"), legacy.getUsername(), "퇴직동명", null, "D100", "부서",
+            "선임", null, false, RETIRED));
+        fake.put(new EhrEmployee(no("K2"), legacy.getUsername(), "재직동명", null, "D100", "부서",
+            "선임", null, false, ACTIVE));
+
+        var r = sync.sync();
+
+        assertThat(r.status()).isEqualTo("SUCCESS");
+        assertThat(r.revokedCount()).isZero();
+        assertThat(r.message()).contains("계정 없는 퇴직자 1명 생성 안 함").doesNotContain("로그인 계정 중복");
+        AppUser linked = userRepo.findById(legacy.getUserId()).orElseThrow();
+        assertThat(linked.getEmpNo()).isEqualTo(no("K2"));
+        assertThat(linked.getEmploymentStatus()).isEqualTo("ACTIVE");
+        assertThat(userRepo.findByEmpNo(no("K1"))).isEmpty();
     }
 
     // =========================================================================

@@ -180,7 +180,7 @@ public class EhrSyncService {
         List<EhrEmployee> employees = v.valid();
 
         // 4. 안전장치
-        String abortReason = tx.execute(s -> checkGuards(employees));
+        String abortReason = tx.execute(s -> checkGuards(employees, v.loginDup()));
         if (abortReason != null) {
             log.warn("e-HR 동기화 중단: {}", abortReason);
             return finish(runId, "ABORTED", counts(fetched.size()), abortReason);
@@ -190,13 +190,12 @@ public class EhrSyncService {
         if (dryRun) {
             Counts planned = counts(fetched.size());
             long unmatched = runReadOnly(() -> {
-                employees.forEach(e -> planned.add(plan(e)));
+                employees.forEach(e -> planned.add(plan(e, v.loginDup())));
                 return countUnmatched(employees);
             });
             List<String> msg = new ArrayList<>();
             msg.add("dry-run: 반영하지 않음 (건수는 예정)");
-            if (v.skipped() > 0) msg.add("필수값 누락 " + v.skipped() + "명 제외");
-            if (unmatched > 0) msg.add("미매칭 " + unmatched + "명");
+            msg.addAll(summary(v, planned, unmatched));
             return finish(runId, "SUCCESS", planned, String.join(", ", msg));
         }
 
@@ -207,7 +206,7 @@ public class EhrSyncService {
         LocalDate today = LocalDate.now(clock);
         for (EhrEmployee e : employees) {
             try {
-                Outcome o = tx.execute(s -> applyEmployee(runId, e, today));
+                Outcome o = tx.execute(s -> applyEmployee(runId, e, today, v.loginDup()));
                 c.add(Objects.requireNonNull(o));
             } catch (RuntimeException ex) {
                 log.error("e-HR 사원 반영 실패: empNo={}", e.empNo(), ex);
@@ -216,11 +215,19 @@ public class EhrSyncService {
         }
 
         long unmatched = tx.execute(s -> countUnmatched(employees));
-        List<String> msg = new ArrayList<>();
-        if (v.skipped() > 0) msg.add("필수값 누락 " + v.skipped() + "명 제외");
-        if (unmatched > 0) msg.add("미매칭 " + unmatched + "명");
+        List<String> msg = new ArrayList<>(summary(v, c, unmatched));
         if (c.failed > 0) msg.add("반영 실패 " + c.failed + "명");
         return finish(runId, "SUCCESS", c, msg.isEmpty() ? null : String.join(", ", msg));
+    }
+
+    /** 실행 결과 메시지에 붙일 건너뜀·미매칭 건수 (dry-run과 실제 반영이 같은 문구를 쓴다) */
+    private static List<String> summary(Validation v, Counts c, long unmatched) {
+        List<String> msg = new ArrayList<>();
+        if (v.skipped() > 0) msg.add("필수값 누락 " + v.skipped() + "명 제외");
+        if (c.skippedLoginDup > 0) msg.add("로그인 계정 중복 " + c.skippedLoginDup + "명 제외");
+        if (c.skippedRetired > 0) msg.add("계정 없는 퇴직자 " + c.skippedRetired + "명 생성 안 함");
+        if (unmatched > 0) msg.add("미매칭 " + unmatched + "명");
+        return msg;
     }
 
     // =========================================================================
@@ -230,11 +237,12 @@ public class EhrSyncService {
     /**
      * @param valid       반영할 행 (필수값이 빈 행은 뺐다)
      * @param skipped     필수값이 비어 건너뛴 행 수
+     * @param loginDup    재직자끼리 로그인 계정이 겹치는 사번. 사번으로 맞는 계정이 없으면 건너뛴다 (E-10)
      * @param abortReason 있으면 회차 전체 중단
      */
-    private record Validation(List<EhrEmployee> valid, int skipped, String abortReason) {
+    private record Validation(List<EhrEmployee> valid, int skipped, Set<String> loginDup, String abortReason) {
         static Validation abort(String reason) {
-            return new Validation(List.of(), 0, reason);
+            return new Validation(List.of(), 0, Set.of(), reason);
         }
     }
 
@@ -244,6 +252,7 @@ public class EhrSyncService {
      *   <li>매핑에 없는 재직상태 코드 → 중단 (결정 E-6: 잘못 회수하는 것보다 하루 늦는 것이 안전)</li>
      *   <li>사번 중복 → 중단 (매칭 키가 흔들린다)</li>
      *   <li>사번·이름·부서코드가 빈 행 → 한도 이하면 그 행만 건너뛰고, 넘으면 중단</li>
+     *   <li>로그인 계정 중복 (E-10) → 퇴직자 행은 로그인 계정을 지우고, 재직자끼리 겹치면 그 사번을 {@code loginDup}에 둔다</li>
      * </ul>
      */
     private Validation validate(List<EhrEmployee> fetched) {
@@ -273,14 +282,48 @@ public class EhrSyncService {
         if (duplicated > 0) {
             return Validation.abort("사번 중복 " + duplicated + "건");
         }
-        return new Validation(valid, invalid, null);
+        return resolveLoginDup(valid, invalid);
+    }
+
+    /**
+     * 로그인 계정 중복 (E-10, ehr-schema-notes.md §4: 55개, 재직자 중 8건).
+     * 로그인 계정은 새 계정의 username과 사번 없는 기존 계정 연결에 쓰이므로, 겹치면 엉뚱한 계정에 붙거나 생성이 실패한다.
+     * <ul>
+     *   <li>겹친 퇴직자 행: 로그인 계정을 지운다 (사번으로만 매칭 → 다른 사람의 계정을 가로채지 않음)</li>
+     *   <li>재직자(퇴직 외)가 2명 이상 겹침: 그 사번들은 사번으로 맞는 계정만 갱신하고, 생성·로그인 계정 연결은 하지 않는다</li>
+     * </ul>
+     * 대소문자·앞뒤 공백 차이도 같은 계정으로 본다 (보수적으로).
+     */
+    private static Validation resolveLoginDup(List<EhrEmployee> valid, int invalid) {
+        Map<String, List<EhrEmployee>> groups = valid.stream()
+            .filter(e -> !blank(e.loginId()))
+            .collect(Collectors.groupingBy(e -> e.loginId().strip().toLowerCase(Locale.ROOT)));
+        Set<String> retiredToClear = new HashSet<>();
+        Set<String> loginDup = new HashSet<>();
+        for (List<EhrEmployee> g : groups.values()) {
+            if (g.size() < 2) continue;
+            List<EhrEmployee> working = g.stream().filter(e -> e.status() != EmploymentStatus.RETIRED).toList();
+            g.stream().filter(e -> e.status() == EmploymentStatus.RETIRED).forEach(e -> retiredToClear.add(e.empNo()));
+            if (working.size() > 1) {
+                working.forEach(e -> loginDup.add(e.empNo()));
+            }
+        }
+        List<EhrEmployee> rows = retiredToClear.isEmpty() ? valid : valid.stream()
+            .map(e -> retiredToClear.contains(e.empNo()) ? withoutLoginId(e) : e)
+            .toList();
+        return new Validation(rows, invalid, Set.copyOf(loginDup), null);
+    }
+
+    private static EhrEmployee withoutLoginId(EhrEmployee e) {
+        return new EhrEmployee(e.empNo(), null, e.name(), e.email(), e.deptCode(), e.deptName(), e.rankName(),
+            e.positionCode(), e.deptHead(), e.statusCode(), e.status());
     }
 
     private static boolean blank(String s) {
         return s == null || s.isBlank();
     }
 
-    private String checkGuards(List<EhrEmployee> employees) {
+    private String checkGuards(List<EhrEmployee> employees, Set<String> loginDup) {
         if (employees.isEmpty()) {
             return "e-HR 사원 목록이 비어 있음";
         }
@@ -294,7 +337,7 @@ public class EhrSyncService {
         }
         long revokes = employees.stream()
             .filter(e -> e.status() != EmploymentStatus.ACTIVE)
-            .filter(e -> findUser(e).map(u -> "ACTIVE".equals(u.getEmploymentStatus())).orElse(false))
+            .filter(e -> findUser(e, loginDup).map(u -> "ACTIVE".equals(u.getEmploymentStatus())).orElse(false))
             .count();
         long active = userRepo.countByEmploymentStatus("ACTIVE");
         long limit = Math.max(sync.abortIfRevokeOver(), (long) Math.ceil(active * sync.abortIfRevokeRatio()));
@@ -346,10 +389,10 @@ public class EhrSyncService {
      * dry-run용: {@link #applyEmployee}가 낼 결과를 DB를 바꾸지 않고 계산한다.
      * 분류 기준(생성·갱신·회수·부서 이동)은 applyEmployee와 같아야 한다 (테스트로 맞춘다).
      */
-    private Outcome plan(EhrEmployee e) {
-        Optional<AppUser> found = findUser(e);
+    private Outcome plan(EhrEmployee e, Set<String> loginDup) {
+        Optional<AppUser> found = findUser(e, loginDup);
         if (found.isEmpty()) {
-            return Outcome.CREATED;
+            return whenNoAccount(e, loginDup);
         }
         AppUser u = found.get();
         Snapshot before = Snapshot.of(u);
@@ -374,11 +417,30 @@ public class EhrSyncService {
         return ro.execute(s -> work.get());
     }
 
-    private Outcome applyEmployee(Long runId, EhrEmployee e, LocalDate today) {
-        Optional<AppUser> found = findUser(e);
+    /**
+     * 맞는 계정이 없을 때: 만들 수 없는 경우(로그인 계정 중복 E-10, 퇴직자 E-13)면 건너뜀, 아니면 생성.
+     * applyEmployee와 plan(dry-run)이 같은 판단을 쓴다.
+     */
+    private static Outcome whenNoAccount(EhrEmployee e, Set<String> loginDup) {
+        if (loginDup.contains(e.empNo())) {
+            return Outcome.SKIPPED_LOGIN_DUP;
+        }
+        // E-13: 로그인·권한에 쓰이지 않는 퇴직자 계정은 만들지 않는다 (기존 계정의 퇴직은 아래에서 회수)
+        if (e.status() == EmploymentStatus.RETIRED) {
+            return Outcome.SKIPPED_RETIRED;
+        }
+        return Outcome.CREATED;
+    }
+
+    private Outcome applyEmployee(Long runId, EhrEmployee e, LocalDate today, Set<String> loginDup) {
+        Optional<AppUser> found = findUser(e, loginDup);
         OffsetDateTime now = OffsetDateTime.now(clock);
 
         if (found.isEmpty()) {
+            Outcome decided = whenNoAccount(e, loginDup);
+            if (decided != Outcome.CREATED) {
+                return decided;
+            }
             AppUser u = new AppUser();
             u.setUsername(e.loginId() != null ? e.loginId() : e.empNo());
             u.setEmpNo(e.empNo());
@@ -445,9 +507,10 @@ public class EhrSyncService {
         u.setEmploymentStatus(e.status().name());
     }
 
-    private Optional<AppUser> findUser(EhrEmployee e) {
+    /** 사번으로 찾고, 없으면 사번 없는 기존 계정을 로그인 계정으로 찾는다 (로그인 계정이 겹치는 사번은 사번으로만) */
+    private Optional<AppUser> findUser(EhrEmployee e, Set<String> loginDup) {
         Optional<AppUser> byEmpNo = userRepo.findByEmpNo(e.empNo());
-        if (byEmpNo.isPresent() || e.loginId() == null) {
+        if (byEmpNo.isPresent() || e.loginId() == null || loginDup.contains(e.empNo())) {
             return byEmpNo;
         }
         // 사번이 아직 없는 기존 계정만 loginId로 연결한다 (다른 사번에 붙은 계정을 가로채지 않음)
@@ -546,17 +609,25 @@ public class EhrSyncService {
         return userRepo.findAll().stream().filter(u -> u.getEmpNo() == null || !empNos.contains(u.getEmpNo())).count();
     }
 
-    private record Outcome(boolean created, boolean updated, boolean revoked, boolean deptChanged) {
+    private enum Skip { NONE, LOGIN_DUP, RETIRED }
+
+    private record Outcome(boolean created, boolean updated, boolean revoked, boolean deptChanged, Skip skip) {
+        Outcome(boolean created, boolean updated, boolean revoked, boolean deptChanged) {
+            this(created, updated, revoked, deptChanged, Skip.NONE);
+        }
+
         static final Outcome CREATED = new Outcome(true, false, false, false);
         static final Outcome UNCHANGED = new Outcome(false, false, false, false);
+        static final Outcome SKIPPED_LOGIN_DUP = new Outcome(false, false, false, false, Skip.LOGIN_DUP);
+        static final Outcome SKIPPED_RETIRED = new Outcome(false, false, false, false, Skip.RETIRED);
 
-        Outcome withRevoked() { return new Outcome(created, updated, true, deptChanged); }
-        Outcome withDeptChanged() { return new Outcome(created, updated, revoked, true); }
+        Outcome withRevoked() { return new Outcome(created, updated, true, deptChanged, skip); }
+        Outcome withDeptChanged() { return new Outcome(created, updated, revoked, true, skip); }
     }
 
     private static final class Counts {
         final int fetched;
-        int created, updated, revoked, deptChanged, failed;
+        int created, updated, revoked, deptChanged, failed, skippedLoginDup, skippedRetired;
 
         Counts(int fetched) { this.fetched = fetched; }
 
@@ -565,6 +636,8 @@ public class EhrSyncService {
             if (o.updated()) updated++;
             if (o.revoked()) revoked++;
             if (o.deptChanged()) deptChanged++;
+            if (o.skip() == Skip.LOGIN_DUP) skippedLoginDup++;
+            if (o.skip() == Skip.RETIRED) skippedRetired++;
         }
     }
 
