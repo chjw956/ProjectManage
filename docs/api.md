@@ -532,7 +532,7 @@ Base URL: `/api/v1`
 - `importance`: 0 잦은 진행(카드 정방향 이동) / 1 일반 변경 / 2 주요 사건(착수·결정·주간 업데이트·상급 이슈)
 - `beforeState`·`afterState`: 변경 전·후 JSON 문자열 (없으면 null)
 - `documents`: 이벤트에 직접 연결된 문서 + 관련 결정·이슈·집행 항목에 첨부된 문서
-- 집행 항목 이벤트(`refType: PAYMENT`)의 `beforeState`·`afterState`에서 금액(`plannedAmount`·`actualAmount`)은 예산 금액 권한이 없으면 빠진다
+- 예산 이벤트(`refType`: `PAYMENT`·`GRANT`·`BUDGET_LINE`)의 `beforeState`·`afterState`에서 금액(`plannedAmount`·`actualAmount`·`govAmount`·`companyAmount`·`budget`)은 예산 금액 권한이 없으면 빠진다
 
 ---
 
@@ -651,6 +651,7 @@ Base URL: `/api/v1`
 | `checkFlag` | | 입력 확인 필요 |
 | `approvalDocNo`, `approvalDocUrl` | | 그룹웨어 결재 문서 번호·링크 (http·https만) |
 | `memo` | | 비고 |
+| `budgetLineId` | | 비목 (정부사업만, **그 사업 협약의 비목만**. 아니면 400). 연결·변경은 이력 없음. 응답 `items[]`에도 있다 |
 | `reason` | 조건부 | 아래 표 |
 
 | 변경 | 사유 | 타임라인 |
@@ -664,6 +665,62 @@ Base URL: `/api/v1`
 - **타임라인 요약에는 금액을 넣지 않는다** (결정 B-7). 금액은 전·후 상태(`plannedAmount`·`actualAmount`)에만 있고, 타임라인 API가 금액 권한이 없는 사용자에게는 지운다.
 
 **`400`**: 필수값 누락, 실집행 짝 불일치, 링크 형식, 사유가 필요한 변경인데 사유 없음 · **`403`**: 활성 PM 아님 · **`404`**: 사업·항목 없음, 다른 사업의 항목
+
+---
+
+## 정부사업 협약·비목 (Grant)
+
+설계: `docs/plans/slice-budget.md` (3b). **정부사업(`GOV`)만**, 그 외 사업은 `404`. 금액은 예산 금액 규칙대로 마스킹한다.
+
+| 행위 | 권한 |
+|------|------|
+| 조회 | 사업 조회 권한 (금액은 PM·승인권자·재무·PMO만, 그 외 `null`) |
+| 협약 저장 | **사업 관리 권한**(활성 PM, PMO(기밀 제외)) — 사업 정보 관리 (D-2). PMO는 감사 로그 |
+| 비목 등록·수정·삭제 | **활성 PM만** |
+
+### GET /api/v1/projects/{projectId}/grant
+
+```json
+{
+  "grant": { "grantId": 1, "taskNo": "FAKE-2026-R&D-00001", "agency": "가상전담기관",
+    "agreementStart": "2026-03-01", "agreementEnd": "2027-02-28",
+    "govAmount": 300000000, "govMillion": 300, "companyAmount": 100000000, "companyMillion": 100, "totalMillion": 400 },
+  "lines": [
+    { "lineId": 4, "name": "연구장비비", "budget": 50000000, "budgetMillion": 50, "executedMillion": 100,
+      "remainingMillion": -50, "executionRate": 200.0, "paidCount": 1 }
+  ],
+  "budgetMillion": 400, "executedMillion": 142, "remainingMillion": 258, "executionRate": 35.5,
+  "unlinkedCount": 0, "excludedCount": 1, "mismatch": false,
+  "canEditGrant": true, "canEditLines": true, "amountVisible": true
+}
+```
+
+| 필드 | 설명 |
+|------|------|
+| `grant` | 협약 정보. 아직 없으면 `null` |
+| `lines[].executedMillion` | 계산: 그 비목에 연결된 **집행된** 항목의 집행금액 합. 입력이 불완전한 항목은 예산 화면 합계와 같이 뺀다 |
+| `lines[].remainingMillion` | 예산 − 집행액 (초과 집행이면 음수) |
+| `lines[].executionRate` | 집행액 ÷ 예산 % (예산 0이면 `null`). 금액 권한과 무관 |
+| `lines[].paidCount` | 집행액에 들어간 건수 |
+| `unlinkedCount` | 비목에 연결되지 않은 집행 건수 |
+| `excludedCount` | 비목에 연결됐지만 입력이 불완전해 집행액에서 뺀 건수 |
+| `mismatch` | 비목 예산 합계 ≠ 정부출연금 + 기업부담금. 협약 금액이 모두 미정이면 `false`, 금액 권한이 없으면 `null` |
+| `canEditGrant` / `canEditLines` | 화면 버튼 표시용 |
+
+### PUT …/grant
+`{ "taskNo"?, "agency"?, "agreementStart"?, "agreementEnd"?, "govAmount"?, "companyAmount"?, "reason"? }` (금액은 원) — 사업당 1개, 없으면 만든다(첫 등록은 기록 없음).
+**기존 협약의 기간·금액이 바뀌면 `reason` 필수**(승인일은 사유에 적는다), 타임라인 `GRANT_CHANGED` (`협약 변경: 기간 2026-03-01~2027-02-28 → 2026-03-01~2027-08-28, 정부출연금 변경`). 과제번호·전담기관만 바꾸면 기록 없음. **`400`**: 종료일 < 시작일, 사유 없음
+
+### 비목
+| API | 내용 |
+|------|------|
+| `POST …/grant/lines` `{ "name", "budget" }` | 등록 → `201` (기록 없음). 협약이 없으면 `400` |
+| `PUT …/grant/lines/{lineId}` `{ "name", "budget", "reason"? }` | 수정. **예산이 바뀌면 `reason` 필수**, `BUDGET_CHANGED` (`비목 인건비: 예산 변경`) |
+| `DELETE …/grant/lines/{lineId}` `{ "reason" }` | 삭제 (사유 필수) → `204`, `BUDGET_CHANGED` (`비목 X 삭제 (연결된 집행 n건은 미연결)`). 연결된 집행 항목은 지우지 않고 미연결로 |
+
+- 타임라인 요약에는 금액을 넣지 않는다(B-7). 전·후 상태의 `govAmount`·`companyAmount`·`budget`은 금액 권한이 없으면 타임라인 API가 지운다.
+
+**`403`**: 권한 없음 · **`404`**: 정부사업 아님, 다른 사업의 비목
 
 ---
 

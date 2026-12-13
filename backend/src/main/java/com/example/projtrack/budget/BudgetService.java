@@ -9,6 +9,8 @@ import com.example.projtrack.budget.dto.BudgetDtos;
 import com.example.projtrack.budget.repository.BaseEventRepository;
 import com.example.projtrack.budget.repository.PaymentRepository;
 import com.example.projtrack.collab.CollabCleanup;
+import com.example.projtrack.gov.repository.BudgetLineRepository;
+import com.example.projtrack.gov.repository.GovGrantRepository;
 import com.example.projtrack.history.HistoryRecorder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -44,6 +46,8 @@ public class BudgetService {
     private final ProjectAccessChecker accessChecker;
     private final HistoryRecorder recorder;
     private final CollabCleanup collabCleanup;
+    private final GovGrantRepository grantRepo;
+    private final BudgetLineRepository lineRepo;
     private final Clock clock;
 
     /** 필터 (모두 선택). executor = "NONE"이면 미지정만 */
@@ -142,6 +146,7 @@ public class BudgetService {
     public BudgetDtos.Payment create(Long projectId, BudgetDtos.PaymentRequest req) {
         accessChecker.checkActivePm(projectId);
         validate(req);
+        checkBudgetLine(projectId, req.budgetLineId());
         Payment p = new Payment();
         p.setProjectId(projectId);
         p.setSource("MANUAL");
@@ -159,6 +164,7 @@ public class BudgetService {
     public BudgetDtos.Payment update(Long projectId, Long paymentId, BudgetDtos.PaymentRequest req) {
         accessChecker.checkActivePm(projectId);
         validate(req);
+        checkBudgetLine(projectId, req.budgetLineId());
         Payment p = load(projectId, paymentId);
 
         boolean planChanged = !Objects.equals(p.getPlannedDate(), req.plannedDate())
@@ -265,6 +271,17 @@ public class BudgetService {
         p.setApprovalDocNo(blankToNull(req.approvalDocNo()));
         p.setApprovalDocUrl(blankToNull(req.approvalDocUrl()));
         p.setMemo(blankToNull(req.memo()));
+        p.setBudgetLineId(req.budgetLineId());
+    }
+
+    /** 비목은 이 사업 협약의 비목만 (다른 사업 비목·없는 비목은 400) */
+    private void checkBudgetLine(Long projectId, Long lineId) {
+        if (lineId == null) return;
+        Long grantId = grantRepo.findByProjectId(projectId).map(g -> g.getGrantId()).orElse(null);
+        boolean ok = grantId != null && lineRepo.findById(lineId).filter(l -> l.getGrantId().equals(grantId)).isPresent();
+        if (!ok) {
+            throw new IllegalArgumentException("이 사업 협약의 비목만 연결할 수 있습니다.");
+        }
     }
 
     private boolean matches(Payment p, Filter f, LocalDate baseDate, LocalDate today) {
@@ -300,7 +317,7 @@ public class BudgetService {
             PaymentCalculator.status(p.getPlannedDate(), p.getActualDate(), today).name(),
             PaymentCalculator.timing(p.getPlannedDate(), p.getActualDate(), baseDate).name(),
             p.isCheckFlag(), item(p).incomplete(),
-            p.getApprovalDocNo(), p.getApprovalDocUrl(), p.getSource(), p.getMemo(), !amount);
+            p.getApprovalDocNo(), p.getApprovalDocUrl(), p.getSource(), p.getMemo(), !amount, p.getBudgetLineId());
     }
 
     private static BudgetDtos.BaseEvent toResponse(BaseEvent e) {

@@ -340,10 +340,18 @@ VALUES
 -- -------------------------
 -- budget_line
 -- -------------------------
-INSERT INTO budget_line (grant_id, item_name, budget, spent, evidence_status, created_by, updated_by)
+-- 비목 예산 합계 400백만원 = 정부출연금 300 + 기업부담금 100 (불일치 경고 없음). 집행액은 연결된 집행 항목에서 계산
+INSERT INTO budget_line (grant_id, item_name, budget, created_by, updated_by)
 VALUES
-    (1, '인건비',    150000000, 45000000, 'PARTIAL', 'lseoy', 'lseoy'),
-    (1, '연구재료비',  80000000, 12000000, 'PARTIAL', 'lseoy', 'lseoy');
+    (1, '인건비',      150000000, 'lseoy', 'lseoy'),
+    (1, '연구재료비',     80000000, 'lseoy', 'lseoy'),
+    (1, '외주용역비',    120000000, 'lseoy', 'lseoy'),
+    (1, '연구장비비',     50000000, 'lseoy', 'lseoy');
+
+-- 집행 항목 ↔ 비목 연결 (payment_id는 위 INSERT 순서). 비목이 없는 집행은 "미연결"로 보인다
+UPDATE payment SET budget_line_id = 4 WHERE payment_id = 2;        -- 가상 AI 서버 도입 → 연구장비비 (초과 집행)
+UPDATE payment SET budget_line_id = 3 WHERE payment_id IN (3, 4);  -- 가상 데이터 라벨링 용역 → 외주용역비
+UPDATE payment SET budget_line_id = 2 WHERE payment_id = 5;        -- 가상 클라우드 사용료 → 연구재료비 (입력 확인 필요라 집행액에서 빠짐)
 
 -- -------------------------
 -- project_folder (가상 경로 — 로컬 개발용)

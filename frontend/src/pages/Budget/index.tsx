@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useGetBudget } from '@/api/generated/budget/budget'
+import { useGetGrant } from '@/api/generated/gov-grant/gov-grant'
+import { useGetHome } from '@/api/generated/project/project'
 import type { GetBudgetParams, PaymentResponse } from '@/api/generated/model'
 import { primaryButtonClass } from '@/components/Modal'
 import { BudgetSchedule } from '@/features/budget-schedule/BudgetSchedule'
@@ -13,6 +15,7 @@ import {
 import { formatDate } from '@/lib/date'
 import { formatMillion, formatPercent } from '@/lib/money'
 import { BaseEventCard } from './BaseEventCard'
+import { GovGrantSection } from './GovGrantSection'
 import { MonthlyTables } from './MonthlyTables'
 import { PaymentDetailModal } from './PaymentDetailModal'
 import { PaymentFormModal } from './PaymentFormModal'
@@ -41,10 +44,14 @@ export function BudgetPage() {
   const openId = params.get('payment') ? Number(params.get('payment')) : null
 
   const { data, isLoading, isError, error } = useGetBudget(projectId, filter)
+  const { data: home } = useGetHome(projectId)
+  const isGov = home?.type === 'GOV'
+  const { data: grant } = useGetGrant(projectId, { query: { enabled: isGov } })
+  const lines = isGov ? (grant?.lines ?? []) : undefined
   const queryClient = useQueryClient()
   // 예산 화면·항목 상세·타임라인(집행 이벤트)을 함께 새로 읽는다
   const invalidate = () => {
-    const prefixes = ['budget', 'payments/', 'timeline'].map((s) => `/api/v1/projects/${projectId}/${s}`)
+    const prefixes = ['budget', 'payments/', 'grant', 'timeline'].map((s) => `/api/v1/projects/${projectId}/${s}`)
     void queryClient.invalidateQueries({
       predicate: (q) => typeof q.queryKey[0] === 'string' && prefixes.some((p) => (q.queryKey[0] as string).startsWith(p)),
     })
@@ -83,6 +90,8 @@ export function BudgetPage() {
 
       {data && (
         <>
+          {isGov && grant && <GovGrantSection projectId={projectId} data={grant} onChanged={invalidate} />}
+
           <BaseEventCard key={`${data.baseEvent?.baseEventId}-${data.baseEvent?.plannedDate}-${data.baseEvent?.name}-${data.baseEvent?.memo}`}
             projectId={projectId} baseEvent={data.baseEvent} canEdit={!!data.canEdit} onSaved={invalidate} />
 
@@ -167,11 +176,11 @@ export function BudgetPage() {
       )}
 
       {openId != null && !form && (
-        <PaymentDetailModal projectId={projectId} paymentId={openId} canEdit={!!data?.canEdit}
+        <PaymentDetailModal projectId={projectId} paymentId={openId} canEdit={!!data?.canEdit} lines={lines}
           onEdit={(p) => setForm({ payment: p })} onChanged={invalidate} onClose={() => setParam('payment', null)} />
       )}
       {form && (
-        <PaymentFormModal projectId={projectId} payment={form.payment} onClose={() => setForm(null)}
+        <PaymentFormModal projectId={projectId} payment={form.payment} lines={lines} onClose={() => setForm(null)}
           onSaved={(id) => { invalidate(); if (id) setParam('payment', String(id)) }} />
       )}
     </div>
