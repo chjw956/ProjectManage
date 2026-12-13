@@ -13,6 +13,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | **개발 인수인계** — 현재 상태, PR 정리, 다음 할 일, 새 컴퓨터 첫 실행 명령 |
 | [docs/features.md](docs/features.md) | 구현된 기능 안내 (화면별 기능, 권한, e-HR, 로컬 테스트 계정) |
 | [docs/design.md](docs/design.md) | 전체 설계서 (목표, 기능 설계, 데이터 모델, 권한·보안, 로드맵) |
 | [docs/api.md](docs/api.md) | API 계약 |

@@ -1,6 +1,9 @@
 spring:
   application:
     name: projtrack
+  # 로그인은 AuthController(AD)로만 한다. 기본 메모리 사용자(로그에 임시 비밀번호를 찍음)를 만들지 않는다
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   mvc:
     problemdetails:
       enabled: true

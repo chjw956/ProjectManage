@@ -180,9 +180,20 @@ sudo systemctl start projtrack
 | 사용자가 오류를 봄 | 화면 오류의 **요청 ID**(응답 헤더 `X-Request-Id`)로 `grep <요청ID> /var/log/projtrack/projtrack.log` (nginx 로그와 같은 값) |
 | 502 Bad Gateway | 백엔드가 꺼졌거나 시작 중. `systemctl status projtrack` |
 
-## 8. 백업
+## 8. 보관 기간과 백업
 
-- 매일 1회 전체 백업, 30일 보관 (정보보안 규정이 정해지면 조정).
+보관 기간은 **제안치로 운영**한다 (정보보안 확인 요청: `docs/ops/it-request.md` §3). 규정이 오면 설정만 바꾼다.
+
+| 대상 | 제안치 | 설정 |
+|------|------|------|
+| 감사 로그 (DB `audit_log`) | 1년 이상, 파일럿 중 삭제 없음 | DB가 수정·삭제를 막는다. 정리 절차는 규정 확정 뒤 |
+| 앱 로그 파일 | 90일 | `LOG_MAX_HISTORY=90` |
+| nginx 접근·오류 로그 | 90일 | `/etc/logrotate.d/nginx`의 `daily`, `rotate 90` |
+| DB 전체 백업 | 매일, 30일 | 아래 cron |
+| 배포 전 백업 | 최근 4회 | §4 ①의 `before-*.dump`, 오래된 것부터 지운다 |
+| 알림 발송 기록 | 90일 | `NOTIFY_RETENTION_DAYS=90` (자동 정리) |
+
+- 매일 1회 전체 백업, 30일 보관.
   ```cron
   # /etc/cron.d/projtrack-backup
   30 3 * * * postgres pg_dump -Fc projtrack > /var/backups/projtrack/daily-$(date +\%F).dump && find /var/backups/projtrack -name 'daily-*.dump' -mtime +30 -delete
