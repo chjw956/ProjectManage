@@ -69,6 +69,15 @@ com.example.projtrack
   - e-HR DB 조회 테스트(`JdbcEhrClientTest`)는 `testcontainers-mariadb`의 `org.testcontainers.mariadb.MariaDBContainer`로 가상 e-HR 스키마를 만든다
   - Spring Boot BOM이 1.x를 관리하므로 `pom.xml` `<properties>`에 `testcontainers.version`을 2.x 최신으로 명시한다.
 
+## 로그 (docs/plans/logging-review.md)
+
+- 세 층을 섞지 않는다: 업무 히스토리 = 타임라인(`HistoryRecorder`), 보안 추적 = 감사 로그(`AuditRecorder`), 장애 분석 = 앱 로그(SLF4J).
+- 앱 로그 줄에는 MDC `reqId`·`user`가 자동으로 붙는다 (`RequestLogFilter`·`UserMdcFilter`). 로그 메시지에 **금액·토큰·본문·개인정보(사번 외)**를 넣지 않는다.
+- 레벨: 거부·외부 연동 실패 WARN, 사용자 입력 오류 INFO, 예상 못 한 오류만 ERROR(스택 포함). 배치·스케줄러는 시작·결과 건수를 INFO로.
+- 권한 거부는 `ProjectAccessChecker`가 감사 로그 `DENIED`를 남긴다. 판정만 필요하면 `check*`를 try/catch하지 말고 `is*`·`can*`(기록 없음)을 쓴다.
+- `audit_log`는 추가만 된다 (V17 트리거). 테스트에서 지우거나 고치지 않는다.
+- 운영 파일 로그: 환경 변수 `LOG_FILE`(경로), `LOG_MAX_HISTORY`(일, 기본 90).
+
 ## 명령어
 
 - 실행: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (`backend/`에서 실행. `mvnw`는 루트에 없다)

@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
+import { useListTemplates } from '@/api/generated/project-template/project-template'
 import { z } from 'zod'
 import { toErrorMessage } from '@/lib/api-error'
 import { useCreateProject } from './api'
@@ -14,10 +15,15 @@ const schema = z
     summary: z.string().optional(),
     evidenceFolderLabel: z.string().optional(),
     evidenceFolderPath: z.string().optional(),
+    templateId: z.string().optional(),
   })
   .refine(
     (v) => !v.startDate || !v.endDate || v.endDate >= v.startDate,
     { message: '종료일은 시작일 이후여야 합니다', path: ['endDate'] },
+  )
+  .refine(
+    (v) => !v.templateId || !!v.startDate,
+    { message: '템플릿을 쓰려면 시작일(협약 시작일)을 입력하세요', path: ['startDate'] },
   )
   .refine(
     (v) => !v.evidenceFolderPath?.trim() || !!v.evidenceFolderLabel?.trim(),
@@ -38,11 +44,20 @@ export function NewProjectModal({ onClose }: NewProjectModalProps) {
   const {
     register,
     handleSubmit,
+    control,
+    setValue,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { type: 'INTERNAL' },
   })
+
+  // 사업 템플릿 (slice-admin.md §E): 사업 유형에 맞는 사용 중 템플릿만
+  const { data: templates } = useListTemplates()
+  const type = useWatch({ control, name: 'type' })
+  const templateId = useWatch({ control, name: 'templateId' })
+  const options = (templates ?? []).filter((t) => t.projectType === type)
+  const chosen = options.find((t) => String(t.templateId) === templateId)
 
   const onSubmit = (values: FormValues) => {
     const evidencePath = values.evidenceFolderPath?.trim()
@@ -54,6 +69,7 @@ export function NewProjectModal({ onClose }: NewProjectModalProps) {
         startDate: values.startDate || null,
         endDate: values.endDate || null,
         summary: values.summary || null,
+        ...(values.templateId ? { templateId: Number(values.templateId) } : {}),
         ...(evidencePath
           ? { evidenceFolderLabel: values.evidenceFolderLabel?.trim(), evidenceFolderPath: evidencePath }
           : {}),
@@ -64,7 +80,7 @@ export function NewProjectModal({ onClose }: NewProjectModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
         <h2 className="mb-4 text-base font-semibold text-gray-900">새 프로젝트 등록</h2>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -96,7 +112,7 @@ export function NewProjectModal({ onClose }: NewProjectModalProps) {
                   <input
                     type="radio"
                     value="INTERNAL"
-                    {...register('type')}
+                    {...register('type', { onChange: () => setValue('templateId', '') })}
                     className="accent-blue-600"
                   />
                   사내
@@ -105,7 +121,7 @@ export function NewProjectModal({ onClose }: NewProjectModalProps) {
                   <input
                     type="radio"
                     value="GOV"
-                    {...register('type')}
+                    {...register('type', { onChange: () => setValue('templateId', '') })}
                     className="accent-blue-600"
                   />
                   정부
@@ -115,6 +131,32 @@ export function NewProjectModal({ onClose }: NewProjectModalProps) {
                 <p className="mt-1 text-xs text-red-500">{errors.type.message}</p>
               )}
             </fieldset>
+
+            {/* 사업 템플릿 (선택) */}
+            {options.length > 0 && (
+              <div>
+                <label htmlFor="templateId" className="block text-sm font-medium text-gray-700">
+                  사업 템플릿 <span className="text-xs font-normal text-gray-400">(선택)</span>
+                </label>
+                <select
+                  id="templateId"
+                  {...register('templateId')}
+                  className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="">사용 안 함 (빈 사업)</option>
+                  {options.map((t) => (
+                    <option key={t.templateId} value={String(t.templateId)}>{t.name}</option>
+                  ))}
+                </select>
+                {chosen && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    공정 {chosen.processCount} · Task {chosen.taskCount} · 마일스톤 {chosen.milestoneCount}
+                    {type === 'GOV' && ` · 의무 일정 ${chosen.obligationCount} · 비목 ${chosen.budgetLineCount}`}을
+                    시작일(협약 시작일) 기준 날짜로 함께 만듭니다. 종료일을 비우면 {chosen.defaultMonths}개월.
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* 단계 */}
             <div>
@@ -142,6 +184,9 @@ export function NewProjectModal({ onClose }: NewProjectModalProps) {
                   {...register('startDate')}
                   className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                 />
+                {errors.startDate && (
+                  <p className="mt-1 text-xs text-red-500">{errors.startDate.message}</p>
+                )}
               </div>
               <div>
                 <label htmlFor="endDate" className="block text-sm font-medium text-gray-700">

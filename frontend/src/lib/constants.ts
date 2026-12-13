@@ -96,6 +96,13 @@ export const EVENT_TYPE_LABEL: Record<string, string> = {
   MEMBER_CHANGED: '담당·참여 변경',
   TASK_DELETED: '업무 삭제',
   MILESTONE_DELETED: '마일스톤 삭제',
+  PHASE_CHANGED: '단계 변경',
+  PROJECT_UPDATED: '사업 정보 변경',
+  PROJECT_ARCHIVED: '보관(종료)',
+  PROJECT_UNARCHIVED: '보관 해제',
+  TEMPLATE_APPLIED: '템플릿 구성',
+  BRIEFING_PINNED: '브리핑 고정',
+  APPROVAL_DONE: '결재 완료',
 }
 
 /** 타임라인 필터 묶음 (유형 여러 개를 한 번에) */
@@ -105,7 +112,7 @@ export const EVENT_TYPE_GROUPS: { key: string; label: string; types: string[] }[
   { key: 'schedule', label: '일정', types: ['SCHEDULE_CHANGED', 'ACTUAL_DATE_CHANGED', 'MILESTONE', 'MILESTONE_DELETED'] },
   { key: 'member', label: '사람', types: ['MEMBER_CHANGED'] },
   { key: 'work', label: '업무', types: ['STATUS_CHANGED', 'PROGRESS_UPDATED', 'TASK_DELETED'] },
-  { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'KICKOFF', 'START', 'SUBMIT', 'CHANGE'] },
+  { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'APPROVAL_DONE', 'KICKOFF', 'START', 'SUBMIT', 'CHANGE', 'BRIEFING_PINNED'] },
 ]
 
 export const ISSUE_GRADE_LABEL: Record<string, string> = { HIGH: '상', MID: '중', LOW: '하' }

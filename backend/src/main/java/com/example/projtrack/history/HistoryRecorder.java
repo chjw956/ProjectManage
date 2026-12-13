@@ -79,6 +79,27 @@ public class HistoryRecorder {
             IMPORTANCE_NORMAL);
     }
 
+    /**
+     * 연동 API로 들어온 기록 (slice-integration.md §D, 결정 I-7). {@code source = AUTO}, 중요도 1,
+     * 작성자 = 요청 사용자, 날짜 = 외부 시스템의 발생일, 외부 ID로 재전송을 막는다.
+     */
+    public TimelineEvent recordIntegration(Long projectId, String type, String summary, String reason,
+                                           LocalDate eventDate, String refType, Long refEntityId, String externalRef) {
+        TimelineEvent event = new TimelineEvent();
+        event.setProject(projectRepo.getReferenceById(projectId));
+        event.setEventDate(eventDate == null ? LocalDate.now(clock) : eventDate);
+        event.setType(type);
+        event.setSummary(summary);
+        event.setReason(reason);
+        event.setRefType(refType);
+        event.setRefEntityId(refEntityId);
+        event.setSource("AUTO");
+        event.setAuthor(currentUser());
+        event.setImportance(IMPORTANCE_NORMAL);
+        event.setExternalRef(externalRef);
+        return eventRepo.saveAndFlush(event);
+    }
+
     /** @return 저장한 이벤트, 바뀐 것이 없어 생략했으면 null */
     private TimelineEvent save(Long projectId, String type, String summary,
                       Object before, Object after,

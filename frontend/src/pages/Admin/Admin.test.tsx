@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
@@ -113,5 +113,55 @@ describe('AdminPage', () => {
     asRoles([])
     renderPage()
     expect(await screen.findByText('관리자 권한(PMO·시스템 관리자)이 없습니다.')).toBeInTheDocument()
+  })
+
+  it('사업 템플릿: 목록(사용 안 함 포함), 항목 편집 후 저장하면 항목 전체를 보낸다, 미리 보기', async () => {
+    asRoles(['PMO'])
+    const bodies: unknown[] = []
+    server.use(http.put('/api/v1/project-templates/:id', async ({ request }) => {
+      bodies.push(await request.json())
+      const { templateDetailFixture } = await import('@/test/handlers/adminHandlers')
+      return HttpResponse.json(templateDetailFixture)
+    }))
+    const user = userEvent.setup()
+    renderPage('/admin?tab=templates&template=1')
+    expect(await screen.findByText('가상 꺼진 템플릿')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('가상 요구 분석')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '가상 인건비 삭제' }))
+    await user.click(screen.getByRole('button', { name: '+ 비목' }))
+    const names = screen.getAllByRole('textbox', { name: '비목 이름' })
+    await user.type(names[names.length - 1], '가상 재료비')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    const body = bodies[0] as { items: { kind: string; name: string; parentKey?: string }[] }
+    expect(body.items.filter((i) => i.kind === 'BUDGET_LINE').map((i) => i.name)).toEqual(['가상 재료비'])
+    expect(body.items.find((i) => i.kind === 'TASK')?.parentKey).toBe('10')
+
+    fireEvent.change(screen.getByLabelText('협약 시작일로 미리 보기'), { target: { value: '2027-03-01' } })
+    expect(await screen.findByText('2027.08.28')).toBeInTheDocument()
+  })
+
+  it('전체 사업 표의 "템플릿으로"는 사업에서 초안을 만들고 템플릿 탭으로 간다', async () => {
+    asRoles(['PMO'])
+    const calls: string[] = []
+    server.use(http.post('/api/v1/projects/:id/template', ({ params }) => {
+      calls.push(String(params.id))
+      return HttpResponse.json({ templateId: 1, name: '초안', projectType: 'GOV', defaultMonths: 12, active: false, items: [] }, { status: 201 })
+    }))
+    const user = userEvent.setup()
+    renderPage()
+    const row = (await screen.findByText('가상 사내 사업')).closest('tr')!
+    await user.click(within(row).getByRole('button', { name: '템플릿으로' }))
+    expect(await screen.findByRole('tab', { name: '사업 템플릿' })).toHaveAttribute('aria-selected', 'true')
+    expect(calls).toEqual(['1'])
+  })
+
+  it('연동 탭(SYS_ADMIN): 클라이언트와 허용 범위만 보이고 토큰은 없다', async () => {
+    asRoles(['SYS_ADMIN'])
+    renderPage('/admin?tab=integration')
+    expect(await screen.findByText('llm-hub')).toBeInTheDocument()
+    expect(screen.getByText('조회')).toBeInTheDocument()
+    expect(screen.getByText('설정됨')).toBeInTheDocument()
   })
 })

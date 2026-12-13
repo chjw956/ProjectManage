@@ -38,6 +38,17 @@ public class TimelineService {
 
     public TimelineDtos.Page list(Long projectId, LocalDate from, LocalDate to, Collection<String> types,
                                   String q, boolean majorOnly, int page, Integer size) {
+        return list(projectId, from, to, types, q, majorOnly, page, size, true);
+    }
+
+    /** 연동 API용: 금액 권한과 상관없이 전·후 상태의 금액을 지운다 (결정 I-5) */
+    public TimelineDtos.Page listWithoutAmounts(Long projectId, LocalDate from, LocalDate to, Collection<String> types,
+                                                String q, boolean majorOnly, int page, Integer size) {
+        return list(projectId, from, to, types, q, majorOnly, page, size, false);
+    }
+
+    private TimelineDtos.Page list(Long projectId, LocalDate from, LocalDate to, Collection<String> types,
+                                   String q, boolean majorOnly, int page, Integer size, boolean allowAmount) {
         accessChecker.checkRead(projectId);
         int pageSize = size == null ? DEFAULT_SIZE : Math.clamp(size, 1, MAX_SIZE);
         int pageNo = Math.max(page, 0);
@@ -72,7 +83,7 @@ public class TimelineService {
                 rs.getString("after_state"), rs.getString("ref_type"),
                 (Long) rs.getObject("ref_entity_id", Long.class)));
 
-        boolean amount = accessChecker.canViewBudgetAmount(projectId);
+        boolean amount = allowAmount && accessChecker.canViewBudgetAmount(projectId);
         Map<String, List<TimelineDtos.Doc>> docs = documents(rows);
         List<TimelineDtos.Item> items = rows.stream().map(r -> {
             List<TimelineDtos.Doc> d = new ArrayList<>(docs.getOrDefault("EVENT:" + r.eventId(), List.of()));

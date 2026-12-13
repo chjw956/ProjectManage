@@ -16,6 +16,7 @@ import { WeeklyPage } from '@/pages/Weekly'
 import { GovPage } from '@/pages/Gov'
 import { ObligationsPage } from '@/pages/Obligations'
 import { AdminPage } from '@/pages/Admin'
+import { BriefingPage } from '@/pages/Briefing'
 import { useGetHome } from '@/api/generated/project/project'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/api/generated/me/me'
@@ -397,6 +398,14 @@ export default function App() {
             element={
               <Layout>
                 <TimelinePage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/briefing"
+            element={
+              <Layout>
+                <BriefingPage />
               </Layout>
             }
           />

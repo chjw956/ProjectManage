@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import type { TemplateDetail, TemplatePreview, TemplateSummary } from '@/api/generated/model'
 import type { AdminProjectRow, AdminUserResponse, AuditLogPage, EhrSyncRunResponse, MyAccessGrant } from '@/api/generated/model'
 
 export const adminProjectsFixture: AdminProjectRow[] = [
@@ -37,7 +38,44 @@ export const myGrantsFixture: MyAccessGrant[] = [
     expiresAt: '2026-12-09T10:00:00+09:00', requestedAt: '2026-12-02T09:00:00+09:00', active: true } },
 ]
 
+export const templatesFixture: TemplateSummary[] = [
+  { templateId: 1, name: '가상 R&D 표준', projectType: 'GOV', defaultMonths: 12, active: true,
+    processCount: 1, taskCount: 1, milestoneCount: 1, obligationCount: 1, budgetLineCount: 1 },
+  { templateId: 2, name: '가상 사내 표준', projectType: 'INTERNAL', defaultMonths: 6, active: true,
+    processCount: 2, taskCount: 0, milestoneCount: 1, obligationCount: 0, budgetLineCount: 0 },
+  { templateId: 3, name: '가상 꺼진 템플릿', projectType: 'GOV', defaultMonths: 12, active: false,
+    processCount: 0, taskCount: 0, milestoneCount: 0, obligationCount: 0, budgetLineCount: 0 },
+]
+
+export const templateDetailFixture: TemplateDetail = {
+  templateId: 1, name: '가상 R&D 표준', projectType: 'GOV', defaultMonths: 12, active: true,
+  items: [
+    { key: '10', kind: 'PROCESS', name: '가상 설계', anchor: 'START', startOffset: 0, endOffset: 59, evidenceTypeIds: [] },
+    { key: '11', kind: 'TASK', parentKey: '10', name: '가상 요구 분석', anchor: 'START', startOffset: 0, endOffset: 29, evidenceTypeIds: [] },
+    { key: '12', kind: 'MILESTONE', name: '가상 착수 보고', anchor: 'START', startOffset: 30, milestoneType: 'REPORT', evidenceTypeIds: [] },
+    { key: '13', kind: 'OBLIGATION', name: '가상 중간보고', anchor: 'START', startOffset: 180, obligationType: 'REPORT', evidenceTypeIds: [7] },
+    { key: '14', kind: 'BUDGET_LINE', name: '가상 인건비', anchor: 'START', evidenceTypeIds: [] },
+  ],
+}
+
+export const templatePreviewFixture: TemplatePreview = {
+  start: '2027-03-01', end: '2028-02-29',
+  rows: [
+    { key: '10', kind: 'PROCESS', name: '가상 설계', start: '2027-03-01', end: '2027-04-29' },
+    { key: '13', kind: 'OBLIGATION', name: '가상 중간보고', start: '2027-08-28', end: '2027-08-28' },
+  ],
+}
+
 export const adminHandlers = [
+  http.get('/api/v1/admin/integration-clients', () => HttpResponse.json([
+    { id: 'llm-hub', scopes: ['read'], tokenConfigured: true },
+  ])),
+  http.get('/api/v1/project-templates', ({ request }) => {
+    const all = new URL(request.url).searchParams.get('includeInactive') === 'true'
+    return HttpResponse.json(all ? templatesFixture : templatesFixture.filter((t) => t.active))
+  }),
+  http.get('/api/v1/project-templates/:id/preview', () => HttpResponse.json(templatePreviewFixture)),
+  http.get('/api/v1/project-templates/:id', () => HttpResponse.json(templateDetailFixture)),
   http.get('/api/v1/admin/projects', () => HttpResponse.json(adminProjectsFixture)),
   http.get('/api/v1/admin/users', () => HttpResponse.json(adminUsersFixture)),
   http.get('/api/v1/admin/ehr-sync/runs', () => HttpResponse.json(ehrRunsFixture)),

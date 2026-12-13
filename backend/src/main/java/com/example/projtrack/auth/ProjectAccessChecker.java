@@ -51,7 +51,7 @@ public class ProjectAccessChecker {
     public void checkRead(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (!AccessPolicy.canRead(e.user(), e.info())) {
-            throw denied(projectId);
+            throw denied(e, projectId);
         }
         audit(e, projectId, "READ");
     }
@@ -60,7 +60,7 @@ public class ProjectAccessChecker {
     public void checkWrite(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (!AccessPolicy.canWrite(e.user(), e.info())) {
-            throw denied(projectId);
+            throw denied(e, projectId);
         }
         audit(e, projectId, "WRITE");
     }
@@ -69,7 +69,7 @@ public class ProjectAccessChecker {
     public void checkManage(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (!AccessPolicy.canManage(e.user(), e.info())) {
-            throw denied(projectId);
+            throw denied(e, projectId);
         }
         audit(e, projectId, "MANAGE");
     }
@@ -78,7 +78,7 @@ public class ProjectAccessChecker {
     public UserContext checkActivePm(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (!AccessPolicy.canConfirmDecision(e.user(), e.info())) {
-            throw denied(projectId);
+            throw denied(e, projectId);
         }
         return e.user();
     }
@@ -95,7 +95,7 @@ public class ProjectAccessChecker {
         if (!AccessPolicy.canArchive(e.user(), e.info())) {
             boolean alreadyArchived = e.info().archived() && e.user() != null
                 && AccessPolicy.canRead(e.user(), e.info());
-            throw alreadyArchived ? new IllegalArgumentException("이미 보관된 사업입니다.") : denied(projectId);
+            throw alreadyArchived ? new IllegalArgumentException("이미 보관된 사업입니다.") : denied(e, projectId);
         }
         audit(e, projectId, "MANAGE");
         return e.user();
@@ -105,7 +105,7 @@ public class ProjectAccessChecker {
     public UserContext checkUnarchive(Long projectId) {
         Evaluation e = evaluate(projectId);
         if (e.user() == null || !e.user().active() || !e.user().hasRole(AccessPolicy.PMO)) {
-            throw denied(projectId);
+            throw denied(e, projectId);
         }
         if (!AccessPolicy.canUnarchive(e.user(), e.info())) {
             throw new IllegalArgumentException("보관된 사업이 아닙니다.");
@@ -168,7 +168,7 @@ public class ProjectAccessChecker {
     public UserContext requirePmo() {
         UserContext user = requireActiveUser();
         if (!user.hasRole(AccessPolicy.PMO)) {
-            throw new AccessDeniedException("PMO 권한이 필요합니다.");
+            throw deniedGlobal(user, "PMO", "PMO 권한이 필요합니다.");
         }
         return user;
     }
@@ -179,7 +179,7 @@ public class ProjectAccessChecker {
         boolean pmSomewhere = !memberRepo.findActiveByUserId(user.userId(), LocalDate.now(clock)).stream()
             .filter(m -> "PM".equals(m.getRole())).toList().isEmpty();
         if (!pmSomewhere && !user.hasRole(AccessPolicy.PMO)) {
-            throw new AccessDeniedException("사용자 검색은 사업 PM 또는 PMO만 할 수 있습니다.");
+            throw deniedGlobal(user, "PM_OR_PMO", "사용자 검색은 사업 PM 또는 PMO만 할 수 있습니다.");
         }
         return user;
     }
@@ -194,16 +194,19 @@ public class ProjectAccessChecker {
     public UserContext checkAdmin() {
         UserContext user = requireActiveUser();
         if (!user.hasRole(AccessPolicy.SYS_ADMIN)) {
-            throw new AccessDeniedException("시스템 관리자 권한이 필요합니다.");
+            throw deniedGlobal(user, "SYS_ADMIN", "시스템 관리자 권한이 필요합니다.");
         }
         return user;
     }
 
     /** 재직 중인 등록 사용자만 통과. */
     public UserContext requireActiveUser() {
-        return currentUser.current()
-            .filter(UserContext::active)
-            .orElseThrow(() -> new AccessDeniedException("사용 권한이 없는 계정입니다."));
+        var user = currentUser.current();
+        if (user.isPresent() && user.get().active()) return user.get();
+        // 미등록·휴직·퇴사 계정의 사용 시도
+        auditRecorder.denied(user.map(UserContext::userId).orElse(null),
+            currentUser.currentUsername().orElse(null), null, "ACTIVE_USER");
+        throw new AccessDeniedException("사용 권한이 없는 계정입니다.");
     }
 
     /**
@@ -283,7 +286,20 @@ public class ProjectAccessChecker {
         return new MemberPeriod(m.getRole(), m.getJoinedAt(), m.getLeftAt());
     }
 
-    private static AccessDeniedException denied(Long projectId) {
+    /** 사업 권한 거부: 감사 로그 DENIED(10분 1건)를 남기고 예외를 돌려준다 */
+    private AccessDeniedException denied(Evaluation e, Long projectId) {
+        // 볼 수 있는 보관 사업에 쓰려는 것은 권한 침범이 아니라 읽기 전용 규칙이다 (기록하지 않는다)
+        if (e.user() != null && e.info().archived() && AccessPolicy.canRead(e.user(), e.info())) {
+            return new AccessDeniedException("보관(종료)된 사업은 읽기 전용입니다: " + projectId);
+        }
+        auditRecorder.denied(e.user() == null ? null : e.user().userId(),
+            e.user() == null ? currentUser.currentUsername().orElse(null) : e.user().username(), projectId, "PROJECT");
         return new AccessDeniedException("사업 접근 권한이 없습니다: " + projectId);
+    }
+
+    /** 전역 권한(PMO·SYS_ADMIN 등) 거부: 감사 로그 DENIED(사업 없음, 10분 1건) */
+    private AccessDeniedException deniedGlobal(UserContext user, String required, String message) {
+        auditRecorder.denied(user.userId(), user.username(), null, required);
+        return new AccessDeniedException(message);
     }
 }

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useListIntegrationClients } from '@/api/generated/admin/admin'
 import { useAuditLogs } from '@/api/generated/admin-console/admin-console'
 import { getRunsQueryKey, useRun, useRuns } from '@/api/generated/admin-e-hr/admin-e-hr'
 import { getSearchAdminUsersQueryKey, useSearchAdminUsers, useSetUserRoles } from '@/api/generated/admin-users/admin-users'
@@ -28,7 +29,8 @@ const AUDIT_ACTION_LABEL: Record<string, string> = {
   READ: '조회', WRITE: '수정', MANAGE: '관리', DOWNLOAD: '다운로드',
   ACCESS_REQUESTED: '열람 요청', ACCESS_APPROVED: '열람 승인', ACCESS_REJECTED: '열람 거절', ACCESS_REVOKED: '열람 회수',
   ROLE_CHANGED: '역할 변경', EXPORT: '내보내기', EVIDENCE_TYPE_CHANGED: '증빙 유형 변경',
-  SECURITY_CHANGED: '보안등급 변경', AUDIT_VIEWED: '감사 로그 조회',
+  SECURITY_CHANGED: '보안등급 변경', AUDIT_VIEWED: '감사 로그 조회', TEMPLATE_CHANGED: '템플릿 변경',
+  DENIED: '권한 거부', EHR_SYNC_RUN: 'e-HR 수동 실행',
 }
 const dateTime = (s?: string) => (s ? s.replace('T', ' ').slice(0, 16) : '-')
 const isoDay = (d: Date) => d.toLocaleDateString('sv-SE')
@@ -298,3 +300,37 @@ export function AuditLogTab() {
     </section>
   )
 }
+
+/** 연동 클라이언트 (slice-integration.md §F). 토큰은 설정 파일에만 있고 화면에는 나오지 않는다 */
+export function IntegrationTab() {
+  const { data, isLoading, isError } = useListIntegrationClients()
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-slate-600">
+        사내 LLM 허브·회의록·그룹웨어가 <code className="rounded bg-slate-100 px-1">/api/integration/v1</code>을 부를 때 쓰는 클라이언트입니다.
+        요청마다 요청 사용자를 함께 보내고, 응답은 그 사람이 볼 수 있는 사업만 담습니다. 기밀 사업과 예산 금액은 연동으로 나가지 않습니다.
+      </p>
+      {isLoading && <div className="h-20 animate-pulse rounded-lg bg-slate-100" />}
+      {isError && <p className="text-sm text-red-700">연동 설정을 불러오지 못했습니다.</p>}
+      {data && data.length === 0 && <EmptyState message="등록된 연동 클라이언트가 없습니다. 서버 설정(integration.clients)에 추가합니다." />}
+      {data && data.length > 0 && (
+        <table className="w-full rounded-lg border border-slate-200 bg-white text-sm">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500">
+            <tr><th className="px-3 py-2">클라이언트</th><th className="px-3 py-2">허용 범위</th><th className="px-3 py-2">토큰</th></tr>
+          </thead>
+          <tbody>
+            {data.map((c) => (
+              <tr key={c.id} className="border-t border-slate-100">
+                <td className="px-3 py-2 font-medium">{c.id}</td>
+                <td className="px-3 py-2">{(c.scopes ?? []).map((s) => SCOPE_LABEL[s] ?? s).join(', ') || '-'}</td>
+                <td className="px-3 py-2">{c.tokenConfigured ? '설정됨' : <span className="text-red-700">해시 형식 오류</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+const SCOPE_LABEL: Record<string, string> = { read: '조회', 'write-events': '회의록·결재 등록', 'write-weekly': '주간 업데이트 등록' }

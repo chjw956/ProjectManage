@@ -122,6 +122,8 @@ export function ProjectHome() {
           )}
 
           <div className="ml-auto flex items-center gap-2">
+            <Link to={`/projects/${projectId}/briefing`}
+              className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100">처음 오셨나요? 온보딩 브리핑</Link>
             {home.canManage && (
               <>
                 <button type="button" onClick={() => setManageOpen('edit')}

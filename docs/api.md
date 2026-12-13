@@ -21,6 +21,8 @@ Base URL: `/api/v1`
 - PMO의 비참여 사업 조회·관리, 열람 권한 조회는 감사 로그에 남는다 (조회는 같은 사업 10분에 1건).
 - 사업이 없으면 `404`, 사업은 있는데 권한이 없으면 `403` (ProblemDetail).
 - local 프로필에서만 `X-Dev-User: {username}` 헤더로 사용자를 바꿀 수 있다. 다른 프로필에서는 무시된다.
+- 모든 응답에 **`X-Request-Id`** 헤더가 붙는다. 요청에 `X-Request-Id`(영문·숫자·`-` 8~64자)를 보내면 그 값을 이어 쓴다. 서버 로그의 요청 ID와 같으므로 오류 문의 때 이 값을 알려 준다 (logging-review.md L-A).
+- 권한 거부(`403`)는 감사 로그 `DENIED`로 남는다(같은 계정·사업 10분 1건, 보관 사업의 읽기 전용 거부는 제외). 경로 변수·파라미터 형식 오류는 `400`.
 
 ---
 
@@ -128,6 +130,7 @@ Base URL: `/api/v1`
 | `summary` | string \| null | | 한 줄 요약 |
 | `evidenceFolderPath` | string \| null | | 증적자료 폴더 NAS 경로. 허용 루트(`nas.allowed-roots`) 하위여야 한다 |
 | `evidenceFolderLabel` | string \| null | `evidenceFolderPath`가 있으면 ✓ | 등록할 폴더 이름 |
+| `templateId` | number \| null | | 사업 템플릿. 있으면 `startDate`(= 협약 시작일) 필수, `endDate`가 없으면 템플릿 기본 기간. 사용 중이고 사업 유형이 같아야 한다. 같은 트랜잭션에서 공정·Task·마일스톤·(정부사업) 협약 기간·의무 일정(+증빙)·비목(0원)을 만들고 타임라인 `TEMPLATE_APPLIED` |
 
 **응답 `201 Created`**: `GET /api/v1/projects` 목록 항목과 같은 형식
 
@@ -203,7 +206,7 @@ Base URL: `/api/v1`
 | `recentEvents` | array | 최근 타임라인 이벤트 (최대 5건, 최신순). **중요도 1 이상만** (업무 카드 정방향 이동 같은 잦은 기록 제외) |
 | `recentEvents[].eventId` | number | 이벤트 ID |
 | `recentEvents[].eventDate` | string (ISO date) | 이벤트 발생일 |
-| `recentEvents[].type` | string | 이벤트 유형 (`DECISION`, `DECISION_DISCARDED`, `WEEKLY`, `ISSUE_OPENED`, `ISSUE_RESOLVED`, `SCHEDULE_CHANGED`, `MEMBER_CHANGED`, `KICKOFF` 등). 전체 목록은 타임라인 API |
+| `recentEvents[].type` | string | 이벤트 유형 (`DECISION`, `DECISION_DISCARDED`, `WEEKLY`, `ISSUE_OPENED`, `ISSUE_RESOLVED`, `SCHEDULE_CHANGED`, `MEMBER_CHANGED`, `MEETING`, `APPROVAL_DONE`, `BRIEFING_PINNED` 등). 전체 목록은 타임라인 API |
 | `recentEvents[].summary` | string | 이벤트 한 줄 요약 |
 
 **오류 응답**
@@ -1068,6 +1071,133 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 - `pms`가 비면 "PM 없음". `masked: true`(기밀 사업)는 `projectId`·`name`·`status`·`archived`만 의미가 있다.
 - `canManage`: 보관·PM 지정 버튼 (보관·기밀 사업은 false). 정렬: 보관 안 된 것 먼저 → 이름순.
 
+## 사업 템플릿 (Project Template)
+
+설계: `slice-admin.md` §E (결정 A-7·A-8). 날짜는 **기준점 + 오프셋(일)**: `START` = 협약 시작일(사업 시작일), `END` = 협약 종료일. 종료일 = 시작일 + 기본 기간(개월) − 1일.
+
+| API | 권한 | 내용 |
+|------|------|------|
+| `GET /api/v1/project-templates?includeInactive=false` | 재직 사용자 (사용 안 함 포함은 PMO) | `[{ templateId, name, projectType, description, defaultMonths, active, processCount, taskCount, milestoneCount, obligationCount, budgetLineCount }]` |
+| `GET …/project-templates/{id}` | 재직 사용자 | `{ templateId, name, projectType, description, defaultMonths, active, items: [항목] }` |
+| `GET …/project-templates/{id}/preview?start=&months=&end=` | 재직 사용자 | 실제 날짜 `{ start, end, rows: [{ key, kind, parentKey, name, start, end }] }` (비목은 날짜 null) |
+| `POST /api/v1/project-templates` → `201` | **PMO** | `{ name, projectType, description?, defaultMonths?, active?, items }` |
+| `PUT …/project-templates/{id}` | **PMO** | 같은 본문(null은 유지). **`items`를 보내면 항목을 통째로 바꾼다** (순서 = 정렬). 유형은 바꾸지 않는 것을 권장 |
+| `POST …/project-templates/{id}/copy` → `201` | **PMO** | `이름 (복사본)`, 사용 안 함 |
+| `POST /api/v1/projects/{projectId}/template` `{ name? }` → `201` | **PMO** (기밀 사업 `403`) | 기존 사업의 공정·Task·마일스톤·의무 일정·비목을 오프셋으로 바꾼 **초안**(사용 안 함). 기준일 = 협약 시작일(없으면 사업 시작일, 둘 다 없으면 `400`). 사업 종료 뒤 의무 일정은 `END` 기준. 의무 일정에 붙은 기본 외 증빙 유형은 추가 증빙으로 |
+
+**항목**
+
+| 필드 | 설명 |
+|------|------|
+| `key` | 요청 안에서 항목을 가리키는 값 (응답은 항목 ID 문자열). 중복 `400` |
+| `kind` | `PROCESS` 공정 / `TASK` 세부 Task / `MILESTONE` / `OBLIGATION` / `BUDGET_LINE`. **사내 템플릿에는 의무 일정·비목 불가** |
+| `parentKey` | `TASK`만, 상위 `PROCESS`의 key (필수) |
+| `name`, `dept` | 이름(필수), 담당 부서 |
+| `anchor` | `START`(기본) / `END` |
+| `startOffset` | 공정·Task 시작, 마일스톤·의무 일정 날짜 (비목 외 필수) |
+| `endOffset` | 공정·Task 종료 (없으면 시작과 같은 날). 시작보다 앞서면 `400`. Task가 공정 기간을 넘으면 적용할 때 공정을 늘린다 |
+| `milestoneType` / `obligationType` | 마일스톤 유형 / 의무 일정 유형(`REPORT`·`SETTLEMENT`·`OUTCOME`·`OTHER`, 필수) |
+| `evidenceTypeIds` | `OBLIGATION`만: 기본 증빙 외에 **추가로** 넣을 사용 중 증빙 유형 (결정 A-7). 집행 항목은 템플릿에 없다 |
+
+- 생성·수정·복제·사업에서 만들기는 감사 로그 `TEMPLATE_CHANGED`. 항목 최대 300개, 기본 기간 1~120개월.
+- 적용 후에는 보통 사업과 같다. 템플릿을 고쳐도 이미 만든 사업은 바뀌지 않는다.
+
+## 온보딩 브리핑 (Briefing)
+
+설계: `docs/plans/slice-integration.md` §C (결정 I-3·I-4). AI 없이 규칙으로 모은다. **예산 금액은 넣지 않는다.**
+
+### GET /api/v1/projects/{projectId}/briefing?view=pinned|live
+조회 권한. 고정본이 있으면 고정본(`pinned`, 기본), `live`면 지금 자동본. 그 외 값은 `400`.
+
+```json
+{
+  "briefing": {
+    "generatedOn": "2026-12-13",
+    "overview": { "projectId": 2, "name": "AI 기반 공정 최적화 기술 개발", "type": "GOV", "phase": "실행",
+      "startDate": "2026-03-01", "endDate": "2027-02-28", "summary": "…", "ownerDeptName": "디지털혁신팀", "securityLevel": "NORMAL",
+      "grant": { "taskNo": "FAKE-2026-R&D-00001", "agency": "가상전담기관", "agreementStart": "2026-03-01", "agreementEnd": "2027-02-28" } },
+    "status": { "status": "CAUTION", "reasons": ["…"], "progress": 35,
+      "nextMilestone": { "name": "…", "plannedDate": "2026-12-20", "dDay": -7 },
+      "nextObligation": { "obligationId": 3, "title": "1차년도 중간보고", "deadline": "2026-12-23", "dDay": -10 } },
+    "events": [ { "eventId": 31, "date": "2026-11-20", "type": "DECISION", "summary": "…" } ], "majorEventTotal": 4,
+    "decisions": [ { "decisionId": 2, "date": "2026-11-20", "content": "…", "background": "…", "reason": "…", "decider": "김민준" } ],
+    "validDecisionTotal": 3,
+    "open": { "issues": [ { "issueId": 1, "title": "…", "grade": "HIGH", "targetDate": "2026-12-15", "assignee": "김민준", "overdue": false } ],
+      "openIssueTotal": 2, "overdueObligations": 0, "delayedTasks": 1, "evidenceMissing": 3 },
+    "documents": [ { "documentId": 5, "title": "…", "source": "URL", "location": "https://…", "refCount": 2 } ],
+    "folders": [ { "folderId": 1, "label": "증적자료", "path": "/mnt/nas/…" } ],
+    "people": [ { "userId": 1, "name": "김민준", "dept": "디지털혁신팀", "role": "PM", "recentActivity": 5 } ]
+  },
+  "showing": "PINNED",
+  "pinned": { "briefingId": 4, "pinnedAt": "2026-12-01T10:00:00+09:00", "pinnedByName": "김민준", "note": "…" },
+  "changesSincePin": 3,
+  "canPin": true,
+  "history": [ { "briefingId": 4, "pinnedAt": "…", "pinnedByName": "김민준", "note": "…" } ]
+}
+```
+
+| 필드 | 규칙 |
+|------|------|
+| `events` | 중요도 2 최신 10건 (날짜 → ID). `majorEventTotal`은 전체 건수 |
+| `decisions` | 유효(VALID)만 최신 5건 |
+| `open.issues` | 해결 전, 등급(상→중→하) → 목표일(미정은 뒤) → 발생일 5건. `overdue` = 목표일 < 오늘 |
+| `open.delayedTasks` | 칸반 카드 기준(세부 Task + 하위 없는 공정) 계획 종료일 경과·미완료 |
+| `open.evidenceMissing` / `overdueObligations` | 정부사업만 의미 (사내는 `null` / 0) |
+| `documents` | 유효 결정·주요 사건(결정 이벤트 포함)·열린 이슈에 연결된 문서, 연결 수 합산 많은 순 5건 |
+| `people` | 활성·재직 참여자, 역할(PM→참여→승인→외부) → 최근 30일 타임라인 기록 수 → 이름. 한 사람은 앞선 역할로 한 번, 최대 12명 |
+| `changesSincePin` | 고정 뒤 생긴 중요도 1 이상 타임라인 기록 수 |
+| `history` | 고정 이력 최근 10건 (최신순) |
+| `canPin` | 활성 PM이고 보관되지 않은 사업 |
+
+### POST /api/v1/projects/{projectId}/briefing/pin
+`{ "note"? }` (4000자 이내) → **`200`** 위 형식(고정본). **활성 PM만**, 보관 사업 `403`. 지금 자동본을 JSON으로 저장하고 타임라인 `BRIEFING_PINNED` (`온보딩 브리핑 고정`, 사유 = 메모 첫 줄).
+
+---
+
+## 연동 API (Integration)
+
+설계: `docs/plans/slice-integration.md` §A·§B·§D (결정 I-2·I-5·I-6·I-7). Base URL `/api/integration/v1`. 사내 LLM 허브·회의록 파이프라인·그룹웨어 전용.
+
+### 인증
+| 헤더 | 설명 |
+|------|------|
+| `Authorization: Bearer <토큰>` | 클라이언트 토큰. 서버 설정 `integration.clients[].token-sha256`(SHA-256 16진수)와 비교. 없거나 틀리면 **`401`** + `WWW-Authenticate: Bearer` |
+| `X-Integration-User: <로그인 계정>` | **필수** 요청 사용자. 없으면 **`400`**, 없는 계정·재직 아님 **`403`** |
+
+- 클라이언트 scope: `read`(GET) / `write-events`(`POST …/events/*`) / `write-weekly`(`PUT …/weekly`). 범위 밖 **`403`**.
+- 이후 권한 판정은 일반 API와 같다(요청 사용자 기준). 일반 로그인·`X-Dev-User`로는 이 경로에 들어올 수 없다.
+- **기밀 사업은 제외**: 목록에서 빠지고, 조회·등록은 `404`. **예산 금액 없음**: 타임라인 전·후 상태의 금액도 지운다.
+- 비참여자 접근의 감사 로그 `detail`에 `"via": "<클라이언트 ID>"`가 붙는다. 호출마다 INFO 로그(클라이언트·사용자·경로·상태), 거부는 WARN.
+- 응답의 화면 링크는 `integration.web-base-url` + `/projects/{id}/…`.
+
+### 조회
+| API | 응답 |
+|------|------|
+| `GET /projects?q=&type=&status=` | `[{ projectId, name, type, phase, startDate, endDate, status, reasons, progress, openIssueCount, nextMilestone{name, plannedDate, dDay}, nextObligation{title, deadline, dDay}, evidenceMissing, url }]` (마스킹 행 없음) |
+| `GET /projects/{id}` | `{ project: (위 행), summary, ownerDeptName, people: [{ userId, name, dept, role }], recentEvents: [{ eventId, date, type, summary }] }` |
+| `GET /projects/{id}/timeline?from=&to=&types=&q=&major=&page=&size=` | `{ url, data: (타임라인 API 응답, 금액 제외) }` |
+| `GET /projects/{id}/decisions?validOnly=` | `{ url, data: [결정] }` |
+| `GET /projects/{id}/issues?status=open\|closed\|all` | `{ url, data: [이슈] }` |
+| `GET /projects/{id}/obligations` | `{ url, data: [의무 일정] }` (정부사업 아니면 `404`) |
+| `GET /projects/{id}/budget-rate` | `{ executionRate, delayed, totalCount, url }` (금액 없음) |
+| `GET /projects/{id}/briefing` | `{ url, data: (브리핑 본문, 지금 자동본) }` |
+
+### 등록
+| API | 본문 | 기록 |
+|------|------|------|
+| `POST /projects/{id}/events/meeting` | `{ externalId?, date?, title, summary?, url? }` | 타임라인 `MEETING` (`회의: 제목`, 사유 = 요약), 링크는 이벤트 첨부 |
+| `POST /projects/{id}/events/approval` | `{ externalId?, date?, docNo, title, url?, paymentId? }` | `APPROVAL_DONE` (`결재 완료: 제목 (문서번호)`). `paymentId`의 결재 문서 번호·링크가 **둘 다 비어 있으면** 채운다 |
+| `PUT /projects/{id}/weekly` | 주간 업데이트와 같음 | 주간 업데이트 규칙 그대로 |
+
+- 응답 `{ eventId, created, url }`: 새로 만들면 **`201`**, 같은 `externalId`(사업 안에서 유일, 100자 이내)로 이미 받았으면 **`200`** `created: false`.
+- 출처 `AUTO`, 중요도 1, 작성자 = 요청 사용자, 날짜 = `date`(미래 `400`, 없으면 오늘). 링크는 http·https만.
+- 요청 사용자에게 **쓰기 권한**(PM·참여자)이 있어야 한다. PMO는 업무 내용을 쓰지 않는다(`403`, D-2).
+
+### GET /api/v1/admin/integration-clients
+SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보내지 않는다. 관리자 콘솔 "연동" 탭.
+
+---
+
 ## 관리자 콘솔: 감사 로그 (SYS_ADMIN)
 
 ### GET /api/v1/admin/audit-logs?from=&to=&actor=&action=&projectId=&page=&size=
@@ -1077,7 +1207,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 |------|------|
 | `from`, `to` | **필수** (ISO date, 포함). `to < from`이거나 1년 넘으면 `400` |
 | `actor` | 행위자 계정·이름 부분 일치 |
-| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`, `ACCESS_*`, `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED` |
+| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`, `ACCESS_*`, `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN` |
 | `projectId` | 사업 ID |
 | `page`, `size` | 0부터, 기본 50, 최대 200 |
 
@@ -1089,6 +1219,8 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 ```
 
 - 사업은 **ID·이름만** (사업 내용 비열람 원칙). `detail`은 JSON 문자열.
+- `DENIED`: 권한 거부 시도. `detail.required` = `PROJECT`(사업 권한) / `PMO` / `SYS_ADMIN` / `PM_OR_PMO` / `ACTIVE_USER`(미등록·휴직·퇴사 계정, `actorUserId` 없을 수 있음). `EHR_SYNC_RUN`: 관리자가 직접 돌린 e-HR 동기화 (`dryRun`·`runId`·`status`).
+- 감사 로그는 **추가만** 된다. DB 트리거가 `UPDATE`·`DELETE`를 거부한다(V17).
 - 이 조회 자체도 감사 로그 `AUDIT_VIEWED`(조건 포함)로 남는다. 같은 사람 10분에 1건.
 
 ---

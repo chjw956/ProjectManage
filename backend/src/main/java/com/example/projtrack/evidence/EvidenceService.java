@@ -263,6 +263,18 @@ public class EvidenceService {
         addDefaultsInternal(projectId, targetType, targetId);
     }
 
+    /** 사업 템플릿 적용: 기본 유형 + 템플릿이 정한 추가 유형(사용 중인 것만)을 미제출로 넣는다 (slice-admin.md A-7) */
+    @Transactional
+    public void addTypesFor(Long projectId, String targetType, Long targetId, Collection<Long> extraTypeIds) {
+        addDefaultsFor(projectId, targetType, targetId);
+        if (extraTypeIds == null || extraTypeIds.isEmpty()) return;
+        for (EvidenceType t : typeRepo.findAllById(extraTypeIds)) {
+            if (!t.isActive()) continue;
+            if (itemRepo.existsByTargetTypeAndTargetIdAndEvidenceTypeId(targetType, targetId, t.getEvidenceTypeId())) continue;
+            itemRepo.save(newItem(projectId, targetType, targetId, t.getEvidenceTypeId()));
+        }
+    }
+
     /** 대상을 지우면 증빙 항목과 파일 연결도 지운다 */
     @Transactional
     public void deleteFor(String targetType, Collection<Long> targetIds) {

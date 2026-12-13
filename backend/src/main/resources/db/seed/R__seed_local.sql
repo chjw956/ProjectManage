@@ -14,6 +14,7 @@ TRUNCATE TABLE
     audit_log, project_access_grant,
     notification, ehr_change_log, ehr_sync_run, app_user_role, dept,
     project_folder,
+    template_item_evidence, template_item, project_template,
     budget_line, obligation,
     decision, weekly_update, issue,
     payment, timeline_event,
@@ -478,3 +479,53 @@ SELECT 1, '2026-11-27', 'WEEKLY', '주간 업데이트(2026-W48): 핵심 모듈 
   FROM weekly_update w WHERE w.project_id = 1 AND w.week_no = '2026-W48';
 UPDATE weekly_update w SET event_id = e.event_id
   FROM timeline_event e WHERE e.type = 'WEEKLY' AND e.ref_entity_id = w.update_id AND w.week_no = '2026-W48';
+
+-- -------------------------
+-- 사업 템플릿 (5b, 가상 표준 — 실제 기관 양식이 아님)
+-- 가상 R&D 과제(1년): 공정 4 · Task 8 · 마일스톤 3 · 의무 일정 5 · 비목 4
+-- 오프셋은 협약 시작일(START) 또는 종료일(END) 기준 일수
+-- -------------------------
+INSERT INTO project_template (name, project_type, description, default_months, created_by, updated_by)
+VALUES ('가상 R&D 과제 (1년, 가상 표준)', 'GOV', '로컬 확인용 가상 정부과제 표준 구성', 12, 'system', 'system');
+
+INSERT INTO template_item (template_id, kind, name, dept, anchor, start_offset, end_offset, milestone_type, obligation_type, sort_order, created_by, updated_by)
+SELECT t.template_id, v.kind, v.name, v.dept, v.anchor, v.so, v.eo, v.mt, v.ot, v.ord, 'system', 'system'
+  FROM project_template t,
+       (VALUES ('PROCESS',     '가상 착수·설계',     '연구팀', 'START',   0,   59, NULL,       NULL,         1),
+               ('PROCESS',     '가상 핵심 개발',     '연구팀', 'START',  60,  239, NULL,       NULL,         4),
+               ('PROCESS',     '가상 실증·평가',     '연구팀', 'START', 240,  319, NULL,       NULL,         7),
+               ('PROCESS',     '가상 결과 정리',     '연구팀', 'END',   -44,    0, NULL,       NULL,        10),
+               ('MILESTONE',   '가상 착수 보고',     NULL,     'START',  30, NULL, 'REPORT',   NULL,        20),
+               ('MILESTONE',   '가상 시제품 완성',   NULL,     'START', 239, NULL, 'DELIVERY', NULL,        21),
+               ('MILESTONE',   '가상 최종 평가',     NULL,     'END',   -14, NULL, 'REVIEW',   NULL,        22),
+               ('OBLIGATION',  '가상 협약 체결 보고', NULL,    'START',  14, NULL, NULL,       'REPORT',     30),
+               ('OBLIGATION',  '가상 중간보고',      NULL,     'START', 180, NULL, NULL,       'REPORT',     31),
+               ('OBLIGATION',  '가상 최종보고',      NULL,     'END',    30, NULL, NULL,       'REPORT',     32),
+               ('OBLIGATION',  '가상 사업비 정산',   NULL,     'END',    60, NULL, NULL,       'SETTLEMENT', 33),
+               ('OBLIGATION',  '가상 성과 보고(1년 후)', NULL, 'END',   365, NULL, NULL,       'OUTCOME',    34),
+               ('BUDGET_LINE', '가상 인건비',        NULL,     'START', NULL, NULL, NULL,      NULL,        40),
+               ('BUDGET_LINE', '가상 연구장비비',    NULL,     'START', NULL, NULL, NULL,      NULL,        41),
+               ('BUDGET_LINE', '가상 재료비',        NULL,     'START', NULL, NULL, NULL,      NULL,        42),
+               ('BUDGET_LINE', '가상 위탁연구비',    NULL,     'START', NULL, NULL, NULL,      NULL,        43))
+         AS v(kind, name, dept, anchor, so, eo, mt, ot, ord)
+ WHERE t.name = '가상 R&D 과제 (1년, 가상 표준)';
+
+INSERT INTO template_item (template_id, kind, parent_item_id, name, dept, anchor, start_offset, end_offset, sort_order, created_by, updated_by)
+SELECT p.template_id, 'TASK', p.item_id, v.name, '연구팀', p.anchor, v.so, v.eo, v.ord, 'system', 'system'
+  FROM template_item p
+  JOIN (VALUES ('가상 착수·설계', '가상 요구사항 정의',   0,  29, 2),
+               ('가상 착수·설계', '가상 상세 설계',      30,  59, 3),
+               ('가상 핵심 개발', '가상 모델 개발',      60, 179, 5),
+               ('가상 핵심 개발', '가상 시제품 제작',   150, 239, 6),
+               ('가상 실증·평가', '가상 현장 실증',     240, 299, 8),
+               ('가상 실증·평가', '가상 성능 평가',     280, 319, 9),
+               ('가상 결과 정리', '가상 최종보고서 작성', -44, -7, 11),
+               ('가상 결과 정리', '가상 성과 정리',      -14,  0, 12))
+         AS v(parent, name, so, eo, ord) ON v.parent = p.name
+ WHERE p.kind = 'PROCESS';
+
+-- 중간보고에는 회의록 외에 계약서(수동 유형)도 추가 증빙으로
+INSERT INTO template_item_evidence (item_id, evidence_type_id)
+SELECT i.item_id, e.evidence_type_id
+  FROM template_item i, evidence_type e
+ WHERE i.name = '가상 중간보고' AND e.code = 'CONTRACT';
