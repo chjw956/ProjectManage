@@ -77,5 +77,13 @@ com.example.projtrack
 - 빌드: `./mvnw clean package` (테스트 건너뛰기 금지: `-DskipTests`를 쓰지 않는다)
 - Windows PowerShell에서는 `./mvnw` 대신 `.\mvnw.cmd`
 - OnlyOffice JWT: `backend/.env`에 `ONLYOFFICE_JWT_SECRET`(32자 이상), `application-local.yml`에 같은 값의 `onlyoffice.jwt-secret`. 둘 다 커밋하지 않는다
+- e-HR 연동 (`auth/ehr`, 설계 `docs/plans/slice-ehr-db.md`)
+  - `ehr.client`: `none`(기본, 끔) / `fake`(local·테스트, `FakeEhrClient`) / `db`(사내 e-HR MariaDB, `JdbcEhrClient`)
+  - `client=db` 접속 정보는 환경변수 `EHR_DB_URL`(`jdbc:mariadb://…/hub-portal?characterEncoding=utf8mb4`)·`EHR_DB_USER`·`EHR_DB_PASSWORD`로만 준다. 커밋하지 않는다. **조회 전용 계정만** 쓴다 (`root` 금지)
+  - 조회 SQL(`ehr.db.employee-query`·`dept-query`)은 `application.yaml`에 있고, **컬럼 별칭이 코드와의 계약**이다. 비밀번호 해시·연락처·생년월일·성별은 SELECT하지 않는다
+  - 재직상태 매핑 `ehr.mapping.status`에 없는 코드가 오면 회차 전체가 `ABORTED`가 된다. 새 코드는 매핑에 추가한 뒤 다시 실행한다
+  - 스케줄은 `ehr.sync.enabled`·`ehr.sync.cron`(기본 02:00), 스테이징 보관은 `ehr.staging.keep-runs`(기본 7회차), 안전장치·검증 한도는 `ehr.sync.abort-if-*`
+  - 실제 DB를 붙이거나 설정을 바꾼 뒤에는 먼저 `POST /api/v1/admin/ehr-sync?dryRun=true`(SYS_ADMIN)로 예정 건수를 확인한다
+  - 동기화는 전역 역할(`app_user_role`)을 바꾸지 않는다
 - 프록시·미러 설정이 필요하면 `~/.m2/settings.xml`에 둔다 (레포에 커밋하지 않음)
 - OpenAPI: 실행 후 `http://localhost:8080/v3/api-docs`
