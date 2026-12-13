@@ -124,13 +124,8 @@ public class AccessGrantService {
     @Transactional(readOnly = true)
     public List<AccessGrantResponse> list(Long projectId) {
         UserContext user = accessChecker.requireActiveUser();
-        boolean pm;
-        try {
-            accessChecker.checkActivePm(projectId);
-            pm = true;
-        } catch (AccessDeniedException e) {
-            pm = false;
-        }
+        // 판정만 한다 (거부 기록을 남기지 않게 예외 대신 boolean)
+        boolean pm = accessChecker.isActivePm(projectId);
         List<ProjectAccessGrant> grants;
         if (pm) {
             grants = grantRepo.findByProjectIdOrderByCreatedAtDesc(projectId);

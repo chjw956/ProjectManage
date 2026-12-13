@@ -17,4 +17,8 @@ public interface TimelineEventRepository extends JpaRepository<TimelineEvent, Lo
 
     /** 사업의 가장 최근 이벤트 날짜 조회 — 미갱신 판정에 사용 */
     Optional<TimelineEvent> findTopByProjectProjectIdOrderByEventDateDesc(Long projectId);
+
+    long countByProjectProjectIdAndImportanceGreaterThanEqual(Long projectId, int importance);
+
+    Optional<TimelineEvent> findByProjectProjectIdAndExternalRef(Long projectId, String externalRef);
 }

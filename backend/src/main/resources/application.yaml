@@ -36,6 +36,13 @@ onlyoffice:
 local:
   dev-user: kminj
 
+# 연동 API (/api/integration/v1/**, docs/plans/slice-integration.md §A, 결정 I-2)
+# 클라이언트 토큰은 원문이 아니라 SHA-256(16진수)만 둔다. 실제 값은 application-local.yml·환경 변수 (커밋하지 않는다)
+# scopes: read(조회) / write-events(회의록·결재 이벤트) / write-weekly(주간 업데이트)
+integration:
+  web-base-url: ${INTEGRATION_WEB_BASE_URL:http://localhost:5173}
+  clients: []
+
 # e-HR 연동 (docs/plans/slice-auth-ehr.md §4, slice-ehr-db.md §3). 기본은 꺼 둔다.
 ehr:
   client: none            # none | fake | db
@@ -74,3 +81,18 @@ ehr:
     status:                   # retire_flag. 휴직(LEAVE)은 구분할 값이 없어 나중에 처리 (E-9)
       "N": ACTIVE
       "Y": RETIRED
+
+# 애플리케이션 로그 (docs/plans/logging-review.md L-A·L-C, 결정 L-2·L-4·L-8)
+# - 모든 줄에 요청 ID·사용자 계정 (RequestLogFilter·UserMdcFilter의 MDC)
+# - LOG_FILE을 주면 콘솔 + 파일(일별·크기별 회전, gzip). 비우면 콘솔만 (local·테스트)
+# - 보관 기간 기본 90일. 정보보안 규정이 확정되면 LOG_MAX_HISTORY로 맞춘다
+logging:
+  pattern:
+    level: "%5p [%X{reqId:-}] [%X{user:-}]"
+  file:
+    name: ${LOG_FILE:}
+  logback:
+    rollingpolicy:
+      max-history: ${LOG_MAX_HISTORY:90}
+      max-file-size: ${LOG_MAX_FILE_SIZE:100MB}
+      total-size-cap: ${LOG_TOTAL_SIZE_CAP:10GB}

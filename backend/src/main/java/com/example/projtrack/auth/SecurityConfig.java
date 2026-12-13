@@ -1,5 +1,11 @@
 package com.example.projtrack.auth;
 
+import com.example.projtrack.auth.repository.AppUserRepository;
+import com.example.projtrack.integration.IntegrationAuthFilter;
+import com.example.projtrack.integration.IntegrationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -14,7 +20,25 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(IntegrationProperties.class)
 public class SecurityConfig {
+
+    /**
+     * 연동 API (/api/integration/**, slice-integration.md §A). 모든 프로필에서 같은 체인을 먼저 탄다.
+     * 서비스 토큰 + 요청 사용자 헤더로만 인증하고, local의 X-Dev-User는 이 경로에서 쓰지 않는다.
+     */
+    @Bean
+    @Order(1)
+    SecurityFilterChain integrationSecurity(HttpSecurity http, IntegrationProperties props,
+                                            AppUserRepository userRepo) throws Exception {
+        http
+            .securityMatcher("/api/integration/**")
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(new IntegrationAuthFilter(props, userRepo), UsernamePasswordAuthenticationFilter.class)
+            .authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
+        return http.build();
+    }
 
     /**
      * local 프로필: 모든 요청을 개발 사용자로 자동 인증.

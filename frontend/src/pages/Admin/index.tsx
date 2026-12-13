@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMe } from '@/api/generated/me/me'
 import { EvidenceTypesPanel } from '@/features/admin/EvidenceTypesPanel'
 import { AccessRequestsTab, AdminProjectsTab } from '@/features/admin/PmoTabs'
-import { AuditLogTab, EhrSyncTab, UsersTab } from '@/features/admin/SysAdminTabs'
+import { AuditLogTab, EhrSyncTab, IntegrationTab, UsersTab } from '@/features/admin/SysAdminTabs'
 import { TemplatesTab } from '@/features/admin/TemplatesTab'
 
 const TABS = [
@@ -13,6 +13,7 @@ const TABS = [
   { key: 'users', label: '사용자·역할', role: 'SYS_ADMIN' },
   { key: 'ehr', label: 'e-HR 동기화', role: 'SYS_ADMIN' },
   { key: 'audit', label: '감사 로그', role: 'SYS_ADMIN' },
+  { key: 'integration', label: '연동', role: 'SYS_ADMIN' },
 ] as const
 
 /**
@@ -58,6 +59,7 @@ export function AdminPage() {
         {current?.key === 'users' && <UsersTab />}
         {current?.key === 'ehr' && <EhrSyncTab />}
         {current?.key === 'audit' && <AuditLogTab />}
+        {current?.key === 'integration' && <IntegrationTab />}
       </main>
     </div>
   )

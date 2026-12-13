@@ -671,6 +671,136 @@ export interface CommentWriteResponse {
   unreachableMentions?: string[];
 }
 
+export interface BriefingPinRequest {
+  note?: string;
+}
+
+export interface BriefingGrantInfo {
+  taskNo?: string;
+  agency?: string;
+  agreementStart?: string;
+  agreementEnd?: string;
+}
+
+export interface BriefingOverview {
+  projectId?: number;
+  name?: string;
+  type?: string;
+  phase?: string;
+  startDate?: string;
+  endDate?: string;
+  summary?: string;
+  ownerDeptName?: string;
+  securityLevel?: string;
+  grant?: BriefingGrantInfo;
+}
+
+export interface BriefingNextMilestone {
+  name?: string;
+  plannedDate?: string;
+  dDay?: number;
+}
+
+export interface BriefingNextObligation {
+  obligationId?: number;
+  title?: string;
+  deadline?: string;
+  dDay?: number;
+}
+
+export interface BriefingStatus {
+  status?: string;
+  reasons?: string[];
+  progress?: number;
+  nextMilestone?: BriefingNextMilestone;
+  nextObligation?: BriefingNextObligation;
+}
+
+export interface BriefingEvent {
+  eventId?: number;
+  date?: string;
+  type?: string;
+  summary?: string;
+}
+
+export interface BriefingDecision {
+  decisionId?: number;
+  date?: string;
+  content?: string;
+  background?: string;
+  reason?: string;
+  decider?: string;
+}
+
+export interface BriefingIssue {
+  issueId?: number;
+  title?: string;
+  grade?: string;
+  targetDate?: string;
+  assignee?: string;
+  overdue?: boolean;
+}
+
+export interface BriefingOpen {
+  issues?: BriefingIssue[];
+  openIssueTotal?: number;
+  overdueObligations?: number;
+  delayedTasks?: number;
+  evidenceMissing?: number;
+}
+
+export interface BriefingDoc {
+  documentId?: number;
+  title?: string;
+  source?: string;
+  location?: string;
+  refCount?: number;
+}
+
+export interface BriefingFolder {
+  folderId?: number;
+  label?: string;
+  path?: string;
+}
+
+export interface BriefingPerson {
+  userId?: number;
+  name?: string;
+  dept?: string;
+  role?: string;
+  recentActivity?: number;
+}
+
+export interface Briefing {
+  generatedOn?: string;
+  overview?: BriefingOverview;
+  status?: BriefingStatus;
+  events?: BriefingEvent[];
+  majorEventTotal?: number;
+  decisions?: BriefingDecision[];
+  validDecisionTotal?: number;
+  open?: BriefingOpen;
+  documents?: BriefingDoc[];
+  folders?: BriefingFolder[];
+  people?: BriefingPerson[];
+}
+
+export interface BriefingPin {
+  briefingId?: number;
+  pinnedAt?: string;
+  pinnedByName?: string;
+  note?: string;
+}
+
+export interface BriefingView {
+  briefing?: Briefing;
+  showing?: string;
+  pinned?: BriefingPin;
+  changesSincePin?: number;
+  canPin?: boolean;
+  history?: BriefingPin[];
+}
+
 export interface CreateAttachmentRequest {
   /**
      * @minLength 1
@@ -742,6 +872,29 @@ export interface EhrSyncRunResponse {
   deptChangedCount?: number;
   failedCount?: number;
   message?: string;
+}
+
+export interface IntegrationMeetingRequest {
+  externalId?: string;
+  date?: string;
+  title?: string;
+  summary?: string;
+  url?: string;
+}
+
+export interface IntegrationRecorded {
+  eventId?: number;
+  created?: boolean;
+  url?: string;
+}
+
+export interface IntegrationApprovalRequest {
+  externalId?: string;
+  date?: string;
+  docNo?: string;
+  title?: string;
+  url?: string;
+  paymentId?: number;
 }
 
 export interface ChangeStatusRequest {
@@ -1202,6 +1355,12 @@ export interface AdminProjectRow {
   canManage?: boolean;
 }
 
+export interface IntegrationClientInfo {
+  id?: string;
+  scopes?: string[];
+  tokenConfigured?: boolean;
+}
+
 export interface AuditLogRow {
   auditId?: number;
   occurredAt?: string;
@@ -1226,6 +1385,89 @@ export interface AuditLogPage {
 export interface MyAccessGrant {
   projectName?: string;
   grant?: AccessGrantResponse;
+}
+
+export interface IntegrationNextMilestone {
+  name?: string;
+  plannedDate?: string;
+  dDay?: number;
+}
+
+export interface IntegrationNextObligation {
+  title?: string;
+  deadline?: string;
+  dDay?: number;
+}
+
+export interface IntegrationProjectRow {
+  projectId?: number;
+  name?: string;
+  type?: string;
+  phase?: string;
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+  reasons?: string[];
+  progress?: number;
+  openIssueCount?: number;
+  nextMilestone?: IntegrationNextMilestone;
+  nextObligation?: IntegrationNextObligation;
+  evidenceMissing?: number;
+  url?: string;
+}
+
+export interface IntegrationPerson {
+  userId?: number;
+  name?: string;
+  dept?: string;
+  role?: string;
+}
+
+export interface IntegrationRecentEvent {
+  eventId?: number;
+  date?: string;
+  type?: string;
+  summary?: string;
+}
+
+export interface IntegrationProjectDetail {
+  project?: IntegrationProjectRow;
+  summary?: string;
+  ownerDeptName?: string;
+  people?: IntegrationPerson[];
+  recentEvents?: IntegrationRecentEvent[];
+}
+
+export interface LinkedTimelinePage {
+  url?: string;
+  data?: TimelinePage;
+}
+
+export interface LinkedListObligationResponse {
+  url?: string;
+  data?: ObligationResponse[];
+}
+
+export interface LinkedListIssueResponse {
+  url?: string;
+  data?: IssueResponse[];
+}
+
+export interface LinkedListDecisionResponse {
+  url?: string;
+  data?: DecisionResponse[];
+}
+
+export interface IntegrationBudgetRate {
+  executionRate?: number;
+  delayed?: number;
+  totalCount?: number;
+  url?: string;
+}
+
+export interface LinkedBriefing {
+  url?: string;
+  data?: Briefing;
 }
 
 export interface DeleteRequest {
@@ -1324,6 +1566,10 @@ export type GetBudgetParams = {
   status?: string;
 };
 
+export type GetBriefingParams = {
+  view?: string;
+};
+
 export type GetBoardParams = {
   includeAllDone?: boolean;
 };
@@ -1366,6 +1612,30 @@ export type AuditLogsParams = {
   projectId?: number;
   page?: number;
   size?: number;
+};
+
+export type IntegrationProjectsParams = {
+  q?: string;
+  type?: string;
+  status?: string;
+};
+
+export type IntegrationTimelineParams = {
+  from?: string;
+  to?: string;
+  types?: string[];
+  q?: string;
+  major?: boolean;
+  page?: number;
+  size?: number;
+};
+
+export type IntegrationIssuesParams = {
+  status?: string;
+};
+
+export type IntegrationDecisionsParams = {
+  validOnly?: boolean;
 };
 
 export type StreamFileParams = {

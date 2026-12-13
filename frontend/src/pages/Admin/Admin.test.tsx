@@ -156,4 +156,12 @@ describe('AdminPage', () => {
     expect(await screen.findByRole('tab', { name: '사업 템플릿' })).toHaveAttribute('aria-selected', 'true')
     expect(calls).toEqual(['1'])
   })
+
+  it('연동 탭(SYS_ADMIN): 클라이언트와 허용 범위만 보이고 토큰은 없다', async () => {
+    asRoles(['SYS_ADMIN'])
+    renderPage('/admin?tab=integration')
+    expect(await screen.findByText('llm-hub')).toBeInTheDocument()
+    expect(screen.getByText('조회')).toBeInTheDocument()
+    expect(screen.getByText('설정됨')).toBeInTheDocument()
+  })
 })
