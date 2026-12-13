@@ -17,6 +17,8 @@ onlyoffice:
   jwt-secret: change-me-to-a-random-string-of-32-chars-or-more
 
 # local: 가짜 e-HR(시드와 같은 가상 인원)로 매일 02:00 동기화
+# 실제 e-HR DB로 시험하려면 client: db 로 바꾸고 EHR_DB_URL·EHR_DB_USER·EHR_DB_PASSWORD 환경변수를 준다
+# (반영 전에 dry-run으로 건수를 먼저 확인한다 — slice-ehr-db.md §6)
 ehr:
   client: fake
   sync:

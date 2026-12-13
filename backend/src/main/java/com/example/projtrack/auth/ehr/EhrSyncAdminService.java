@@ -15,9 +15,9 @@ public class EhrSyncAdminService {
     private final EhrSyncService syncService;
     private final EhrSyncRunRepository runRepo;
 
-    public EhrSyncRunResponse runNow() {
+    public EhrSyncRunResponse runNow(boolean dryRun) {
         accessChecker.checkAdmin();
-        return syncService.sync();
+        return syncService.sync(dryRun);
     }
 
     @Transactional(readOnly = true)

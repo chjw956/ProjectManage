@@ -19,12 +19,16 @@ public class FakeEhrClient implements EhrClient {
 
     private final Map<String, EhrEmployee> employees = new LinkedHashMap<>();
     private final Map<String, EhrDept> depts = new LinkedHashMap<>();
+    /** 사번 키 없이 그대로 덧붙이는 행 (사번 중복·빈 값 흉내) */
+    private final List<EhrEmployee> rawRows = new ArrayList<>();
     private RuntimeException failure;
 
     @Override
     public synchronized List<EhrEmployee> fetchAllEmployees() {
         if (failure != null) throw failure;
-        return new ArrayList<>(employees.values());
+        List<EhrEmployee> all = new ArrayList<>(employees.values());
+        all.addAll(rawRows);
+        return all;
     }
 
     @Override
@@ -35,6 +39,11 @@ public class FakeEhrClient implements EhrClient {
 
     public synchronized void put(EhrEmployee e) {
         employees.put(e.empNo(), e);
+    }
+
+    /** 검증 테스트용: 사번으로 덮어쓰지 않고 그대로 덧붙인다 */
+    public synchronized void putRaw(EhrEmployee e) {
+        rawRows.add(e);
     }
 
     public synchronized void putDept(EhrDept d) {
@@ -57,6 +66,7 @@ public class FakeEhrClient implements EhrClient {
     public synchronized void reset() {
         employees.clear();
         depts.clear();
+        rawRows.clear();
         failure = null;
     }
 }

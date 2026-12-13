@@ -11,7 +11,7 @@ description: 새 기능을 DB 마이그레이션부터 React 화면까지 세로
 
 - 대상 기능과 설계서 절 (예: 4.10 WBS·간트 보기)
 - 변경할 테이블·API·화면 목록
-- 참고 화면이 있으면 `docs/screens/`의 파일명
+- 참고 화면이 있으면 `docs/reference_screens/`의 파일명
 - 테스트할 핵심 규칙 3~5개
 - 계산 로직이 있으면 `calc-rules`, 변경 이력이 있으면 `history-logging` 스킬 적용 여부
 
