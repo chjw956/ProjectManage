@@ -21,10 +21,14 @@ public record ProjectSummaryResponse(
     Long openIssueCount,                // masked면 null
     StatusSignalInfo statusSignal,
     NextMilestoneInfo nextMilestone,     // null 가능 — 다음 마일스톤 없을 때, masked
+    NextObligationInfo nextObligation,   // 정부사업의 가장 가까운 미완료 의무 일정 (기한 초과 포함). 없거나 masked면 null
     boolean masked
 ) {
     public record StatusSignalInfo(String status, List<String> reasons) {}
 
     /** 다음 마일스톤 정보. dDay: 공통 규칙 (음수 = 남은 일수, 0 = 당일, 양수 = 지난 일수) */
     public record NextMilestoneInfo(String name, LocalDate plannedDate, long dDay) {}
+
+    /** 다음 의무 일정. dDay: 공통 규칙 (양수면 기한 초과) */
+    public record NextObligationInfo(Long obligationId, String title, String type, LocalDate deadline, long dDay) {}
 }

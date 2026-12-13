@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/test/setup'
 import { location, renderProjectPage } from '@/test/renderPage'
 import { govProjectHomeFixture } from '@/test/fixtures/projectHome'
-import { budgetFixture, grantFixture, maskedBudgetFixture } from '@/test/handlers/budgetHandlers'
+import { budgetFixture, maskedBudgetFixture } from '@/test/handlers/budgetHandlers'
 import { BudgetPage } from './index'
 
 const renderBudget = (q = '') =>
@@ -137,47 +137,16 @@ describe('BudgetPage', () => {
   describe('정부사업', () => {
     const asGov = () => server.use(http.get('/api/v1/projects/1', () => HttpResponse.json(govProjectHomeFixture)))
 
-    it('사내 사업이면 정부사업 섹션이 없다', async () => {
+    it('사내 사업이면 정부사업 화면 안내가 없다', async () => {
       renderBudget()
       await screen.findByText('계획 총액')
-      expect(screen.queryByRole('heading', { name: '정부사업' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: '정부사업 화면' })).not.toBeInTheDocument()
     })
 
-    it('협약 카드·비목 표(초과 집행 음수 잔액)·합계 불일치 경고·미연결 건수', async () => {
+    it('정부사업이면 협약·비목은 정부사업 화면 링크로 안내한다', async () => {
       asGov()
       renderBudget()
-      const section = (await screen.findByRole('heading', { name: '정부사업' })).closest('section')!
-      expect(within(section).getByText('FAKE-2026-R&D-00001')).toBeInTheDocument()
-      expect(within(section).getByText('400백만원')).toBeInTheDocument()
-      expect(within(section).getByRole('alert')).toHaveTextContent('비목 예산 합계(170백만원)가 총사업비(400백만원)와 다릅니다')
-      expect(within(section).getByText(/비목에 연결되지 않은 집행 1건/)).toBeInTheDocument()
-      const row = within(section).getByText('연구장비비').closest('tr')!
-      expect(within(row).getByText('-50백만원')).toBeInTheDocument()
-      expect(within(row).getByText('200%')).toBeInTheDocument()
-    })
-
-    it('비목 예산을 바꾸면 사유가 필수다', async () => {
-      let body: Record<string, unknown> | undefined
-      server.use(http.put('/api/v1/projects/1/grant/lines/3', async ({ request }) => {
-        body = await request.json() as Record<string, unknown>
-        return HttpResponse.json({ lineId: 3 })
-      }))
-      asGov()
-      const user = userEvent.setup()
-      renderBudget()
-      const row = (await screen.findByText('외주용역비')).closest('tr')!
-      await user.click(within(row).getByRole('button', { name: '수정' }))
-      const dialog = screen.getByRole('dialog', { name: '비목 수정' })
-      expect(within(dialog).queryByLabelText(/변경 사유/)).not.toBeInTheDocument()
-      const budget = within(dialog).getByLabelText(/예산/)
-      await user.clear(budget)
-      await user.type(budget, '150000000')
-      await user.click(within(dialog).getByRole('button', { name: '저장' }))
-      expect(within(dialog).getByText('변경 사유를 입력하세요')).toBeInTheDocument()
-
-      await user.type(within(dialog).getByLabelText(/변경 사유/), '가상 비목 간 전용')
-      await user.click(within(dialog).getByRole('button', { name: '저장' }))
-      await vi.waitFor(() => expect(body).toEqual({ name: '외주용역비', budget: 150000000, reason: '가상 비목 간 전용' }))
+      expect(await screen.findByRole('link', { name: '정부사업 화면' })).toHaveAttribute('href', '/projects/1/gov?tab=grant')
     })
 
     it('집행 항목 등록에 비목을 고를 수 있다', async () => {
@@ -189,29 +158,15 @@ describe('BudgetPage', () => {
       asGov()
       const user = userEvent.setup()
       renderBudget()
-      await screen.findByRole('heading', { name: '정부사업' })
+      await screen.findByRole('link', { name: '정부사업 화면' })
       await user.click(screen.getByRole('button', { name: '+ 새 집행 항목' }))
       const dialog = screen.getByRole('dialog', { name: '새 집행 항목' })
       await user.type(within(dialog).getByLabelText(/항목명/), '가상 시험 장비')
       await user.type(within(dialog).getByLabelText(/계획일/), '2027-01-05')
+      await vi.waitFor(() => expect(within(dialog).getByRole('option', { name: '연구장비비' })).toBeInTheDocument())
       await user.selectOptions(within(dialog).getByLabelText('비목'), '연구장비비')
       await user.click(within(dialog).getByRole('button', { name: '저장' }))
       await vi.waitFor(() => expect(body).toMatchObject({ name: '가상 시험 장비', budgetLineId: 4 }))
-    })
-
-    it('금액 권한이 없으면 금액은 "—", 집행률만. 수정 버튼 없음', async () => {
-      server.use(http.get('/api/v1/projects/1/grant', () => HttpResponse.json({
-        ...grantFixture, canEditGrant: false, canEditLines: false, amountVisible: false, mismatch: null,
-        grant: { ...grantFixture.grant, govMillion: null, companyMillion: null, totalMillion: null },
-      })))
-      asGov()
-      renderBudget()
-      const section = (await screen.findByRole('heading', { name: '정부사업' })).closest('section')!
-      expect(within(section).queryByText('400백만원')).not.toBeInTheDocument()
-      expect(within(section).getByText('200%')).toBeInTheDocument()
-      expect(within(section).queryByRole('alert')).not.toBeInTheDocument()
-      expect(within(section).queryByRole('button', { name: '협약 수정' })).not.toBeInTheDocument()
-      expect(within(section).queryByRole('button', { name: '수정' })).not.toBeInTheDocument()
     })
   })
 })

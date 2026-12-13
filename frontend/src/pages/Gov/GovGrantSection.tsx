@@ -40,7 +40,7 @@ export function GovGrantSection({ projectId, data, onChanged }: {
     <section className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-start gap-3">
         <div className="mr-auto">
-          <h2 className="text-base font-bold text-slate-900">정부사업</h2>
+          <h2 className="text-base font-bold text-slate-900">협약·비목</h2>
           <p className="mt-1 text-xs text-slate-500">협약 정보와 비목별 예산 대비 집행. 비목 집행액은 비목에 연결한 집행 항목의 집행금액 합입니다.</p>
         </div>
         {data.canEditGrant && (

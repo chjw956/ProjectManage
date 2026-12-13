@@ -3,6 +3,9 @@ package com.example.projtrack.project;
 import com.example.projtrack.auth.ProjectAccessChecker;
 import com.example.projtrack.auth.policy.ProjectScope;
 import com.example.projtrack.budget.repository.PaymentRepository;
+import com.example.projtrack.gov.domain.Obligation;
+import com.example.projtrack.gov.repository.GovGrantRepository;
+import com.example.projtrack.gov.repository.ObligationRepository;
 import com.example.projtrack.history.domain.Issue;
 import com.example.projtrack.history.domain.TimelineEvent;
 import com.example.projtrack.history.repository.IssueRepository;
@@ -47,6 +50,8 @@ public class ProjectService {
     private final NasService nasService;
     private final ProjectMemberRepository memberRepo;
     private final PaymentRepository paymentRepo;
+    private final GovGrantRepository grantRepo;
+    private final ObligationRepository obligationRepo;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -160,7 +165,7 @@ public class ProjectService {
                 .map(i -> new ProjectStatusCalculator.IssueInfo(i.getGrade(), i.getStatus(), i.getTargetDate()))
                 .toList(),
             lastEventDate,
-            (int) paymentRepo.countDelayed(projectId, today), null
+            (int) paymentRepo.countDelayed(projectId, today), (int) obligationRepo.countOverdue(projectId, today)
         );
         var statusSignal = statusCalculator.calc(statusInput, today);
 
@@ -192,17 +197,18 @@ public class ProjectService {
         Long openIssueCount,        // masked면 null
         ProjectStatusCalculator.StatusSignal statusSignal,
         Milestone nextMilestone,    // null 가능
+        Obligation nextObligation,  // 정부사업의 가장 가까운 미완료 의무 일정 (기한 초과 포함), null 가능
         boolean masked
     ) {
         public ProjectSummaryData(Project project, int progress, long openIssueCount,
                                   ProjectStatusCalculator.StatusSignal statusSignal, Milestone nextMilestone) {
-            this(project, progress, openIssueCount, statusSignal, nextMilestone, false);
+            this(project, progress, openIssueCount, statusSignal, nextMilestone, null, false);
         }
 
         /** 기밀 사업 마스킹 행: 상태만 남기고 사유(마일스톤·이슈 정보 포함 가능)는 비운다. */
         public static ProjectSummaryData masked(Project project, ProjectStatusCalculator.StatusSignal signal) {
             return new ProjectSummaryData(project, null, null,
-                new ProjectStatusCalculator.StatusSignal(signal.status(), List.of()), null, true);
+                new ProjectStatusCalculator.StatusSignal(signal.status(), List.of()), null, null, true);
         }
     }
 
@@ -241,11 +247,19 @@ public class ProjectService {
             openIssues.stream()
                 .map(i -> new ProjectStatusCalculator.IssueInfo(i.getGrade(), i.getStatus(), i.getTargetDate()))
                 .toList(),
-            lastEventDate, (int) paymentRepo.countDelayed(projectId, today), null
+            lastEventDate, (int) paymentRepo.countDelayed(projectId, today),
+            (int) obligationRepo.countOverdue(projectId, today)
         );
         var statusSignal = statusCalculator.calc(statusInput, today);
 
-        return new ProjectSummaryData(p, progress, openIssueCount, statusSignal, nextMilestone);
+        // 정부사업: 가장 가까운 미완료 의무 일정 (기한 초과 포함, 대시보드 D-n 배지·14일 이내 경고)
+        Obligation nextObligation = !"GOV".equals(p.getType()) ? null
+            : grantRepo.findByProjectId(projectId)
+                .flatMap(g -> obligationRepo.findByGrantIdOrderByDeadlineAscObligationIdAsc(g.getGrantId()).stream()
+                    .filter(o -> o.getDoneDate() == null).findFirst())
+                .orElse(null);
+
+        return new ProjectSummaryData(p, progress, openIssueCount, statusSignal, nextMilestone, nextObligation, false);
     }
 
     /**
