@@ -1,0 +1,37 @@
+-- =============================================================================
+-- ProjTrack DB 계정 (결정 PD-7, docs/ops/deploy.md §2-3)
+-- PostgreSQL 관리자(postgres)로 한 번 실행한다. 비밀번호는 실행할 때 바꿔 넣고 이 파일에 저장하지 않는다.
+--   psql -U postgres -v owner_pw="'...'" -v app_pw="'...'" -f roles.sql.example
+--
+--   projtrack_owner : 스키마·테이블 소유. Flyway(마이그레이션)만 쓴다
+--   projtrack_app   : 애플리케이션 연결. 읽기·쓰기만, TRUNCATE·DDL 없음, 소유자 아님
+--                     → 감사 로그 보호 트리거(V17)를 끄거나 테이블을 비울 수 없다
+-- =============================================================================
+
+CREATE ROLE projtrack_owner LOGIN PASSWORD :owner_pw;
+CREATE ROLE projtrack_app   LOGIN PASSWORD :app_pw;
+
+CREATE DATABASE projtrack OWNER projtrack_owner ENCODING 'UTF8' TEMPLATE template0;
+
+\connect projtrack
+
+-- public 스키마: 소유자만 만든다
+ALTER SCHEMA public OWNER TO projtrack_owner;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO projtrack_app;
+
+-- 앞으로 소유자가 만드는 테이블·시퀀스에 앱 권한을 자동으로 준다
+ALTER DEFAULT PRIVILEGES FOR ROLE projtrack_owner IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO projtrack_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE projtrack_owner IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO projtrack_app;
+
+-- -----------------------------------------------------------------------------
+-- 첫 기동(Flyway 마이그레이션) 뒤에 한 번 더 실행: 감사 로그는 추가만
+-- -----------------------------------------------------------------------------
+-- REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM projtrack_app;
+--
+-- 확인: 앱 계정에 TRUNCATE·소유권이 없어야 한다 (아래 두 쿼리 모두 0행)
+-- SELECT table_name, privilege_type FROM information_schema.role_table_grants
+--  WHERE grantee = 'projtrack_app' AND privilege_type IN ('TRUNCATE', 'REFERENCES', 'TRIGGER');
+-- SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tableowner = 'projtrack_app';

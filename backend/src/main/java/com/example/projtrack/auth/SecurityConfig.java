@@ -86,6 +86,8 @@ public class SecurityConfig {
                     "/api/auth/logout"
                 ).permitAll()
                 .requestMatchers(SecurityConfig::isDocumentServerStream).permitAll()
+                // 오류 응답(/error 전달)은 인증을 다시 묻지 않는다. 없으면 403(CSRF 등)이 401로 바뀐다
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                 .anyRequest().authenticated()
             )
             // 로그인 화면은 프론트가 띄운다. 인증이 없으면 401만 (브라우저 기본 로그인 창 없음)

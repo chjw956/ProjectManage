@@ -1,6 +1,6 @@
 # 파일럿 개발 준비: 로그인(D-1)·배포 구성(D-2)
 
-- 상태: **확정 (2026-12-13, §E 추천안 전부 채택)** — D-1 로그인 진행 중
+- 상태: **확정 (2026-12-13, §E 추천안 전부 채택)** — D-1 로그인·D-2 배포 구성 구현됨, 실제 AD·서버 확인은 IT 회신 뒤
 - 근거: `pilot-prep.md` T-1·T-2·T-3, 결정 P-4(AD 계정 로그인, 임시 로컬 비밀번호 계정 없음)
 - 지금: local 프로필은 `X-Dev-User`로 자동 로그인, **그 외 프로필은 임시 httpBasic이고 사용자 저장소가 없어 아무도 로그인할 수 없다.** 배포 설정 파일·운영 프로필·절차 문서가 없다.
 
@@ -101,7 +101,7 @@ auth:
 
 | 파일 | 내용 |
 |------|------|
-| `backend/src/main/resources/application-prod.yml.template` | 운영 프로필 예시. 값은 **모두 환경 변수**(`${DB_URL}` 등), 비밀값 없음 |
+| `backend/src/main/resources/application-prod.yaml` | 운영 프로필. 값은 **모두 환경 변수**(`${DB_URL}` 등), 비밀값 없음. (구현 때 템플릿 대신 jar에 넣었다: 쿠키 `Secure`·API 문서 끄기·시드 없음 같은 운영 기본값이 복사 실수 없이 적용되게) |
 | `deploy/systemd/projtrack.service.example` | 실행 계정 `projtrack`, `EnvironmentFile=/etc/projtrack/projtrack.env`(root 600), 재시작 정책, 메모리 옵션 |
 | `deploy/projtrack.env.example` | 넣어야 할 환경 변수 목록(값 비움): DB 두 계정, AD, NAS 루트, OnlyOffice, 로그, e-HR, 웹 주소 |
 | `deploy/nginx/projtrack.conf.example` | HTTPS, HSTS, 보안 헤더, `/api` 프록시·시간 제한, SPA 대체 경로, 요청 ID, 업로드 크기 |

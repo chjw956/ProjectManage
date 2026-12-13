@@ -39,3 +39,6 @@ build/
 **/application-local.yml
 target/
 node_modules/
+
+# 배포 묶음 (scripts/build-release.sh)
+release/

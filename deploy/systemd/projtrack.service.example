@@ -1,0 +1,30 @@
+# /etc/systemd/system/projtrack.service (docs/ops/deploy.md §2)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now projtrack
+[Unit]
+Description=ProjTrack backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=projtrack
+Group=projtrack
+WorkingDirectory=/opt/projtrack
+# 값을 채운 환경 변수 파일 (root 소유, 600)
+EnvironmentFile=/etc/projtrack/projtrack.env
+ExecStart=/usr/bin/java $JAVA_OPTS -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Seoul \
+  -jar /opt/projtrack/app/projtrack.jar --spring.profiles.active=prod
+# Spring Boot는 SIGTERM에 143으로 끝난다
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+
+# 권한 줄이기
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

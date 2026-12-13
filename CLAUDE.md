@@ -13,7 +13,9 @@
 ```
 backend/    Spring Boot API (Java 21, Maven)    → backend/CLAUDE.md
 frontend/   React + TypeScript + Vite           → frontend/CLAUDE.md
-docs/       설계서, API 문서, 화면 참고 이미지(reference_screens/), 실행 화면 캡처(screenshots/), 의사결정 기록(decisions/)
+deploy/     운영 설정 예시 (systemd, nginx, 환경 변수, DB 계정)
+scripts/    배포 묶음 빌드
+docs/       설계서, API 문서, 운영 안내(ops/), 화면 참고 이미지(reference_screens/), 실행 화면 캡처(screenshots/), 의사결정 기록(decisions/)
 docker-compose.yml   postgres, backend, frontend
 ```
 
@@ -54,6 +56,7 @@ docker-compose.yml   postgres, backend, frontend
 | backend | `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local` | `./mvnw test` |
 | frontend | `cd frontend && npm run dev` | `npm test`, `npm run lint`, `npm run typecheck` |
 | API 타입 생성 | `cd frontend && npm run gen:api` | backend 실행 중이어야 함 |
+| 배포 묶음 | `scripts/build-release.sh` | 테스트 포함, Docker 필요. 서버 설치·배포·롤백은 `docs/ops/deploy.md` |
 
 ## 작업 방식
 
