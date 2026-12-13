@@ -11,7 +11,7 @@ import type { CommentResponse, MemberResponse } from '@/api/generated/model'
 import { ServerError } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 
-type TargetType = 'TASK' | 'ISSUE' | 'DECISION'
+type TargetType = 'TASK' | 'ISSUE' | 'DECISION' | 'PAYMENT'
 
 interface Props {
   projectId: number

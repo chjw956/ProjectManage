@@ -2,6 +2,7 @@ package com.example.projtrack.project;
 
 import com.example.projtrack.auth.ProjectAccessChecker;
 import com.example.projtrack.auth.policy.ProjectScope;
+import com.example.projtrack.budget.repository.PaymentRepository;
 import com.example.projtrack.history.domain.Issue;
 import com.example.projtrack.history.domain.TimelineEvent;
 import com.example.projtrack.history.repository.IssueRepository;
@@ -45,6 +46,7 @@ public class ProjectService {
     private final Clock clock;
     private final NasService nasService;
     private final ProjectMemberRepository memberRepo;
+    private final PaymentRepository paymentRepo;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -158,7 +160,7 @@ public class ProjectService {
                 .map(i -> new ProjectStatusCalculator.IssueInfo(i.getGrade(), i.getStatus(), i.getTargetDate()))
                 .toList(),
             lastEventDate,
-            null, null
+            (int) paymentRepo.countDelayed(projectId, today), null
         );
         var statusSignal = statusCalculator.calc(statusInput, today);
 
@@ -239,7 +241,7 @@ public class ProjectService {
             openIssues.stream()
                 .map(i -> new ProjectStatusCalculator.IssueInfo(i.getGrade(), i.getStatus(), i.getTargetDate()))
                 .toList(),
-            lastEventDate, null, null
+            lastEventDate, (int) paymentRepo.countDelayed(projectId, today), null
         );
         var statusSignal = statusCalculator.calc(statusInput, today);
 

@@ -24,7 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  EhrSyncRunResponse
+  EhrSyncRunResponse,
+  RunParams
 } from '../openAPIDefinition.schemas';
 
 import { axiosInstance } from '../../axios-instance';
@@ -50,16 +51,18 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
+ * dryRun=true면 반영하지 않고 예정 건수(생성·갱신·회수·부서 이동)만 계산한다
  * @summary e-HR 동기화 즉시 실행
  */
 export const run = (
-
+    params?: RunParams,
  options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
 ) => {
 
 
       return axiosInstance<EhrSyncRunResponse>(
-      {url: `/api/v1/admin/ehr-sync`, method: 'POST', signal
+      {url: `/api/v1/admin/ehr-sync`, method: 'POST',
+        params, signal
     },
       options);
     }
@@ -70,8 +73,8 @@ export const run = (
 export const getRunMutationKey = () => ['run'] as const;
 
 export const getRunMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof run>>, TError,void, TContext>, request?: SecondParameter<typeof axiosInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof run>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof run>>, TError,RunMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof run>>, TError,RunMutationVariables, TContext> => {
 
 const mutationKey = getRunMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -83,10 +86,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof run>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof run>>, RunMutationVariables> = (props) => {
+          const {params} = props ?? {};
 
-
-          return  run(requestOptions)
+          return  run(params,requestOptions)
         }
 
 
@@ -99,15 +102,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RunMutationResult = NonNullable<Awaited<ReturnType<typeof run>>>
 
     export type RunMutationError = unknown
+    export type RunMutationVariables = {params?: RunParams}
 
-
-    /** @summary e-HR 동기화 즉시 실행 */
+    /**
+ * dryRun=true면 반영하지 않고 예정 건수(생성·갱신·회수·부서 이동)만 계산한다
+ * @summary e-HR 동기화 즉시 실행
+ */
 export const useRun = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof run>>, TError,void, TContext>, request?: SecondParameter<typeof axiosInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof run>>, TError,RunMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof run>>,
         TError,
-        void,
+        RunMutationVariables,
         TContext
       > => {
       return useMutation(getRunMutationOptions(options), queryClient);

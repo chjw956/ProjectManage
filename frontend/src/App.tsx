@@ -9,6 +9,7 @@ import { MyWorkPage } from '@/pages/MyWork'
 import { MembersPage } from '@/pages/Members'
 import { BoardPage } from '@/pages/Board'
 import { IssuesPage } from '@/pages/Issues'
+import { BudgetPage } from '@/pages/Budget'
 import { DecisionsPage } from '@/pages/Decisions'
 import { TimelinePage } from '@/pages/Timeline'
 import { WeeklyPage } from '@/pages/Weekly'
@@ -63,6 +64,7 @@ function Sidebar() {
   const isDecisions = isProjectContext && pathname.includes('/decisions')
   const isTimeline = isProjectContext && pathname.includes('/timeline')
   const isWeekly = isProjectContext && pathname.includes('/weekly')
+  const isBudget = isProjectContext && pathname.includes('/budget')
 
   return (
     <aside className="fixed inset-y-0 left-0 w-56 bg-slate-900 text-slate-100 flex flex-col z-40">
@@ -180,6 +182,13 @@ function Sidebar() {
                 <rect x="2" y="3" width="12" height="11" rx="1" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M5 9.5h4" strokeLinecap="round" />
               </svg>
               주간 업데이트
+            </Link>
+
+            <Link to={`/projects/${projectId}/budget`} className={navClass(isBudget)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                <rect x="1.5" y="3.5" width="13" height="9" rx="1" /><circle cx="8" cy="8" r="2" /><path d="M4 6v4M12 6v4" strokeLinecap="round" />
+              </svg>
+              예산
             </Link>
 
             <Link to={`/projects/${projectId}/members`} className={navClass(isMembers)}>
@@ -301,6 +310,14 @@ export default function App() {
             element={
               <Layout>
                 <IssuesPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/budget"
+            element={
+              <Layout>
+                <BudgetPage />
               </Layout>
             }
           />

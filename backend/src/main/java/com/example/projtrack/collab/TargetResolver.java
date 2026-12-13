@@ -10,7 +10,7 @@ import java.util.NoSuchElementException;
 /**
  * 댓글·관찰자·첨부의 대상(유형 + ID) → 소속 사업 ID와 표시 이름.
  * 대상은 외래 키로 묶을 수 없으므로 서비스가 존재와 사업 일치를 검증한다.
- * 집행(PAYMENT)·의무 일정(OBLIGATION)은 3·4단계에서 추가한다.
+ * 의무 일정(OBLIGATION)은 4단계에서 추가한다.
  */
 @Component
 @RequiredArgsConstructor
@@ -22,7 +22,8 @@ public class TargetResolver {
     private static final Map<String, String[]> TABLES = Map.of(
         "TASK", new String[]{"task", "task_id", "name"},
         "ISSUE", new String[]{"issue", "issue_id", "title"},
-        "DECISION", new String[]{"decision", "decision_id", "content"});
+        "DECISION", new String[]{"decision", "decision_id", "content"},
+        "PAYMENT", new String[]{"payment", "payment_id", "name"});
 
     private final JdbcTemplate jdbc;
 

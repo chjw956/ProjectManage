@@ -3,9 +3,9 @@ import { CommentThread } from '@/features/collab/CommentThread'
 import { WatchToggle } from '@/features/collab/WatchToggle'
 import { useProjectAccess } from '@/features/collab/useProjectAccess'
 
-type Target = 'ISSUE' | 'DECISION'
+type Target = 'ISSUE' | 'DECISION' | 'PAYMENT'
 
-/** 이슈·결정 상세의 관찰·근거 문서(첨부)·댓글 — 업무 카드와 같은 공통 기능 */
+/** 이슈·결정·집행 항목 상세의 관찰·근거 문서(첨부)·댓글 — 업무 카드와 같은 공통 기능 */
 export function CollabSection({ projectId, targetType, targetId, attachmentTitle }: {
   projectId: number; targetType: Target; targetId: number; attachmentTitle?: string
 }) {

@@ -18,7 +18,7 @@ public record MyWorkResponse(List<WorkItem> assigned, List<WorkItem> dueSoon, Li
     public record WorkItem(Long taskId, Long projectId, String projectName, String processName, String name,
                            String status, int progress, LocalDate dueDate, Long dDay, boolean delayed) {}
 
-    /** targetType: TASK, ISSUE, DECISION */
+    /** targetType: TASK, ISSUE, DECISION, PAYMENT */
     public record MentionItem(Long commentId, Long projectId, String projectName, String targetType, Long targetId,
                               String targetName, String authorName, String excerpt, java.time.OffsetDateTime createdAt) {}
 

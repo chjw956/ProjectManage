@@ -25,7 +25,7 @@ public final class CollabDtos {
     public record CommentWriteResponse(CommentResponse comment, List<String> unreachableMentions) {}
 
     public record CreateCommentRequest(
-        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION") String targetType,
+        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION|PAYMENT") String targetType,
         @NotNull Long targetId,
         Long parentCommentId,
         @NotBlank String body
@@ -34,7 +34,7 @@ public final class CollabDtos {
     public record EditCommentRequest(@NotBlank String body) {}
 
     public record WatchRequest(
-        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION") String targetType,
+        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION|PAYMENT") String targetType,
         @NotNull Long targetId,
         boolean watching
     ) {}
@@ -43,7 +43,7 @@ public final class CollabDtos {
     public record AttachmentResponse(Long documentId, String title, String source, String location, String docType) {}
 
     public record CreateAttachmentRequest(
-        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION") String targetType,
+        @NotBlank @Pattern(regexp = "TASK|ISSUE|DECISION|PAYMENT") String targetType,
         @NotNull Long targetId,
         @NotBlank String title,
         @NotBlank @Pattern(regexp = "NAS|URL") String source,

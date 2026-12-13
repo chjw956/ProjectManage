@@ -7,6 +7,9 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -14,6 +17,7 @@ import java.util.*;
 /**
  * 히스토리 타임라인 전체 조회 (design 4.3, slice-collab-work §F).
  * 최신순, 쪽 단위(기본 50건, 최대 200건). 필터: 기간, 유형 여러 개, 키워드(요약·사유), 주요(중요도 2)만.
+ * 집행 항목 이벤트의 전·후 상태에 든 금액은 예산 금액 권한이 없으면 지운다 (slice-budget.md 결정 B-7).
  */
 @Service
 @Transactional(readOnly = true)
@@ -25,6 +29,10 @@ public class TimelineService {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ProjectAccessChecker accessChecker;
+    private final ObjectMapper objectMapper;
+
+    /** 집행 항목 이벤트 전·후 상태에서 금액 권한이 없으면 지우는 키 */
+    static final Set<String> AMOUNT_KEYS = Set.of("plannedAmount", "actualAmount");
 
     public TimelineDtos.Page list(Long projectId, LocalDate from, LocalDate to, Collection<String> types,
                                   String q, boolean majorOnly, int page, Integer size) {
@@ -62,20 +70,38 @@ public class TimelineService {
                 rs.getString("after_state"), rs.getString("ref_type"),
                 (Long) rs.getObject("ref_entity_id", Long.class)));
 
+        boolean amount = accessChecker.canViewBudgetAmount(projectId);
         Map<String, List<TimelineDtos.Doc>> docs = documents(rows);
         List<TimelineDtos.Item> items = rows.stream().map(r -> {
             List<TimelineDtos.Doc> d = new ArrayList<>(docs.getOrDefault("EVENT:" + r.eventId(), List.of()));
-            if (r.refEntityId() != null && ("DECISION".equals(r.refType()) || "ISSUE".equals(r.refType()))) {
+            if (r.refEntityId() != null && REF_DOC_TYPES.contains(r.refType())) {
                 d.addAll(docs.getOrDefault(r.refType() + ":" + r.refEntityId(), List.of()));
             }
             return new TimelineDtos.Item(r.eventId(), r.eventDate(), r.type(), r.summary(), r.author(), r.source(),
-                r.importance(), r.reason(), r.beforeState(), r.afterState(), r.refType(), r.refEntityId(),
+                r.importance(), r.reason(), scrub(r.beforeState(), r.refType(), amount),
+                scrub(r.afterState(), r.refType(), amount), r.refType(), r.refEntityId(),
                 d.stream().distinct().toList());
         }).toList();
         return new TimelineDtos.Page(items, total == null ? 0 : total, pageNo, pageSize);
     }
 
-    /** 이벤트 직접 연결 문서와 결정·이슈 첨부를 한 번에 조회. 키 = "참조유형:ID" */
+    /** 이벤트가 가리키는 대상의 첨부도 함께 보여 주는 참조 유형 */
+    private static final Set<String> REF_DOC_TYPES = Set.of("DECISION", "ISSUE", "PAYMENT");
+
+    /** 집행 항목 이벤트이고 금액 권한이 없으면 전·후 상태 JSON에서 금액 키를 지운다 */
+    String scrub(String json, String refType, boolean canViewAmount) {
+        if (json == null || canViewAmount || !"PAYMENT".equals(refType)) {
+            return json;
+        }
+        JsonNode node = objectMapper.readTree(json);
+        if (node instanceof ObjectNode obj) {
+            AMOUNT_KEYS.forEach(obj::remove);
+            return objectMapper.writeValueAsString(obj);
+        }
+        return json;
+    }
+
+    /** 이벤트 직접 연결 문서와 결정·이슈·집행 항목 첨부를 한 번에 조회. 키 = "참조유형:ID" */
     private Map<String, List<TimelineDtos.Doc>> documents(List<Row> rows) {
         if (rows.isEmpty()) return Map.of();
         List<Long> eventIds = rows.stream().map(Row::eventId).toList();
@@ -83,10 +109,13 @@ public class TimelineService {
             .map(Row::refEntityId).distinct().toList();
         List<Long> issueIds = rows.stream().filter(r -> "ISSUE".equals(r.refType()) && r.refEntityId() != null)
             .map(Row::refEntityId).distinct().toList();
+        List<Long> paymentIds = rows.stream().filter(r -> "PAYMENT".equals(r.refType()) && r.refEntityId() != null)
+            .map(Row::refEntityId).distinct().toList();
         MapSqlParameterSource params = new MapSqlParameterSource()
             .addValue("events", eventIds)
             .addValue("decisions", decisionIds.isEmpty() ? List.of(-1L) : decisionIds)
-            .addValue("issues", issueIds.isEmpty() ? List.of(-1L) : issueIds);
+            .addValue("issues", issueIds.isEmpty() ? List.of(-1L) : issueIds)
+            .addValue("payments", paymentIds.isEmpty() ? List.of(-1L) : paymentIds);
         Map<String, List<TimelineDtos.Doc>> result = new HashMap<>();
         jdbc.query(
             "SELECT r.ref_type, r.ref_entity_id, l.document_id, l.title, l.source, l.original_url"
@@ -94,6 +123,7 @@ public class TimelineService {
                 + " WHERE (r.ref_type = 'EVENT' AND r.ref_entity_id IN (:events))"
                 + "    OR (r.ref_type = 'DECISION' AND r.ref_entity_id IN (:decisions))"
                 + "    OR (r.ref_type = 'ISSUE' AND r.ref_entity_id IN (:issues))"
+                + "    OR (r.ref_type = 'PAYMENT' AND r.ref_entity_id IN (:payments))"
                 + " ORDER BY l.document_id",
             params,
             rs -> {

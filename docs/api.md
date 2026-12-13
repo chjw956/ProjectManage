@@ -357,7 +357,7 @@ Base URL: `/api/v1`
 
 ## 공통 댓글·관찰자·첨부 (Collab)
 
-대상(`targetType`): `TASK`, `ISSUE`, `DECISION`. 대상이 그 사업의 것이 아니면 `404`. 댓글은 타임라인에 남지 않는다.
+대상(`targetType`): `TASK`, `ISSUE`, `DECISION`, `PAYMENT`(집행 항목). 대상이 그 사업의 것이 아니면 `404`. 댓글은 타임라인에 남지 않는다.
 
 ### 댓글
 | API | 권한 | 내용 |
@@ -531,7 +531,8 @@ Base URL: `/api/v1`
 
 - `importance`: 0 잦은 진행(카드 정방향 이동) / 1 일반 변경 / 2 주요 사건(착수·결정·주간 업데이트·상급 이슈)
 - `beforeState`·`afterState`: 변경 전·후 JSON 문자열 (없으면 null)
-- `documents`: 이벤트에 직접 연결된 문서 + 관련 결정·이슈에 첨부된 문서
+- `documents`: 이벤트에 직접 연결된 문서 + 관련 결정·이슈·집행 항목에 첨부된 문서
+- 집행 항목 이벤트(`refType: PAYMENT`)의 `beforeState`·`afterState`에서 금액(`plannedAmount`·`actualAmount`)은 예산 금액 권한이 없으면 빠진다
 
 ---
 
@@ -565,6 +566,104 @@ Base URL: `/api/v1`
 
 - PMO가 비참여 사업의 업데이트를 읽으면 사업별로 감사 로그에 남는다.
 - **미작성 알림**: 매주 금요일 15:00(`weekly.reminder.cron`), 그 주 업데이트가 없는 진행 중 사업의 활성 PM에게 `WEEKLY_REMINDER`. `weekly.reminder.enabled=false`면 끈다.
+
+---
+
+## 예산 집행 현황 (Budget)
+
+설계: `docs/plans/slice-budget.md` (3a). 사내·정부 사업 모두. 금액 **요청은 원 단위**, 응답 금액은 `BudgetAmountMasker`를 거친다.
+
+| 행위 | 권한 |
+|------|------|
+| 조회 | 사업 조회 권한. **금액은 PM·승인권자·재무·PMO만**(기밀은 열람 권한이 있을 때만), 그 외에는 금액 `null`·`amountMasked: true`, 집행률·건수만 |
+| 기준 이벤트 저장, 집행 항목 등록·수정·삭제 | **활성 PM만** (결정 B-3. PMO·참여자 `403`) |
+| 댓글·첨부 | 공통 규칙 (`targetType=PAYMENT`) |
+
+### GET /api/v1/projects/{projectId}/budget?q=&payType=&executor=&timing=&status=
+예산 집행 현황 한 화면. **필터는 목록·요약·월별에 모두 적용**된다.
+
+| 파라미터 | 값 |
+|------|------|
+| `q` | 항목명 검색 (대소문자 무시) |
+| `payType` | `ADVANCE` 선금 / `INTERIM` 중도금 / `FINAL` 잔금 / `OTHER` 기타 |
+| `executor` | `OWN` 자사 / `PARTNER` 상대사 / `JOINT` 양사 공동 / `JV` 법인 / `NONE` 미지정 |
+| `timing` | `BEFORE` 설립 전·선투자 / `AFTER` 설립 후 / `UNCLASSIFIED` 미분류 |
+| `status` | `PLANNED` 예정 / `PAID` 집행 / `DELAYED` 지연 |
+
+```json
+{
+  "baseEvent": { "baseEventId": 1, "name": "JV 설립", "plannedDate": "2027-01-15", "memo": "가상 법인 설립 가정" },
+  "totalCount": 9,
+  "items": [
+    { "paymentId": 4, "name": "가상 데이터 라벨링 용역", "payType": "INTERIM", "executorType": "PARTNER",
+      "plannedDate": "2026-10-31", "plannedAmount": 60000000, "plannedMillion": 60,
+      "actualDate": null, "actualAmount": null, "actualMillion": null,
+      "status": "DELAYED", "timing": "BEFORE", "checkFlag": false, "incomplete": false,
+      "approvalDocNo": null, "approvalDocUrl": null, "source": "MANUAL", "memo": null, "amountMasked": false }
+  ],
+  "summary": { "plannedMillion": 463, "executedMillion": 142, "executionRate": 30.7, "delayed": 1, "amountMasked": false },
+  "inputCheck": { "needsCheck": 1, "plannedAmountMissing": 1, "executorMissing": 1, "incompleteCount": 3 },
+  "monthly": [
+    { "month": "2026-04", "plannedMillion": 100, "executedMillion": 100, "cumPlannedMillion": 100,
+      "cumExecutedMillion": 100, "remainingMillion": 0, "cumRate": 100.0, "baseEventMonth": false }
+  ],
+  "canEdit": true,
+  "amountVisible": true
+}
+```
+
+| 필드 | 설명 |
+|------|------|
+| `totalCount` | 필터 전 전체 건수 (화면 `n / 전체건`) |
+| `items[].plannedAmount` / `actualAmount` | 원 단위 (수정 폼용). 금액 권한이 없으면 `null` |
+| `items[].plannedMillion` / `actualMillion` | 백만원 반올림 (표시용). 금액 권한이 없으면 `null` |
+| `items[].status` | 계산: 실집행일 있음 → `PAID`, 없고 오늘 > 계획일 → `DELAYED`, 그 외 `PLANNED` |
+| `items[].timing` | 계산: 비교일(실집행일, 없으면 계획일) < 기준일 → `BEFORE`, ≥ → `AFTER`, 기준일 미정 → `UNCLASSIFIED` |
+| `items[].incomplete` | 계획금액 미정·집행 주체 미지정·입력 확인 중 하나 → **합계·월별에서 제외** |
+| `summary.executionRate` | 집행 총액 ÷ 계획 총액 % (소수 1자리, 계획 총액 0이면 `null`). 금액 권한과 무관하게 나간다 |
+| `summary.delayed` | 지연 건수 (입력 완전성과 무관) |
+| `inputCheck` | 입력 점검 배너. 종류별 건수(한 항목이 여러 종류에 잡힐 수 있음), `incompleteCount` = 합계에서 뺀 항목 수 |
+| `monthly[]` | 첫 달부터 마지막 달까지 빈 달 없이. 계획은 계획일의 월, 집행은 실집행일의 월. 값이 없는 달은 `null`. `remainingMillion` = 누계 계획 − 누계 집행(음수 허용), `cumRate` = 누계 집행 ÷ 누계 계획, `baseEventMonth` = 기준일이 있는 달 |
+| `canEdit` | 활성 PM이라 쓸 수 있는지 (화면 버튼 표시용) |
+| `amountVisible` | 금액 조회 권한 |
+
+### PUT …/budget/base-event
+`{ "name", "plannedDate"?, "memo"?, "reason"? }` — 사업당 1개(없으면 만든다). **예정일이 바뀌면(미정 ↔ 날짜 포함) `reason` 필수**, 타임라인 `BASE_EVENT_CHANGED` (`JV 설립: 2027-03-01 → 미정`). 이름·메모만 바꾸면 기록 없음. **`200`** `{ baseEventId, name, plannedDate, memo }`
+
+### 집행 항목
+| API | 내용 |
+|------|------|
+| `GET …/payments/{paymentId}` | 1건 (위 `items[]`와 같은 형식) |
+| `POST …/payments` | 등록 → `201`. 처음부터 실집행이 있으면 `PAYMENT_EXECUTED` |
+| `PUT …/payments/{paymentId}` | 수정. **보낸 값으로 모두 바꾼다** (비운 값은 비움) |
+| `DELETE …/payments/{paymentId}` `{ "reason" }` | 삭제 (사유 필수) → `204`, `PAYMENT_DELETED`. 댓글·첨부 연결도 정리 |
+
+요청 본문 (등록·수정)
+
+| 필드 | 필수 | 설명 |
+|------|------|------|
+| `name` | ✓ | 항목명 |
+| `payType` | ✓ | `ADVANCE`·`INTERIM`·`FINAL`·`OTHER` |
+| `executorType` | | `OWN`·`PARTNER`·`JOINT`·`JV`, 없으면 미지정 |
+| `plannedDate` | ✓ | 계획일 |
+| `plannedAmount` | | 계획금액(원). 없으면 "계획금액 미정" |
+| `actualDate`, `actualAmount` | | 실집행일·집행금액(원). **둘 다 있거나 둘 다 없어야** 한다 |
+| `checkFlag` | | 입력 확인 필요 |
+| `approvalDocNo`, `approvalDocUrl` | | 그룹웨어 결재 문서 번호·링크 (http·https만) |
+| `memo` | | 비고 |
+| `reason` | 조건부 | 아래 표 |
+
+| 변경 | 사유 | 타임라인 |
+|------|------|------|
+| 등록 (계획만) | 없음 | 기록 없음 |
+| 실집행 입력 (미집행 → 집행) | 없음 | `PAYMENT_EXECUTED` (`항목 선금 집행 (2026-12-10)`) |
+| 계획일·계획금액 변경 | **필수** | `PAYMENT_CHANGED` (`항목: 계획일 A → B, 계획금액 변경`) |
+| 실집행 수정·취소 | **필수** | `PAYMENT_CHANGED` (`실집행 취소` 등) |
+| 이름·구분·주체·결재 문서·메모·입력 확인 | 없음 | 기록 없음 |
+
+- **타임라인 요약에는 금액을 넣지 않는다** (결정 B-7). 금액은 전·후 상태(`plannedAmount`·`actualAmount`)에만 있고, 타임라인 API가 금액 권한이 없는 사용자에게는 지운다.
+
+**`400`**: 필수값 누락, 실집행 짝 불일치, 링크 형식, 사유가 필요한 변경인데 사유 없음 · **`403`**: 활성 PM 아님 · **`404`**: 사업·항목 없음, 다른 사업의 항목
 
 ---
 
