@@ -54,6 +54,10 @@ public class ProjectAccessGrant extends AuditableEntity {
     @Column(name = "revoked_reason")
     private String revokedReason;
 
+    /** 만료를 감사 로그에 남긴 시각 (logging-review.md L-G, 중복 방지) */
+    @Column(name = "expiry_audited_at")
+    private OffsetDateTime expiryAuditedAt;
+
     public boolean activeAt(OffsetDateTime now) {
         return "APPROVED".equals(status) && expiresAt != null && expiresAt.isAfter(now);
     }

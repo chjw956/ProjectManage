@@ -47,6 +47,16 @@ public class AuditRecorder {
     }
 
     /**
+     * 파일 내려받기 (logging-review.md L-F, 결정 L-6). 비참여자(PMO·열람 권한)와 기밀 사업만, 매번 남긴다.
+     * 경로는 남기지 않고 파일 이름만 detail에 둔다.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void download(UserContext user, Long projectId, AccessBasis basis, String fileName) {
+        save(OffsetDateTime.now(clock), user.userId(), user.username(), "DOWNLOAD", projectId, basis.name(),
+            currentRequest(), java.util.Map.of("file", fileName == null ? "" : fileName));
+    }
+
+    /**
      * 권한 거부 시도 (logging-review.md L-3). 같은 계정·사업(사업 없으면 같은 계정·기능)은 10분에 1건.
      * 등록되지 않은 계정도 계정 이름으로 남긴다 (actorUserId null).
      *

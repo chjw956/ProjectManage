@@ -15,6 +15,10 @@ description: 사업의 일정·상태·담당자·예산·기준일·결정을 �
 | 사업 기간 변경 | O | SCHEDULE_CHANGED (ref PROJECT) | `사업 기간: 2026-03-01~2027-02-28 → 2026-03-01~2027-08-31` |
 | 보안등급·주관 부서 변경 (이름·요약은 X) | O, 보안등급은 감사 로그 `SECURITY_CHANGED`도 | PROJECT_UPDATED | `사업 정보 변경: 보안등급 일반 → 대외비` |
 | 사업 보관(종료)·보관 해제 | O | PROJECT_ARCHIVED / PROJECT_UNARCHIVED (중요도 2) | `사업 보관(종료)` |
+| 사업 등록 | X | PROJECT_CREATED (중요도 2, ref PROJECT) | `사업 등록: 가상 데이터 플랫폼 구축` |
+| NAS 폴더 추가·변경·삭제 (순서만 바뀌면 기록 없음) | X | FOLDER_CHANGED (ref FOLDER) | `NAS 폴더 변경: 계약서` |
+| 문서 링크 붙이기·떼기 | X | DOCUMENT_LINKED / DOCUMENT_UNLINKED (중요도 0, 증빙 파일은 1, ref = 대상) | `문서 첨부: 가상 설계서 → 핵심 모듈 개발` |
+| OnlyOffice 저장 (콜백) | X | FILE_SAVED (중요도 0, 출처 AUTO, 작성자 = 편집자 계정, `recordBy`) | `문서 저장: 계약서 초안.xlsx` |
 | 새 사업에 템플릿 적용 (등록 시) | X | TEMPLATE_APPLIED | `템플릿 'X'로 구성: 공정 4 · Task 8 · 마일스톤 3 · 의무 일정 5 · 비목 4` |
 | 온보딩 브리핑 고정 (활성 PM) | 선택(메모 첫 줄) | BRIEFING_PINNED | `온보딩 브리핑 고정` |
 | 연동: 회의록 수신 | X | MEETING (출처 AUTO, 작성자 = 요청 사용자, 외부 ID) | `회의: 가상 착수 회의` |

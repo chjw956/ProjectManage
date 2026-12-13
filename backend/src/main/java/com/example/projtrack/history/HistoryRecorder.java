@@ -80,6 +80,18 @@ public class HistoryRecorder {
     }
 
     /**
+     * 요청 사용자가 아닌 행위자의 자동 기록 (예: OnlyOffice 저장 콜백의 편집자, logging-review.md L-F).
+     * {@code source = AUTO}. 콜백처럼 트랜잭션 밖에서 불려도 되게 자체 트랜잭션을 연다.
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public TimelineEvent recordBy(Long projectId, String type, String summary, String reason,
+                                  String refType, Long refEntityId, String author, int importance) {
+        String a = author == null || author.isBlank() ? SYSTEM_AUTHOR : author;
+        return save(projectId, type, summary, null, null, reason, refType, refEntityId, "AUTO",
+            a.length() > 200 ? a.substring(0, 200) : a, importance);
+    }
+
+    /**
      * 연동 API로 들어온 기록 (slice-integration.md §D, 결정 I-7). {@code source = AUTO}, 중요도 1,
      * 작성자 = 요청 사용자, 날짜 = 외부 시스템의 발생일, 외부 ID로 재전송을 막는다.
      */
