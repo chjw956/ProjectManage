@@ -86,16 +86,15 @@ cd ../frontend && npm test && npm run lint && npm run typecheck    # 208개 통�
 |------|------|------|
 | #1~#10 | → `main` | 머지됨 |
 | #11~#19 | 각각 바로 아래 기능 브랜치로 | 머지됨 (main에는 안 들어감) |
-| #20 | `feat/login` → `docs/pilot-prep` | 열림 — 로그인·배포 |
+| #20 | `feat/login` → **`main`** (2026-12-14 변경) | 열림 — 로그인·배포 + #11~#19 내용 전부. `main`과의 충돌(PR #9 문서)은 해결함 |
 | #21 | `chore/vitest5` → `feat/login` | 열림 — 테스트 의존성 정리 |
 | #22 | `docs/it-request` → `chore/vitest5` | 열림 — IT 요청서, 이 인수인계 문서 |
 
-`docs/it-request`가 지금까지의 모든 작업을 담은 맨 위 브랜치다 (`main`보다 커밋 18개 앞).
+`docs/it-request`가 지금까지의 모든 작업을 담은 맨 위 브랜치다.
 
-**정리 방법 (추천)**: #20의 base를 `main`으로 바꿔 #11~#20을 한 번에 `main`에 넣고, #21·#22를 차례로 머지한다.
+**정리 방법**: #20의 base는 이미 `main`이다. #20을 머지하면 #11~#20이 한 번에 `main`에 들어간다. 그다음 #21·#22를 차례로 머지한다.
 
 ```bash
-gh pr edit 20 --base main        # #20 diff에 #11~#19 내용도 함께 보인다
 # GitHub에서 #20 머지 → #21 base를 main으로 바꿔 머지 → #22 같은 방식
 gh pr edit 21 --base main
 gh pr edit 22 --base main
