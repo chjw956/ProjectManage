@@ -6,6 +6,7 @@ export * from './budget/budget';
 export * from './collab/collab';
 export * from './decision/decision';
 export * from './gantt/gantt';
+export * from './gov-grant/gov-grant';
 export * from './issue/issue';
 export * from './me/me';
 export * from './member/member';

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCreatePayment, useUpdatePayment } from '@/api/generated/budget/budget'
-import type { PaymentResponse } from '@/api/generated/model'
+import type { BudgetLineResponse, PaymentResponse } from '@/api/generated/model'
 import { FormError, Modal, ServerError, inputClass, primaryButtonClass, secondaryButtonClass } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 import { EXECUTORS, EXECUTOR_LABEL, PAY_TYPES, PAY_TYPE_LABEL } from '@/lib/constants'
@@ -16,8 +16,11 @@ const toMillion = (s: string) => {
  * 집행 항목 등록·수정 (slice-budget.md §B). 금액은 원 단위로 받는다(결정 B-8).
  * 사유: 계획일·계획금액 변경, 이미 집행된 항목의 실집행 수정·취소면 필수 (서버도 검사한다).
  */
-export function PaymentFormModal({ projectId, payment, onClose, onSaved }: {
-  projectId: number; payment?: PaymentResponse; onClose: () => void; onSaved: (id?: number) => void
+export function PaymentFormModal({ projectId, payment, lines, onClose, onSaved }: {
+  projectId: number; payment?: PaymentResponse
+  /** 정부사업의 비목 (사내 사업이면 undefined → 비목 칸 없음) */
+  lines?: BudgetLineResponse[]
+  onClose: () => void; onSaved: (id?: number) => void
 }) {
   const [name, setName] = useState(payment?.name ?? '')
   const [payType, setPayType] = useState(payment?.payType ?? 'ADVANCE')
@@ -30,6 +33,7 @@ export function PaymentFormModal({ projectId, payment, onClose, onSaved }: {
   const [docNo, setDocNo] = useState(payment?.approvalDocNo ?? '')
   const [docUrl, setDocUrl] = useState(payment?.approvalDocUrl ?? '')
   const [memo, setMemo] = useState(payment?.memo ?? '')
+  const [lineId, setLineId] = useState(payment?.budgetLineId != null ? String(payment.budgetLineId) : '')
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
   const done = (id?: number) => { onSaved(id); onClose() }
@@ -56,6 +60,7 @@ export function PaymentFormModal({ projectId, payment, onClose, onSaved }: {
       ...(docUrl.trim() ? { approvalDocUrl: docUrl.trim() } : {}),
       ...(memo.trim() ? { memo: memo.trim() } : {}),
       ...(reason.trim() ? { reason: reason.trim() } : {}),
+      ...(lineId ? { budgetLineId: Number(lineId) } : {}),
     }
     if (payment) update.mutate({ projectId, paymentId: payment.paymentId!, data })
     else create.mutate({ projectId, data })
@@ -123,6 +128,15 @@ export function PaymentFormModal({ projectId, payment, onClose, onSaved }: {
             <input id="pay-doc-url" type="url" value={docUrl} onChange={(e) => setDocUrl(e.target.value)} placeholder="https://" className={inputClass} />
           </div>
         </div>
+        {lines && (
+          <div>
+            {label('pay-line', '비목')}
+            <select id="pay-line" value={lineId} onChange={(e) => setLineId(e.target.value)} className={inputClass}>
+              <option value="">미연결</option>
+              {lines.map((l) => <option key={l.lineId} value={String(l.lineId)}>{l.name}</option>)}
+            </select>
+          </div>
+        )}
         <div>
           {label('pay-memo', '비고')}
           <textarea id="pay-memo" rows={2} value={memo} onChange={(e) => setMemo(e.target.value)} className={inputClass} />

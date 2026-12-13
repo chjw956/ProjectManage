@@ -17,7 +17,7 @@ import java.util.*;
 /**
  * 히스토리 타임라인 전체 조회 (design 4.3, slice-collab-work §F).
  * 최신순, 쪽 단위(기본 50건, 최대 200건). 필터: 기간, 유형 여러 개, 키워드(요약·사유), 주요(중요도 2)만.
- * 집행 항목 이벤트의 전·후 상태에 든 금액은 예산 금액 권한이 없으면 지운다 (slice-budget.md 결정 B-7).
+ * 예산 이벤트(집행 항목·협약·비목)의 전·후 상태에 든 금액은 예산 금액 권한이 없으면 지운다 (slice-budget.md 결정 B-7).
  */
 @Service
 @Transactional(readOnly = true)
@@ -31,8 +31,10 @@ public class TimelineService {
     private final ProjectAccessChecker accessChecker;
     private final ObjectMapper objectMapper;
 
-    /** 집행 항목 이벤트 전·후 상태에서 금액 권한이 없으면 지우는 키 */
-    static final Set<String> AMOUNT_KEYS = Set.of("plannedAmount", "actualAmount");
+    /** 예산 이벤트(집행 항목·협약·비목) 전·후 상태에서 금액 권한이 없으면 지우는 키 */
+    static final Set<String> AMOUNT_KEYS = Set.of("plannedAmount", "actualAmount", "govAmount", "companyAmount", "budget");
+    /** 금액이 든 전·후 상태를 남기는 참조 유형 */
+    static final Set<String> AMOUNT_REF_TYPES = Set.of("PAYMENT", "GRANT", "BUDGET_LINE");
 
     public TimelineDtos.Page list(Long projectId, LocalDate from, LocalDate to, Collection<String> types,
                                   String q, boolean majorOnly, int page, Integer size) {
@@ -88,9 +90,9 @@ public class TimelineService {
     /** 이벤트가 가리키는 대상의 첨부도 함께 보여 주는 참조 유형 */
     private static final Set<String> REF_DOC_TYPES = Set.of("DECISION", "ISSUE", "PAYMENT");
 
-    /** 집행 항목 이벤트이고 금액 권한이 없으면 전·후 상태 JSON에서 금액 키를 지운다 */
+    /** 예산 이벤트이고 금액 권한이 없으면 전·후 상태 JSON에서 금액 키를 지운다 */
     String scrub(String json, String refType, boolean canViewAmount) {
-        if (json == null || canViewAmount || !"PAYMENT".equals(refType)) {
+        if (json == null || canViewAmount || !AMOUNT_REF_TYPES.contains(refType)) {
             return json;
         }
         JsonNode node = objectMapper.readTree(json);

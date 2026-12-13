@@ -2,7 +2,7 @@
 
 - 근거: [`roadmap-collab.md`](roadmap-collab.md) 4.3, [`../design.md`](../design.md) 4.6(정부사업 모듈)·4.11(예산 집행 현황), 참고 화면 [`../reference_screens/`](../reference_screens/)의 `예산 집행 현황`·`월별 소계`·`월별 누계`, 결정 [`roadmap-collab-review.md`](roadmap-collab-review.md) D-2·D-7
 - 적용 스킬: `feature-slice`, `calc-rules`(§4·§5 예산 규칙), `history-logging`, `db-migration`
-- 상태: **계획 확정 (2026-12-13, §J 추천안 전부 채택) — 3a 구현 완료 (2026-12-13), 3b 대기**
+- 상태: **계획 확정 (2026-12-13, §J 추천안 전부 채택) — 3a·3b 구현 완료 (2026-12-13)**
 - 진행 방식: 단계마다 `./mvnw test`·`npm test`·lint·typecheck 통과 → 커밋
 
 ---
@@ -189,4 +189,11 @@ ALTER TABLE budget_line DROP COLUMN spent;
 | 3a-5 | 상태 신호 `paymentDelays`, 댓글·첨부 대상 `PAYMENT` |
 | 3a-6 | 화면 (예산 집행 현황·상세 모달·사이드바) → `features.md`·`design.md`·스킬 표 갱신 → **3a 커밋·PR** (3a-1~3a-6 완료) |
 | 3b-1 | V11, 협약·비목 서비스·테스트 |
-| 3b-2 | 비목 연결·비목별 집행률, 화면 → 문서 → **3b 커밋·PR** |
+| 3b-2 | 비목 연결·비목별 집행률, 화면 → 문서 → **3b 커밋·PR** (3b-1~3b-2 완료) |
+
+**3b 구현 메모**
+- API: `GET/PUT …/grant`(협약 + 비목 표를 한 번에), `POST/PUT/DELETE …/grant/lines[/{lineId}]`. 집행 항목 요청·응답에 `budgetLineId`.
+- 비목 쓰기 권한은 활성 PM만(B-3과 같은 기준), 협약 쓰기는 관리 권한(PM·PMO).
+- 비목 등록·이름 변경은 기록하지 않는다. 예산 변경·삭제만 `BUDGET_CHANGED`(사유 필수). 비목을 지우면 연결된 집행은 미연결로 돌린다.
+- `mismatch`는 금액 권한이 없으면 `null`(합계를 짐작하지 못하게).
+- `budget_line.evidence_status`는 4단계 증빙 체크리스트에서 정리한다(V11에서는 `spent`만 삭제).

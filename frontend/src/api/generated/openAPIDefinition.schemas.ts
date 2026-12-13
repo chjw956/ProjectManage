@@ -112,6 +112,7 @@ export interface PaymentRequest {
      * @maxLength 1000
      */
   reason?: string;
+  budgetLineId?: number;
 }
 
 export interface PaymentResponse {
@@ -134,6 +135,7 @@ export interface PaymentResponse {
   source?: string;
   memo?: string;
   amountMasked?: boolean;
+  budgetLineId?: number;
 }
 
 export interface MilestoneRequest {
@@ -182,6 +184,69 @@ export interface IssueResponse {
   assigneeUserId?: number;
   resolution?: string;
   resolvedAt?: string;
+}
+
+export interface GrantRequest {
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  taskNo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  agency?: string;
+  agreementStart?: string;
+  agreementEnd?: string;
+  /** @minimum 0 */
+  govAmount?: number;
+  /** @minimum 0 */
+  companyAmount?: number;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface GrantResponse {
+  grantId?: number;
+  taskNo?: string;
+  agency?: string;
+  agreementStart?: string;
+  agreementEnd?: string;
+  govAmount?: number;
+  govMillion?: number;
+  companyAmount?: number;
+  companyMillion?: number;
+  totalMillion?: number;
+}
+
+export interface BudgetLineRequest {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  name: string;
+  /** @minimum 0 */
+  budget: number;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface BudgetLineResponse {
+  lineId?: number;
+  name?: string;
+  budget?: number;
+  budgetMillion?: number;
+  executedMillion?: number;
+  remainingMillion?: number;
+  executionRate?: number;
+  paidCount?: number;
 }
 
 export interface UpdateFolderRequest {
@@ -641,6 +706,21 @@ export interface TimelinePage {
 export interface TaskNodeResponse {
   process?: TaskResponse;
   subtasks?: TaskResponse[];
+}
+
+export interface GrantOverview {
+  grant?: GrantResponse;
+  lines?: BudgetLineResponse[];
+  budgetMillion?: number;
+  executedMillion?: number;
+  remainingMillion?: number;
+  executionRate?: number;
+  unlinkedCount?: number;
+  excludedCount?: number;
+  mismatch?: boolean;
+  canEditGrant?: boolean;
+  canEditLines?: boolean;
+  amountVisible?: boolean;
 }
 
 export interface GanttTaskRow {

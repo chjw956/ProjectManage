@@ -89,6 +89,12 @@ public class ProjectAccessChecker {
         return AccessPolicy.canConfirmDecision(e.user(), e.info());
     }
 
+    /** 지금 사용자가 사업 관리 권한(활성 PM, PMO(기밀 제외))이 있는지 (화면 버튼 표시용, 거부·감사 기록 없음) */
+    public boolean canManage(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        return AccessPolicy.canManage(e.user(), e.info());
+    }
+
     /**
      * 다른 사용자가 이 사업을 조회할 수 있는지 (멘션·알림 수신 대상 판정용, 감사 기록 없음).
      */

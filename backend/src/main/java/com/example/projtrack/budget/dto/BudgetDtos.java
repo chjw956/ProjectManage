@@ -40,7 +40,9 @@ public final class BudgetDtos {
         @Size(max = 100) String approvalDocNo,
         @Size(max = 2000) String approvalDocUrl,
         String memo,
-        @Size(max = 1000) String reason
+        @Size(max = 1000) String reason,
+        /** 비목 (정부사업만, 그 사업 협약의 비목). 연결·변경은 이력 없음 */
+        Long budgetLineId
     ) {}
 
     @Schema(name = "PaymentDeleteRequest")
@@ -78,7 +80,7 @@ public final class BudgetDtos {
         LocalDate actualDate, BigDecimal actualAmount, BigDecimal actualMillion,
         String status, String timing, boolean checkFlag, boolean incomplete,
         String approvalDocNo, String approvalDocUrl, String source, String memo,
-        boolean amountMasked
+        boolean amountMasked, Long budgetLineId
     ) {}
 
     /** 조회 조건에 해당하는 항목의 합계 (백만원). 집행률은 마스킹과 무관하게 나간다 */
