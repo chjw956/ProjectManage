@@ -6,6 +6,7 @@ import type { ObligationResponse } from '@/api/generated/model'
 import {
   FormError, Modal, ServerError, dangerButtonClass, inputClass, primaryButtonClass, secondaryButtonClass,
 } from '@/components/Modal'
+import { EvidenceChecklist } from '@/features/evidence/EvidenceChecklist'
 import { DeleteConfirmModal } from '@/features/gantt/DeleteConfirmModal'
 import { toErrorMessage } from '@/lib/api-error'
 import {
@@ -141,7 +142,7 @@ export function ObligationDetailModal({ projectId, obligation: o, canEdit, showP
 
   const error = complete.error ?? reopen.error
   return (
-    <Modal title={o.title} subtitle={`${showProject ? `${o.projectName} · ` : ''}${OBLIGATION_TYPE_LABEL[o.type ?? ''] ?? o.type}`}
+    <Modal widthClass="max-w-2xl" title={o.title} subtitle={`${showProject ? `${o.projectName} · ` : ''}${OBLIGATION_TYPE_LABEL[o.type ?? ''] ?? o.type}`}
       onClose={onClose} footer={footer}>
       <dl className="px-6 py-4">
         {row('상태', <>
@@ -153,6 +154,7 @@ export function ObligationDetailModal({ projectId, obligation: o, canEdit, showP
         {o.submissionUrl && row('제출본', <a href={o.submissionUrl} target="_blank" rel="noreferrer" className="break-all text-blue-600 hover:underline">{o.submissionUrl}</a>)}
         {o.memo && row('메모', <span className="whitespace-pre-wrap">{o.memo}</span>)}
       </dl>
+      {mode === 'view' && <EvidenceChecklist projectId={projectId} targetType="OBLIGATION" targetId={id} />}
       {mode === 'complete' && (
         <div className="space-y-3 border-t border-slate-100 px-6 py-4">
           <div>

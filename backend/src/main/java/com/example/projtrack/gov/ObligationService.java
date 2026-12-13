@@ -45,6 +45,7 @@ public class ObligationService {
     private final ProjectAccessChecker accessChecker;
     private final HistoryRecorder recorder;
     private final JdbcTemplate jdbc;
+    private final com.example.projtrack.evidence.EvidenceService evidenceService;
     private final Clock clock;
 
     // =========================================================================
@@ -116,6 +117,7 @@ public class ObligationService {
         o.setGrantId(g.getGrantId());
         apply(req, o);
         obligationRepo.save(o);
+        evidenceService.addDefaultsFor(projectId, REF, o.getObligationId());   // 기본 증빙 미제출로 (V-3)
         return toItem(o, p, LocalDate.now(clock));
     }
 
@@ -193,6 +195,7 @@ public class ObligationService {
         accessChecker.checkActivePm(projectId);
         requireReason(reason, "삭제 사유가 필요합니다.");
         Obligation o = load(projectId, obligationId);
+        evidenceService.deleteFor(REF, List.of(o.getObligationId()));
         obligationRepo.delete(o);
         recorder.record(projectId, "OBLIGATION_DELETED",
             o.getTitle() + " (" + label(o.getType()) + ", 기한 " + o.getDeadline() + ") 삭제",
@@ -231,7 +234,7 @@ public class ObligationService {
             ObligationCalculator.dDay(o.getDeadline(), today));
     }
 
-    static String label(String type) {
+    public static String label(String type) {
         return TYPE_LABEL.getOrDefault(type, type);
     }
 

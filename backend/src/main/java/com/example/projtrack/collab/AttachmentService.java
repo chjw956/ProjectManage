@@ -10,6 +10,7 @@ import com.example.projtrack.nas.NasService;
 import com.example.projtrack.nas.domain.ProjectFolder;
 import com.example.projtrack.nas.repository.ProjectFolderRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +36,7 @@ public class AttachmentService {
     private final DocumentRefRepository refRepo;
     private final ProjectFolderRepository folderRepo;
     private final NasService nasService;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -80,6 +82,8 @@ public class AttachmentService {
         d.setRegisteredAt(LocalDate.now(clock));
         linkRepo.saveAndFlush(d);
         refRepo.save(new DocumentRef(d.getDocumentId(), targetType, targetId));
+        refRepo.flush();
+        events.publishEvent(new AttachmentChangedEvent(projectId, targetType, targetId, true));
         return toResponse(d);
     }
 
@@ -94,6 +98,7 @@ public class AttachmentService {
         if (refRepo.countByDocumentId(documentId) == 0) {
             linkRepo.deleteById(documentId);
         }
+        events.publishEvent(new AttachmentChangedEvent(projectId, targetType, targetId, false));
     }
 
     private static AttachmentResponse toResponse(DocumentLink d) {

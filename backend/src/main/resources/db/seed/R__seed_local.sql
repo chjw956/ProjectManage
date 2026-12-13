@@ -359,6 +359,41 @@ UPDATE payment SET budget_line_id = 3 WHERE payment_id IN (3, 4);  -- 가상 데
 UPDATE payment SET budget_line_id = 2 WHERE payment_id = 5;        -- 가상 클라우드 사용료 → 연구재료비 (입력 확인 필요라 집행액에서 빠짐)
 
 -- -------------------------
+-- evidence_item (증빙 체크리스트, slice-evidence.md §D). 유형 코드표(evidence_type)는 V13이 넣는다
+-- 화면의 모든 상태가 보이게: 확인완료·제출·해당없음·누락(집행됨 / 기한 지난 의무 일정)·누락 아님(계획만, 기한 전)
+-- payment_id·obligation_id는 위 INSERT 순서
+-- -------------------------
+INSERT INTO evidence_item (project_id, target_type, target_id, evidence_type_id, status, na_reason,
+                           confirmed_by, confirmed_at, created_by, updated_by)
+SELECT 2, v.target_type, v.target_id, t.evidence_type_id, v.status, v.na_reason,
+       CASE WHEN v.status = 'CONFIRMED' THEN (SELECT user_id FROM app_user WHERE username = 'lseoy') END,
+       CASE WHEN v.status = 'CONFIRMED' THEN TIMESTAMPTZ '2026-05-02 10:00:00+09' END,
+       'lseoy', 'lseoy'
+  FROM (VALUES
+        ('PAYMENT',    2, 'TAX_INVOICE',   'CONFIRMED',      NULL),
+        ('PAYMENT',    2, 'STATEMENT',     'SUBMITTED',      NULL),
+        ('PAYMENT',    2, 'INSPECTION',    'MISSING',        NULL),   -- 누락 (집행됨)
+        ('PAYMENT',    3, 'TAX_INVOICE',   'MISSING',        NULL),   -- 누락
+        ('PAYMENT',    3, 'STATEMENT',     'NOT_APPLICABLE', '가상 용역 계약상 거래명세서 미발행'),
+        ('PAYMENT',    4, 'TAX_INVOICE',   'MISSING',        NULL),   -- 계획만(지연) → 누락 아님
+        ('PAYMENT',    5, 'TAX_INVOICE',   'SUBMITTED',      NULL),
+        ('OBLIGATION', 1, 'RESULT_REPORT', 'CONFIRMED',      NULL),
+        ('OBLIGATION', 2, 'RESULT_REPORT', 'MISSING',        NULL),   -- 누락 (기한 초과)
+        ('OBLIGATION', 3, 'RESULT_REPORT', 'MISSING',        NULL)    -- 기한 전 → 누락 아님
+       ) AS v(target_type, target_id, code, status, na_reason)
+  JOIN evidence_type t ON t.code = v.code;
+
+-- 제출·확인완료 증빙의 파일 링크 (가상 URL)
+INSERT INTO document_link (project_id, title, doc_type, source, original_url, created_by, updated_by)
+SELECT 2, '가상 증빙 ' || e.evidence_item_id, 'pdf', 'URL',
+       'https://gw.example.internal/fake/evidence-' || e.evidence_item_id || '.pdf', 'lseoy', 'lseoy'
+  FROM evidence_item e WHERE e.status IN ('SUBMITTED', 'CONFIRMED') ORDER BY e.evidence_item_id;
+INSERT INTO document_ref (document_id, ref_type, ref_entity_id, created_by, updated_by)
+SELECT d.document_id, 'EVIDENCE', e.evidence_item_id, 'lseoy', 'lseoy'
+  FROM evidence_item e
+  JOIN document_link d ON d.original_url = 'https://gw.example.internal/fake/evidence-' || e.evidence_item_id || '.pdf';
+
+-- -------------------------
 -- project_folder (가상 경로 — 로컬 개발용)
 -- /tmp/nas-mock/ 하위 경로를 사용한다.
 -- 실제 NAS 마운트 경로는 application-local.yml의 nas.allowed-roots에 등록한다.

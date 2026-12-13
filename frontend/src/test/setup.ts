@@ -10,6 +10,7 @@ import { collabHandlers } from './handlers/collabHandlers'
 import { recordHandlers } from './handlers/recordHandlers'
 import { budgetHandlers } from './handlers/budgetHandlers'
 import { obligationHandlers } from './handlers/obligationHandlers'
+import { evidenceHandlers } from './handlers/evidenceHandlers'
 
 export const server = setupServer(
   ...projectHandlers,
@@ -23,4 +24,5 @@ export const server = setupServer(
   ...recordHandlers,
   ...budgetHandlers,
   ...obligationHandlers,
+  ...evidenceHandlers,
 )

@@ -2,7 +2,7 @@
 
 - 근거: [`roadmap-collab.md`](roadmap-collab.md) 4.4, [`../design.md`](../design.md) 4.6(정부사업 모듈)·4.16(증빙 체크리스트)·6.2(상태 판단), 결정 [`roadmap-collab-review.md`](roadmap-collab-review.md) D-8, 앞 단계 [`slice-budget.md`](slice-budget.md) B-9
 - 적용 스킬: `feature-slice`, `calc-rules`, `history-logging`, `db-migration`
-- 상태: **계획 확정 (2026-12-13, §J 추천안 전부 채택: V-6은 CSV로 시작) — 4a 구현 완료 (V12), 4b 대기**
+- 상태: **계획 확정 (2026-12-13, §J 추천안 전부 채택: V-6은 CSV로 시작) — 4a 구현 완료 (V12), 4b 구현 완료 (V13)**
 - 진행 방식: 단계마다 `./mvnw test`·`npm test`·lint·typecheck 통과 → 커밋. 3단계(#10·#11) 위에 쌓는다
 
 ---

@@ -57,6 +57,7 @@ Base URL: `/api/v1`
       "dDay": -9
     },
     "nextObligation": null,
+    "evidenceMissing": null,
     "masked": false
   },
   {
@@ -91,6 +92,7 @@ Base URL: `/api/v1`
 | `statusSignal.reasons` | string[] | 상태 판단 사유 목록. 마스킹 행은 빈 배열 |
 | `nextMilestone` | object \| null | 다음 마일스톤 요약. 마스킹 행은 null |
 | `nextObligation` | object \| null | 정부사업의 가장 가까운 **미완료** 의무 일정 `{ obligationId, title, type, deadline, dDay }` (기한 초과 포함, `dDay` 양수 = 초과). 사내 사업·마스킹 행·없으면 null |
+| `evidenceMissing` | number \| null | 정부사업의 증빙 누락 건수 (상태 신호에는 넣지 않음). 사내 사업·마스킹 행은 null |
 | `masked` | boolean | `true`면 기밀 사업의 비참여자용 행. `projectId`·`name`·`statusSignal.status`만 의미가 있고, 사업 홈·하위 리소스는 403 |
 
 ---
@@ -359,7 +361,7 @@ Base URL: `/api/v1`
 
 ## 공통 댓글·관찰자·첨부 (Collab)
 
-대상(`targetType`): `TASK`, `ISSUE`, `DECISION`, `PAYMENT`(집행 항목). 대상이 그 사업의 것이 아니면 `404`. 댓글은 타임라인에 남지 않는다.
+대상(`targetType`): `TASK`, `ISSUE`, `DECISION`, `PAYMENT`(집행 항목). 첨부만 `EVIDENCE`(증빙 항목)도 받는다. 대상이 그 사업의 것이 아니면 `404`. 댓글은 타임라인에 남지 않는다.
 
 ### 댓글
 | API | 권한 | 내용 |
@@ -704,6 +706,7 @@ Base URL: `/api/v1`
 | `lines[].remainingMillion` | 예산 − 집행액 (초과 집행이면 음수) |
 | `lines[].executionRate` | 집행액 ÷ 예산 % (예산 0이면 `null`). 금액 권한과 무관 |
 | `lines[].paidCount` | 집행액에 들어간 건수 |
+| `lines[].evidenceMissing` | 그 비목에 연결된 집행 항목의 증빙 누락 수 (계산) |
 | `unlinkedCount` | 비목에 연결되지 않은 집행 건수 |
 | `excludedCount` | 비목에 연결됐지만 입력이 불완전해 집행액에서 뺀 건수 |
 | `mismatch` | 비목 예산 합계 ≠ 정부출연금 + 기업부담금. 협약 금액이 모두 미정이면 `false`, 금액 권한이 없으면 `null` |
@@ -760,6 +763,78 @@ Base URL: `/api/v1`
 
 - **상태 신호**: 기한 초과 1건 이상 → 위험 `정부사업 의무 기한 초과 n건`.
 - **마감 알림**: 매일 08:00(`obligation.reminder.cron`), 미완료 일정의 D-30·D-14·D-7에 그 사업 **활성 PM**에게 `OBLIGATION_DUE`. 일정·단계마다 한 번만, 서버가 꺼져 놓친 날은 가장 가까운 단계 하나만. `obligation.reminder.enabled=false`면 끈다.
+
+---
+
+## 증빙 체크리스트 (Evidence)
+
+설계: `docs/plans/slice-evidence.md` (4b). **정부사업만**, 그 외는 `404`. 대상은 집행 항목(`PAYMENT`)·의무 일정(`OBLIGATION`).
+
+### GET /api/v1/projects/{projectId}/evidence?targetType=&targetId=
+조회 권한. 대상을 주면 그 대상의 체크리스트, 비우면 사업 전체(증빙 탭). 대상 일자 → 대상 → 유형 순.
+
+```json
+{
+  "items": [
+    { "evidenceItemId": 3, "targetType": "PAYMENT", "targetId": 2, "targetName": "가상 AI 서버 도입 선금",
+      "targetDate": "2026-04-28", "budgetLineId": 4, "budgetLineName": "연구장비비",
+      "evidenceTypeId": 3, "typeName": "검수조서", "status": "MISSING", "missing": true, "naReason": null,
+      "confirmedByName": null, "confirmedAt": null, "fileCount": 0 }
+  ],
+  "summary": { "total": 10, "missing": 3, "submitted": 2, "confirmed": 2, "notApplicable": 1, "obligationMissing": 1 },
+  "byLine": [ { "lineId": 4, "lineName": "연구장비비", "missing": 1 }, { "lineId": null, "lineName": "미연결", "missing": 1 } ],
+  "canEdit": true, "canWrite": true, "canConfirm": true, "canExport": true
+}
+```
+
+| 필드 | 설명 |
+|------|------|
+| `status` | `MISSING` 미제출 / `SUBMITTED` 제출 / `CONFIRMED` 확인완료 / `NOT_APPLICABLE` 해당없음 |
+| `missing` | 계산: 미제출이고 (집행 항목은 **실집행 있음**, 의무 일정은 **완료 처리됨 또는 기한 초과**). 계획만 있는 집행은 누락이 아니다 |
+| `targetDate` | 집행 항목은 실집행일(없으면 계획일), 의무 일정은 기한 |
+| `byLine` | 집행 항목의 비목별 누락 수 (누락 있는 비목만, 미연결은 `lineId: null`) |
+| `canEdit` / `canWrite` / `canConfirm` / `canExport` | 활성 PM / 쓰기(PM·참여자) / PM·PMO(기밀 제외) / 예산 금액 권한 |
+
+### 체크리스트 구성 (활성 PM)
+
+| API | 내용 |
+|------|------|
+| 자동 | 정부사업에서 집행 항목·의무 일정을 **등록하면** 그 대상이 기본 대상인 유형을 미제출로 넣는다 (결정 V-3) |
+| `POST …/evidence` `{ targetType, targetId, evidenceTypeId }` → `201` | 유형 추가. 이미 있으면·사용 안 하는 유형이면 `400` |
+| `POST …/evidence/defaults` `{ targetType?, targetId? }` → `{ added }` | 기본 증빙 넣기 (기존 대상용). 비우면 사업 전체, 이미 있는 유형은 건너뜀 |
+| `DELETE …/evidence/{itemId}` → `204` | 빼기. 확인완료는 `400`(먼저 확인 취소). 파일 연결도 정리 |
+
+- 집행 항목·의무 일정을 지우면 그 증빙 항목과 파일 연결도 지운다.
+- 파일은 공통 첨부 `targetType=EVIDENCE`. **파일을 붙이면 미제출 → 제출, 모두 떼면 제출 → 미제출**(기록 없음). 확인완료 증빙의 마지막 파일은 뗄 수 없다(`400`).
+
+### PATCH …/evidence/{itemId}/status `{ status, reason? }`
+
+| 이동 | 누가 | 조건 | 타임라인 |
+|------|------|------|------|
+| 미제출 → 제출 | 쓰기(PM·참여자) | 파일 1개 이상 | 없음 |
+| 제출 → 미제출 | 쓰기 | | 없음 |
+| 제출 → 확인완료 | **PM·PMO**(기밀 제외, PMO는 감사 로그) | | `EVIDENCE_CONFIRMED` (`가상 AI 서버 도입 선금: 세금계산서 확인`) |
+| 확인완료 → 제출 | PM·PMO | **사유 필수** | `EVIDENCE_CHANGED` (`…: 세금계산서 확인 취소`) |
+| 미제출·제출 → 해당없음 | 활성 PM | **사유 필수** | `EVIDENCE_CHANGED` (`…: 세금계산서 해당없음`) |
+| 해당없음 → 미제출 | 활성 PM | | 없음 |
+
+그 외 이동(예: 미제출 → 확인완료)은 `400`.
+
+### GET …/evidence/export
+정산용 증빙 리스트 **CSV (UTF-8 BOM)**. **예산 금액 권한**이 있어야 한다(그 외 `403`). 내려받을 때마다 감사 로그 `EXPORT`.
+열: 대상, 비목, 항목명, 구분, 실집행일·기한, 집행금액(원), 증빙 유형, 상태, 누락, 해당없음 사유, 확인자, 확인일, 파일 위치. `=`·`+`·`-`·`@`로 시작하는 값은 앞에 `'`를 붙인다(엑셀 수식 방지).
+
+### 증빙 유형 코드표
+
+| API | 권한 | 내용 |
+|------|------|------|
+| `GET /api/v1/evidence-types?includeInactive=false` | 재직 사용자 | `[{ evidenceTypeId, code, name, defaultTarget, sortOrder, active }]` |
+| `POST /api/v1/evidence-types` `{ code, name, defaultTarget?, sortOrder?, active? }` → `201` | **PMO** | 코드는 영문 대문자·숫자·`_`, 중복 `400` |
+| `PUT /api/v1/evidence-types/{typeId}` (같은 본문, 코드는 바뀌지 않음) | **PMO** | 지우지 않고 `active: false`로 끈다 |
+
+- `defaultTarget`: `PAYMENT`·`OBLIGATION`이면 그 대상을 등록할 때 자동으로 들어간다. 없으면 수동으로만.
+- 등록·수정은 감사 로그 `EVIDENCE_TYPE_CHANGED` (전·후 값).
+- 기본 코드(V13): 세금계산서·거래명세서·검수조서(집행), 결과보고서·회의록(의무 일정), 견적서·계약서(수동).
 
 ---
 

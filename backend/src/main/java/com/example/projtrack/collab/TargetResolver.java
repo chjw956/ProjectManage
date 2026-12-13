@@ -10,7 +10,7 @@ import java.util.NoSuchElementException;
 /**
  * 댓글·관찰자·첨부의 대상(유형 + ID) → 소속 사업 ID와 표시 이름.
  * 대상은 외래 키로 묶을 수 없으므로 서비스가 존재와 사업 일치를 검증한다.
- * 의무 일정(OBLIGATION)은 4단계에서 추가한다.
+ * 증빙(EVIDENCE)은 증빙 항목 1건 — 표시 이름은 증빙 유형 이름.
  */
 @Component
 @RequiredArgsConstructor
@@ -23,7 +23,8 @@ public class TargetResolver {
         "TASK", new String[]{"task", "task_id", "name"},
         "ISSUE", new String[]{"issue", "issue_id", "title"},
         "DECISION", new String[]{"decision", "decision_id", "content"},
-        "PAYMENT", new String[]{"payment", "payment_id", "name"});
+        "PAYMENT", new String[]{"payment", "payment_id", "name"},
+        "EVIDENCE", new String[]{"evidence_item e JOIN evidence_type t USING (evidence_type_id)", "e.evidence_item_id", "t.name"});
 
     private final JdbcTemplate jdbc;
 

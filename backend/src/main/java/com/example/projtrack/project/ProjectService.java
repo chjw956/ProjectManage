@@ -52,6 +52,7 @@ public class ProjectService {
     private final PaymentRepository paymentRepo;
     private final GovGrantRepository grantRepo;
     private final ObligationRepository obligationRepo;
+    private final com.example.projtrack.evidence.EvidenceService evidenceService;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -198,17 +199,18 @@ public class ProjectService {
         ProjectStatusCalculator.StatusSignal statusSignal,
         Milestone nextMilestone,    // null 가능
         Obligation nextObligation,  // 정부사업의 가장 가까운 미완료 의무 일정 (기한 초과 포함), null 가능
+        Integer evidenceMissing,    // 정부사업의 증빙 누락 건수, 사내 사업이면 null
         boolean masked
     ) {
         public ProjectSummaryData(Project project, int progress, long openIssueCount,
                                   ProjectStatusCalculator.StatusSignal statusSignal, Milestone nextMilestone) {
-            this(project, progress, openIssueCount, statusSignal, nextMilestone, null, false);
+            this(project, progress, openIssueCount, statusSignal, nextMilestone, null, null, false);
         }
 
         /** 기밀 사업 마스킹 행: 상태만 남기고 사유(마일스톤·이슈 정보 포함 가능)는 비운다. */
         public static ProjectSummaryData masked(Project project, ProjectStatusCalculator.StatusSignal signal) {
             return new ProjectSummaryData(project, null, null,
-                new ProjectStatusCalculator.StatusSignal(signal.status(), List.of()), null, null, true);
+                new ProjectStatusCalculator.StatusSignal(signal.status(), List.of()), null, null, null, true);
         }
     }
 
@@ -259,7 +261,11 @@ public class ProjectService {
                     .filter(o -> o.getDoneDate() == null).findFirst())
                 .orElse(null);
 
-        return new ProjectSummaryData(p, progress, openIssueCount, statusSignal, nextMilestone, nextObligation, false);
+        // 정부사업: 증빙 누락 건수 (상태 신호에는 넣지 않고 배지로만, V-5)
+        var evidence = evidenceService.missingSummary(projectId);
+
+        return new ProjectSummaryData(p, progress, openIssueCount, statusSignal, nextMilestone, nextObligation,
+            evidence == null ? null : evidence.missing(), false);
     }
 
     /**

@@ -46,6 +46,7 @@ public class BudgetService {
     private final ProjectAccessChecker accessChecker;
     private final HistoryRecorder recorder;
     private final CollabCleanup collabCleanup;
+    private final com.example.projtrack.evidence.EvidenceService evidenceService;
     private final GovGrantRepository grantRepo;
     private final BudgetLineRepository lineRepo;
     private final Clock clock;
@@ -152,6 +153,7 @@ public class BudgetService {
         p.setSource("MANUAL");
         apply(req, p);
         paymentRepo.save(p);
+        evidenceService.addDefaultsFor(projectId, "PAYMENT", p.getPaymentId());   // 정부사업: 기본 증빙 미제출로 (V-3)
 
         // 등록은 기록하지 않는다. 처음부터 실집행이 있으면 집행 사건으로 남긴다
         if (p.getActualDate() != null) {
@@ -203,6 +205,7 @@ public class BudgetService {
         Payment p = load(projectId, paymentId);
         Map<String, Object> before = state(p);
         collabCleanup.forTargets(REF_PAYMENT, List.of(p.getPaymentId()));
+        evidenceService.deleteFor(REF_PAYMENT, List.of(p.getPaymentId()));
         paymentRepo.delete(p);
         recorder.record(projectId, "PAYMENT_DELETED", p.getName() + " " + label(p.getPayType()) + " 집행 항목 삭제",
             before, null, reason.strip(), REF_PAYMENT, p.getPaymentId());
