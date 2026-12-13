@@ -189,6 +189,7 @@ public class CommentService {
             case "TASK" -> "업무";
             case "ISSUE" -> "이슈";
             case "DECISION" -> "결정";
+            case "PAYMENT" -> "집행 항목";
             default -> type;
         };
     }

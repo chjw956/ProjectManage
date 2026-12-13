@@ -83,6 +83,12 @@ public class ProjectAccessChecker {
         return e.user();
     }
 
+    /** 지금 사용자가 활성 PM인지 (화면 버튼 표시용, 거부·감사 기록 없음) */
+    public boolean isActivePm(Long projectId) {
+        Evaluation e = evaluate(projectId);
+        return AccessPolicy.canConfirmDecision(e.user(), e.info());
+    }
+
     /**
      * 다른 사용자가 이 사업을 조회할 수 있는지 (멘션·알림 수신 대상 판정용, 감사 기록 없음).
      */
@@ -124,7 +130,7 @@ public class ProjectAccessChecker {
         return user;
     }
 
-    /** 예산 금액 조회 가능 여부 (PM·APPROVER·FINANCE·정부사업 GOV_MANAGER). false면 집행률만 반환한다. */
+    /** 예산 금액 조회 가능 여부 (PM·APPROVER·FINANCE·PMO, 기밀은 열람 권한이 있을 때만). false면 집행률만 반환한다. */
     public boolean canViewBudgetAmount(Long projectId) {
         Evaluation e = evaluate(projectId);
         return AccessPolicy.canViewBudgetAmount(e.user(), e.info());

@@ -2,6 +2,7 @@ export * from './access-grant/access-grant';
 export * from './admin-e-hr/admin-e-hr';
 export * from './admin-users/admin-users';
 export * from './board/board';
+export * from './budget/budget';
 export * from './collab/collab';
 export * from './decision/decision';
 export * from './gantt/gantt';

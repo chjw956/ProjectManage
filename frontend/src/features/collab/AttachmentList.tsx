@@ -9,7 +9,7 @@ import {
 import { ServerError } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 
-type TargetType = 'TASK' | 'ISSUE' | 'DECISION'
+type TargetType = 'TASK' | 'ISSUE' | 'DECISION' | 'PAYMENT'
 
 /** 첨부 = 원본 위치 링크 (NAS 경로 또는 URL, 업로드 없음) */
 export function AttachmentList({ projectId, targetType, targetId, canWrite }: {

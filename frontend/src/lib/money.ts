@@ -9,3 +9,15 @@ export function formatMillions(wonAmount: number | null | undefined): string {
 export function formatRate(rate: number): string {
   return `${Math.round(rate * 100)}%`
 }
+
+/** 서버가 백만원으로 바꾼 값을 표시. 예: 1317 → "1,317백만원". 값이 없으면 "—" */
+export function formatMillion(million: number | null | undefined): string {
+  if (million == null) return '—'
+  return `${million.toLocaleString('ko-KR')}백만원`
+}
+
+/** 서버가 계산한 % 값(소수 1자리)을 표시. 예: 35.2 → "35.2%". 값이 없으면 "—" */
+export function formatPercent(rate: number | null | undefined): string {
+  if (rate == null) return '—'
+  return `${rate.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}%`
+}

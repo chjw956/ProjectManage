@@ -14,7 +14,12 @@ description: 사업의 일정·상태·담당자·예산·기준일·결정을 �
 | 사업 상태·단계 변경 | O | PROJECT_STATUS_CHANGED | |
 | 담당자·참여자 변경 | O (단 **Task 첫 배정**과 **참여자 추가**는 X, 결정 D-5·S1-3) | MEMBER_CHANGED (첫 배정은 이벤트 없이 알림만) | `PM: 홍길동 → 김철수` |
 | 기준 이벤트 일자 변경 | O | BASE_EVENT_CHANGED | `JV 설립: 2027-03-01 → 미정` |
-| 집행 등록 | X | PAYMENT_EXECUTED | `기계 개조 공사 선금 416백만원 집행` |
+| 집행 항목 등록 (계획만) | X | 기록 없음 | |
+| 실집행 입력 (미집행 → 집행, 처음부터 집행 포함) | X | PAYMENT_EXECUTED | `기계 개조 공사 선금 집행 (2026-12-10)` |
+| 집행 계획일·계획금액 변경, 실집행 수정·취소 | O | PAYMENT_CHANGED | `기계 개조 공사: 계획일 2026-11-30 → 2026-12-31, 계획금액 변경` |
+| 집행 항목 삭제 | O | PAYMENT_DELETED | |
+
+- **집행 이벤트 요약에는 금액을 넣지 않는다** (slice-budget.md 결정 B-7). 금액은 전·후 상태(`plannedAmount`·`actualAmount`)에만 두고, 타임라인 API가 예산 금액 권한이 없는 사용자에게는 지운다.
 | 결정 등록·변경 | **선택 이유 필수** (`reason` 필드) | DECISION (중요도 2, 변경이면 요약 `결정 변경: …`) | 결정 내용 |
 | 결정 폐기 | O | DECISION_DISCARDED | |
 | 이슈 등록 | X | ISSUE_OPENED (중요도 1, 상급이면 2) | `ERP 보안 감사 요건 추가 이슈 등록` |

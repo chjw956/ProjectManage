@@ -32,7 +32,7 @@ export interface WeeklyUpdateResponse {
 export interface WatchRequest {
   /**
      * @minLength 1
-     * @pattern TASK|ISSUE|DECISION
+     * @pattern TASK|ISSUE|DECISION|PAYMENT
      */
   targetType: string;
   targetId: number;
@@ -77,6 +77,63 @@ export interface TaskOrderItem {
 export interface ReorderRequest {
   parentId?: number;
   orders: TaskOrderItem[];
+}
+
+export interface PaymentRequest {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  name: string;
+  /** @pattern ADVANCE|INTERIM|FINAL|OTHER */
+  payType: string;
+  /** @pattern OWN|PARTNER|JOINT|JV */
+  executorType?: string;
+  plannedDate: string;
+  /** @minimum 0 */
+  plannedAmount?: number;
+  actualDate?: string;
+  /** @minimum 0 */
+  actualAmount?: number;
+  checkFlag?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 100
+     */
+  approvalDocNo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
+  approvalDocUrl?: string;
+  memo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface PaymentResponse {
+  paymentId?: number;
+  name?: string;
+  payType?: string;
+  executorType?: string;
+  plannedDate?: string;
+  plannedAmount?: number;
+  plannedMillion?: number;
+  actualDate?: string;
+  actualAmount?: number;
+  actualMillion?: number;
+  status?: string;
+  timing?: string;
+  checkFlag?: boolean;
+  incomplete?: boolean;
+  approvalDocNo?: string;
+  approvalDocUrl?: string;
+  source?: string;
+  memo?: string;
+  amountMasked?: boolean;
 }
 
 export interface MilestoneRequest {
@@ -143,6 +200,28 @@ export interface ProjectFolderResponse {
   nasPath?: string;
   description?: string;
   sortOrder?: number;
+}
+
+export interface BaseEventRequest {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  name: string;
+  plannedDate?: string;
+  memo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface BaseEventResponse {
+  baseEventId?: number;
+  name?: string;
+  plannedDate?: string;
+  memo?: string;
 }
 
 export interface SetRolesRequest {
@@ -316,7 +395,7 @@ export interface DecisionDiscardRequest {
 export interface CreateCommentRequest {
   /**
      * @minLength 1
-     * @pattern TASK|ISSUE|DECISION
+     * @pattern TASK|ISSUE|DECISION|PAYMENT
      */
   targetType: string;
   targetId: number;
@@ -353,7 +432,7 @@ export interface CommentWriteResponse {
 export interface CreateAttachmentRequest {
   /**
      * @minLength 1
-     * @pattern TASK|ISSUE|DECISION
+     * @pattern TASK|ISSUE|DECISION|PAYMENT
      */
   targetType: string;
   targetId: number;
@@ -413,6 +492,7 @@ export interface EhrSyncRunResponse {
   startedAt?: string;
   finishedAt?: string;
   status?: string;
+  dryRun?: boolean;
   fetchedCount?: number;
   createdCount?: number;
   updatedCount?: number;
@@ -608,6 +688,43 @@ export interface NasFileInfo {
   path?: string;
 }
 
+export interface BudgetInputCheck {
+  needsCheck?: number;
+  plannedAmountMissing?: number;
+  executorMissing?: number;
+  incompleteCount?: number;
+}
+
+export interface BudgetMonthRow {
+  month?: string;
+  plannedMillion?: number;
+  executedMillion?: number;
+  cumPlannedMillion?: number;
+  cumExecutedMillion?: number;
+  remainingMillion?: number;
+  cumRate?: number;
+  baseEventMonth?: boolean;
+}
+
+export interface BudgetSummary {
+  plannedMillion?: number;
+  executedMillion?: number;
+  executionRate?: number;
+  delayed?: number;
+  amountMasked?: boolean;
+}
+
+export interface BudgetOverview {
+  baseEvent?: BaseEventResponse;
+  totalCount?: number;
+  items?: PaymentResponse[];
+  summary?: BudgetSummary;
+  inputCheck?: BudgetInputCheck;
+  monthly?: BudgetMonthRow[];
+  canEdit?: boolean;
+  amountVisible?: boolean;
+}
+
 export interface Card {
   taskId?: number;
   processId?: number;
@@ -727,6 +844,14 @@ export interface DeleteRequest {
   reason: string;
 }
 
+export interface PaymentDeleteRequest {
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason: string;
+}
+
 export type ListIssuesParams = {
   /** open | closed | all */
   status?: string;
@@ -754,6 +879,10 @@ export type OnlyOfficeCallbackBody = {[key: string]: unknown};
 
 export type OnlyOfficeCallback200 = {[key: string]: number};
 
+export type RunParams = {
+  dryRun?: boolean;
+};
+
 export type GetWeeklyReportParams = {
   /** 주차 (예: 2026-W49). 없으면 이번 주 */
   week?: string;
@@ -779,6 +908,14 @@ export type ListTimelineParams = {
   major?: boolean;
   page?: number;
   size?: number;
+};
+
+export type GetBudgetParams = {
+  q?: string;
+  payType?: string;
+  executor?: string;
+  timing?: string;
+  status?: string;
 };
 
 export type GetBoardParams = {

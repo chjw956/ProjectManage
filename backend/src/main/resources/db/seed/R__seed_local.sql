@@ -238,17 +238,26 @@ VALUES
 -- -------------------------
 INSERT INTO base_event (project_id, name, planned_date, memo, created_by, updated_by)
 VALUES
-    (2, 'JV 설립', NULL, '협약 협의 중. 확정 시 집행 시기 재분류 필요.', 'lseoy', 'lseoy');
+    (2, 'JV 설립', '2027-01-15', '가상 법인 설립 및 초기 출자 완료 가정.', 'lseoy', 'lseoy');
 
 -- -------------------------
--- payment
+-- payment (가상 항목·금액, 원 단위. slice-budget.md §H)
+-- 예산 화면의 모든 상태가 보이게: 집행, 초과 집행, 지연, 예정, 설립 전·후,
+-- 집행 주체 미지정, 계획금액 미정, 입력 확인 필요
 -- -------------------------
-INSERT INTO payment (project_id, pay_type, executor_type, planned_date, planned_amount, status, created_by, updated_by)
+INSERT INTO payment (project_id, name, pay_type, executor_type, planned_date, planned_amount,
+                     actual_date, actual_amount, check_flag, approval_doc_no, created_by, updated_by)
 VALUES
-    (1, 'ADVANCE', '자사', '2026-02-15',  50000000, 'PAID',    'kminj', 'kminj'),
-    (2, 'ADVANCE', '자사', '2026-04-30', 100000000, 'PENDING', 'lseoy', 'lseoy');
-
-UPDATE payment SET actual_date = '2026-02-14', actual_amount = 50000000 WHERE payment_id = 1;
+    (1, '가상 ERP 라이선스',      'ADVANCE', 'OWN',     '2026-02-15',  50000000, '2026-02-14', 50000000, FALSE, 'FAKE-APR-0001', 'kminj', 'kminj'),
+    (2, '가상 AI 서버 도입',      'ADVANCE', 'OWN',     '2026-04-30', 100000000, '2026-04-28', 100000000, FALSE, 'FAKE-APR-0101', 'lseoy', 'lseoy'),
+    (2, '가상 데이터 라벨링 용역', 'ADVANCE', 'PARTNER', '2026-06-15',  40000000, '2026-06-20', 42000000, FALSE, NULL, 'lseoy', 'lseoy'),
+    (2, '가상 데이터 라벨링 용역', 'INTERIM', 'PARTNER', '2026-10-31',  60000000, NULL, NULL, FALSE, NULL, 'lseoy', 'lseoy'),
+    (2, '가상 클라우드 사용료',    'OTHER',   'OWN',     '2026-11-30',  15000000, '2026-12-02', 15000000, TRUE,  NULL, 'lseoy', 'lseoy'),
+    (2, '가상 파일럿 센서 설치',   'ADVANCE', 'JOINT',   '2026-12-20',  80000000, NULL, NULL, FALSE, NULL, 'lseoy', 'lseoy'),
+    (2, '가상 모델 고도화 외주',   'INTERIM', NULL,      '2027-01-10',  50000000, NULL, NULL, FALSE, NULL, 'lseoy', 'lseoy'),
+    (2, '가상 파일럿 센서 설치',   'FINAL',   'JOINT',   '2027-02-15', 120000000, NULL, NULL, FALSE, NULL, 'lseoy', 'lseoy'),
+    (2, '가상 성능 검증 시험',     'FINAL',   'JV',      '2027-02-20', NULL,      NULL, NULL, FALSE, NULL, 'lseoy', 'lseoy'),
+    (2, '가상 결과 보고서 인쇄',   'OTHER',   'OWN',     '2027-02-25',   3000000, NULL, NULL, FALSE, NULL, 'lseoy', 'lseoy');
 
 -- -------------------------
 -- timeline_event  (event_id: 1~6)

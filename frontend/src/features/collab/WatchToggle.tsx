@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { getListWatchersQueryKey, useListWatchers, useSetMyWatch } from '@/api/generated/collab/collab'
 
-type TargetType = 'TASK' | 'ISSUE' | 'DECISION'
+type TargetType = 'TASK' | 'ISSUE' | 'DECISION' | 'PAYMENT'
 
 /** 관찰: 새 댓글 알림을 받는다 (담당자·댓글 작성자·멘션된 사람은 자동 등록) */
 export function WatchToggle({ projectId, targetType, targetId, meUserId }: {

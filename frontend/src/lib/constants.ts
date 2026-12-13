@@ -122,3 +122,22 @@ export const DECISION_STATUS_COLOR: Record<string, string> = {
   CHANGED: 'bg-slate-100 text-slate-600 border-slate-200',
   DISCARDED: 'bg-slate-100 text-slate-400 border-slate-200 line-through',
 }
+
+/** 집행 항목 구분 (slice-budget.md §B) */
+export const PAY_TYPES = ['ADVANCE', 'INTERIM', 'FINAL', 'OTHER'] as const
+export const PAY_TYPE_LABEL: Record<string, string> = { ADVANCE: '선금', INTERIM: '중도금', FINAL: '잔금', OTHER: '기타' }
+
+/** 집행 주체 (결정 B-4). 값이 없으면 미지정 */
+export const EXECUTORS = ['OWN', 'PARTNER', 'JOINT', 'JV'] as const
+export const EXECUTOR_LABEL: Record<string, string> = { OWN: '자사', PARTNER: '상대사', JOINT: '양사 공동', JV: '법인', NONE: '미지정' }
+
+/** 집행 시기 (기준일 대비, 서버 계산) */
+export const TIMING_LABEL: Record<string, string> = { BEFORE: '설립 전·선투자', AFTER: '설립 후', UNCLASSIFIED: '미분류' }
+
+/** 집행 상태 (서버 계산) */
+export const PAYMENT_STATUS_LABEL: Record<string, string> = { PLANNED: '예정', PAID: '집행', DELAYED: '지연' }
+export const PAYMENT_STATUS_COLOR: Record<string, string> = {
+  PLANNED: 'bg-slate-100 text-slate-600',
+  PAID: 'bg-emerald-100 text-emerald-700',
+  DELAYED: 'bg-red-100 text-red-700',
+}

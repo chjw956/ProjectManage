@@ -48,6 +48,16 @@ public final class BudgetAmountMasker {
         return new AmountView(toMillion(planned), toMillion(executed), rate, false);
     }
 
+    /** 금액 하나를 백만원(반올림 정수)으로. 권한이 없거나 값이 없으면 null */
+    public static BigDecimal million(BigDecimal won, boolean canViewAmount) {
+        return canViewAmount ? toMillion(won) : null;
+    }
+
+    /** 원 금액 그대로 (수정 폼용). 권한이 없으면 null */
+    public static BigDecimal won(BigDecimal won, boolean canViewAmount) {
+        return canViewAmount ? won : null;
+    }
+
     private static BigDecimal toMillion(BigDecimal won) {
         return won == null ? null : won.divide(MILLION, 0, RoundingMode.HALF_UP);
     }
