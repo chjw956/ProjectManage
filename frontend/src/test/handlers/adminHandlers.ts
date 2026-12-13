@@ -70,6 +70,11 @@ export const adminHandlers = [
   http.get('/api/v1/admin/integration-clients', () => HttpResponse.json([
     { id: 'llm-hub', scopes: ['read'], tokenConfigured: true },
   ])),
+  http.get('/api/v1/admin/notification-channels', () => HttpResponse.json([
+    { channel: 'MAIL', mode: 'log', pending: 0, failed: 2, sent24h: 15, failed24h: 1, lastError: '가상 오류', lastErrorAt: '2026-12-13T09:00:00+09:00' },
+    { channel: 'MESSENGER', mode: 'off', pending: 0, failed: 0, sent24h: 0, failed24h: 0, lastError: null, lastErrorAt: null },
+  ])),
+  http.post('/api/v1/admin/notification-channels/:channel/retry-failed', () => HttpResponse.json({ requeued: 2 })),
   http.get('/api/v1/project-templates', ({ request }) => {
     const all = new URL(request.url).searchParams.get('includeInactive') === 'true'
     return HttpResponse.json(all ? templatesFixture : templatesFixture.filter((t) => t.active))

@@ -164,4 +164,14 @@ describe('AdminPage', () => {
     expect(screen.getByText('조회')).toBeInTheDocument()
     expect(screen.getByText('설정됨')).toBeInTheDocument()
   })
+
+  it('연동 탭: 알림 채널 상태와 실패 다시 보내기', async () => {
+    asRoles(['SYS_ADMIN'])
+    const user = userEvent.setup()
+    renderPage('/admin?tab=integration')
+    expect(await screen.findByText('가짜 발송(로그)')).toBeInTheDocument()
+    expect(screen.getByText('사용 안 함')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '실패 다시 보내기' }))
+    expect(await screen.findByText('메일 실패 2건을 다시 보냈습니다.')).toBeInTheDocument()
+  })
 })

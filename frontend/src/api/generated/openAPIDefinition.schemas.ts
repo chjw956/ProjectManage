@@ -367,6 +367,38 @@ export interface TemplateDetail {
   items?: TemplateItemSpec[];
 }
 
+export interface NotificationSettingChange {
+  /** @minLength 1 */
+  type: string;
+  /** @minLength 1 */
+  channel: string;
+  enabled: boolean;
+}
+
+export interface UpdateNotificationSettingsRequest {
+  items: NotificationSettingChange[];
+}
+
+export interface NotificationChannelInfo {
+  channel?: string;
+  available?: boolean;
+}
+
+export interface NotificationSettingItem {
+  type?: string;
+  label?: string;
+  inApp?: boolean;
+  mail?: boolean;
+  messenger?: boolean;
+  mailLocked?: boolean;
+  messengerLocked?: boolean;
+}
+
+export interface NotificationSettings {
+  channels?: NotificationChannelInfo[];
+  items?: NotificationSettingItem[];
+}
+
 export interface EvidenceTypeRequest {
   /**
      * @minLength 0
@@ -857,6 +889,10 @@ export interface AccessGrantResponse {
 export interface Revoke {
   /** @minLength 1 */
   reason: string;
+}
+
+export interface NotificationRetryResult {
+  requeued?: number;
 }
 
 export interface EhrSyncRunResponse {
@@ -1353,6 +1389,17 @@ export interface AdminProjectRow {
   archivedAt?: string;
   masked?: boolean;
   canManage?: boolean;
+}
+
+export interface NotificationChannelStatus {
+  channel?: string;
+  mode?: string;
+  pending?: number;
+  failed?: number;
+  sent24h?: number;
+  failed24h?: number;
+  lastError?: string;
+  lastErrorAt?: string;
 }
 
 export interface IntegrationClientInfo {
