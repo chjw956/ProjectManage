@@ -332,10 +332,15 @@ VALUES
 -- -------------------------
 -- obligation
 -- -------------------------
-INSERT INTO obligation (grant_id, type, deadline, status, created_by, updated_by)
+-- 상태는 계산 (완료일 있음 → 완료, 없고 기한 경과 → 초과). 화면의 모든 상태가 보이게:
+-- 완료 1, 기한 초과 1(상태 신호 위험), 임박 1(대시보드 D-n·마감 알림), 이후 2
+INSERT INTO obligation (grant_id, type, title, deadline, done_date, submission_url, memo, created_by, updated_by)
 VALUES
-    (1, 'REPORT', '2026-04-15', 'DONE',    'lseoy', 'lseoy'),
-    (1, 'REPORT', '2027-02-28', 'PENDING', 'lseoy', 'lseoy');
+    (1, 'REPORT',     '착수 보고서 제출',          '2026-04-15', '2026-04-14', 'https://gw.example.internal/fake/report-0', NULL, 'lseoy', 'lseoy'),
+    (1, 'SETTLEMENT', '상반기 사업비 중간 정산',    '2026-12-05', NULL, NULL, '가상 전담기관 정산 시스템 제출', 'lseoy', 'lseoy'),
+    (1, 'REPORT',     '1차년도 중간보고',          '2026-12-23', NULL, NULL, NULL, 'lseoy', 'lseoy'),
+    (1, 'REPORT',     '1차년도 연차보고',          '2027-02-28', NULL, NULL, NULL, 'lseoy', 'lseoy'),
+    (1, 'OUTCOME',    '성과 활용 보고 (종료 후 1년)', '2028-02-28', NULL, NULL, '사업 종료 후 추적 기간', 'lseoy', 'lseoy');
 
 -- -------------------------
 -- budget_line

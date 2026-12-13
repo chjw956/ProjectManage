@@ -72,7 +72,7 @@ public class ProjectController {
                 d.project().getProjectId(), d.project().getName(),
                 null, null, null, null, null, null,
                 new ProjectSummaryResponse.StatusSignalInfo(sig.status(), List.of()),
-                null, true);
+                null, null, true);
         }
         ProjectSummaryResponse.NextMilestoneInfo nextMs = toNextMilestoneInfo(d.nextMilestone(), today);
 
@@ -87,6 +87,9 @@ public class ProjectController {
             d.openIssueCount(),
             new ProjectSummaryResponse.StatusSignalInfo(sig.status(), sig.reasons()),
             nextMs,
+            d.nextObligation() == null ? null : new ProjectSummaryResponse.NextObligationInfo(
+                d.nextObligation().getObligationId(), d.nextObligation().getTitle(), d.nextObligation().getType(),
+                d.nextObligation().getDeadline(), ChronoUnit.DAYS.between(d.nextObligation().getDeadline(), today)),
             false
         );
     }

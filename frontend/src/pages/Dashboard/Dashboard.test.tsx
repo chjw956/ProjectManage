@@ -267,4 +267,15 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('masked-project-card')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '열람 요청' })).not.toBeInTheDocument()
   })
+
+  it('정부사업 카드에 다음 의무 일정 D-n, 기한 초과는 "기한 초과 n일", 헤더에 14일 이내·초과 건수', async () => {
+    server.use(http.get('/api/v1/projects', () => HttpResponse.json([
+      { ...projectsFixture[0], nextObligation: { obligationId: 1, title: '가상 중간보고', type: 'REPORT', deadline: '2026-12-23', dDay: -10 } },
+      { ...projectsFixture[1], nextObligation: { obligationId: 2, title: '가상 정산', type: 'SETTLEMENT', deadline: '2026-12-05', dDay: 8 } },
+    ])))
+    renderDashboard()
+    const badges = await screen.findAllByTestId('obligation-badge')
+    expect(badges.map((b) => b.textContent)).toEqual(['D-10', '기한 초과 8일'])
+    expect(screen.getByText(/의무 기한 14일 이내·초과/)).toHaveTextContent('2건')
+  })
 })

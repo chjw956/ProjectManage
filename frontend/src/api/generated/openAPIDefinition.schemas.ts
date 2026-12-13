@@ -138,6 +138,37 @@ export interface PaymentResponse {
   budgetLineId?: number;
 }
 
+export interface ObligationRequest {
+  /** @pattern REPORT|SETTLEMENT|OUTCOME|OTHER */
+  type: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  title: string;
+  deadline: string;
+  memo?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason?: string;
+}
+
+export interface ObligationResponse {
+  obligationId?: number;
+  projectId?: number;
+  projectName?: string;
+  type?: string;
+  title?: string;
+  deadline?: string;
+  doneDate?: string;
+  submissionUrl?: string;
+  memo?: string;
+  status?: string;
+  dDay?: number;
+}
+
 export interface MilestoneRequest {
   /** @minLength 1 */
   name: string;
@@ -323,6 +354,14 @@ export interface NextMilestoneInfo {
   dDay?: number;
 }
 
+export interface NextObligationInfo {
+  obligationId?: number;
+  title?: string;
+  type?: string;
+  deadline?: string;
+  dDay?: number;
+}
+
 export interface StatusSignalInfo {
   status?: string;
   reasons?: string[];
@@ -339,6 +378,7 @@ export interface ProjectSummaryResponse {
   openIssueCount?: number;
   statusSignal?: StatusSignalInfo;
   nextMilestone?: NextMilestoneInfo;
+  nextObligation?: NextObligationInfo;
   masked?: boolean;
 }
 
@@ -349,6 +389,23 @@ export interface CreateTaskRequest {
   assignee?: string;
   plannedStart?: string;
   plannedEnd?: string;
+}
+
+export interface ObligationReopenRequest {
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
+  reason: string;
+}
+
+export interface ObligationCompleteRequest {
+  doneDate?: string;
+  /**
+     * @minLength 0
+     * @maxLength 2000
+     */
+  submissionUrl?: string;
 }
 
 export interface AddMemberRequest {
@@ -708,6 +765,12 @@ export interface TaskNodeResponse {
   subtasks?: TaskResponse[];
 }
 
+export interface ObligationList {
+  items?: ObligationResponse[];
+  canEdit?: boolean;
+  hasGrant?: boolean;
+}
+
 export interface GrantOverview {
   grant?: GrantResponse;
   lines?: BudgetLineResponse[];
@@ -1005,6 +1068,11 @@ export type GetBoardParams = {
 export type GetConfigParams = {
   key: string;
   mode?: string;
+};
+
+export type GetObligationCalendarParams = {
+  from: string;
+  to: string;
 };
 
 export type ListNotificationsParams = {

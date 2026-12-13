@@ -29,6 +29,14 @@ export function Dashboard() {
                   </strong>
                   건
                 </span>
+                {(() => {
+                  const due = projects.filter((p) => p.nextObligation && (p.nextObligation.dDay ?? 0) >= -14).length
+                  return due > 0 ? (
+                    <span>
+                      의무 기한 14일 이내·초과 <strong className="text-red-600">{due}</strong>건
+                    </span>
+                  ) : null
+                })()}
               </div>
             )}
             <button

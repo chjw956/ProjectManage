@@ -15,6 +15,7 @@ export * from './my-work/my-work';
 export * from './nas-file/nas-file';
 export * from './nas-folder/nas-folder';
 export * from './notification/notification';
+export * from './obligation/obligation';
 export * from './only-office/only-office';
 export * from './project/project';
 export * from './task/task';

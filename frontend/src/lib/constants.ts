@@ -141,3 +141,21 @@ export const PAYMENT_STATUS_COLOR: Record<string, string> = {
   PAID: 'bg-emerald-100 text-emerald-700',
   DELAYED: 'bg-red-100 text-red-700',
 }
+
+/** 정부사업 의무 일정 유형 (slice-evidence.md §A) */
+export const OBLIGATION_TYPES = ['REPORT', 'SETTLEMENT', 'OUTCOME', 'OTHER'] as const
+export const OBLIGATION_TYPE_LABEL: Record<string, string> = { REPORT: '보고', SETTLEMENT: '정산', OUTCOME: '성과 보고', OTHER: '기타' }
+/** 캘린더 칩 색 (유형별) */
+export const OBLIGATION_TYPE_COLOR: Record<string, string> = {
+  REPORT: 'bg-blue-100 text-blue-800 border-blue-200',
+  SETTLEMENT: 'bg-amber-100 text-amber-800 border-amber-200',
+  OUTCOME: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  OTHER: 'bg-slate-100 text-slate-700 border-slate-200',
+}
+/** 의무 일정 상태 (서버 계산) */
+export const OBLIGATION_STATUS_LABEL: Record<string, string> = { PENDING: '대기', DONE: '완료', OVERDUE: '기한 초과' }
+export const OBLIGATION_STATUS_COLOR: Record<string, string> = {
+  PENDING: 'bg-slate-100 text-slate-600',
+  DONE: 'bg-emerald-100 text-emerald-700',
+  OVERDUE: 'bg-red-100 text-red-700',
+}

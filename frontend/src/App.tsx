@@ -13,6 +13,9 @@ import { BudgetPage } from '@/pages/Budget'
 import { DecisionsPage } from '@/pages/Decisions'
 import { TimelinePage } from '@/pages/Timeline'
 import { WeeklyPage } from '@/pages/Weekly'
+import { GovPage } from '@/pages/Gov'
+import { ObligationsPage } from '@/pages/Obligations'
+import { useGetHome } from '@/api/generated/project/project'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/api/generated/me/me'
 
@@ -45,6 +48,18 @@ function MyWorkLink({ active }: { active: boolean }) {
   )
 }
 
+function ObligationsLink({ active }: { active: boolean }) {
+  return (
+    <Link to="/obligations" className={navClass(active)}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+        <rect x="2" y="3" width="12" height="11" rx="1" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3" strokeLinecap="round" />
+        <circle cx="10.5" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
+      </svg>
+      의무 일정
+    </Link>
+  )
+}
+
 function Sidebar() {
   const { pathname } = useLocation()
   const isDashboard = pathname === '/dashboard' || pathname === '/'
@@ -65,6 +80,9 @@ function Sidebar() {
   const isTimeline = isProjectContext && pathname.includes('/timeline')
   const isWeekly = isProjectContext && pathname.includes('/weekly')
   const isBudget = isProjectContext && pathname.includes('/budget')
+  const isGov = isProjectContext && pathname.includes('/gov')
+  const isObligations = pathname === '/obligations'
+  const { data: home } = useGetHome(Number(projectId), { query: { enabled: isProjectContext, retry: false } })
 
   return (
     <aside className="fixed inset-y-0 left-0 w-56 bg-slate-900 text-slate-100 flex flex-col z-40">
@@ -99,6 +117,7 @@ function Sidebar() {
             </Link>
             <div className="mb-3">
               <MyWorkLink active={isMyWork} />
+              <ObligationsLink active={isObligations} />
             </div>
 
             <p className="text-xs text-slate-500 font-medium px-2 mb-1 uppercase tracking-wider">
@@ -191,6 +210,15 @@ function Sidebar() {
               예산
             </Link>
 
+            {home?.type === 'GOV' && (
+              <Link to={`/projects/${projectId}/gov`} className={navClass(isGov)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                  <path d="M2 6.5L8 2.5l6 4M3 6.5v6M6.3 6.5v6M9.7 6.5v6M13 6.5v6M1.5 13.5h13" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                정부사업
+              </Link>
+            )}
+
             <Link to={`/projects/${projectId}/members`} className={navClass(isMembers)}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
                 <circle cx="6" cy="5.5" r="2.5" />
@@ -218,6 +246,7 @@ function Sidebar() {
               포트폴리오
             </Link>
             <MyWorkLink active={isMyWork} />
+            <ObligationsLink active={isObligations} />
           </>
         )}
       </nav>
@@ -318,6 +347,22 @@ export default function App() {
             element={
               <Layout>
                 <BudgetPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/gov"
+            element={
+              <Layout>
+                <GovPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/obligations"
+            element={
+              <Layout>
+                <ObligationsPage />
               </Layout>
             }
           />

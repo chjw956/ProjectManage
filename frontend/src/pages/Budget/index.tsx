@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useGetBudget } from '@/api/generated/budget/budget'
 import { useGetGrant } from '@/api/generated/gov-grant/gov-grant'
 import { useGetHome } from '@/api/generated/project/project'
@@ -15,7 +15,6 @@ import {
 import { formatDate } from '@/lib/date'
 import { formatMillion, formatPercent } from '@/lib/money'
 import { BaseEventCard } from './BaseEventCard'
-import { GovGrantSection } from './GovGrantSection'
 import { MonthlyTables } from './MonthlyTables'
 import { PaymentDetailModal } from './PaymentDetailModal'
 import { PaymentFormModal } from './PaymentFormModal'
@@ -90,7 +89,12 @@ export function BudgetPage() {
 
       {data && (
         <>
-          {isGov && grant && <GovGrantSection projectId={projectId} data={grant} onChanged={invalidate} />}
+          {isGov && (
+            <p className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-2.5 text-sm text-blue-800">
+              정부사업 협약·비목별 예산과 집행률은{' '}
+              <Link to={`/projects/${projectId}/gov?tab=grant`} className="font-semibold underline">정부사업 화면</Link>에서 봅니다.
+            </p>
+          )}
 
           <BaseEventCard key={`${data.baseEvent?.baseEventId}-${data.baseEvent?.plannedDate}-${data.baseEvent?.name}-${data.baseEvent?.memo}`}
             projectId={projectId} baseEvent={data.baseEvent} canEdit={!!data.canEdit} onSaved={invalidate} />

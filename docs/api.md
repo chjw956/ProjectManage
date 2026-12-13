@@ -56,6 +56,7 @@ Base URL: `/api/v1`
       "plannedDate": "2026-11-30",
       "dDay": -9
     },
+    "nextObligation": null,
     "masked": false
   },
   {
@@ -89,6 +90,7 @@ Base URL: `/api/v1`
 | `statusSignal.status` | `NORMAL` \| `CAUTION` \| `DANGER` | 상태 신호 (마스킹 행에도 있음) |
 | `statusSignal.reasons` | string[] | 상태 판단 사유 목록. 마스킹 행은 빈 배열 |
 | `nextMilestone` | object \| null | 다음 마일스톤 요약. 마스킹 행은 null |
+| `nextObligation` | object \| null | 정부사업의 가장 가까운 **미완료** 의무 일정 `{ obligationId, title, type, deadline, dDay }` (기한 초과 포함, `dDay` 양수 = 초과). 사내 사업·마스킹 행·없으면 null |
 | `masked` | boolean | `true`면 기밀 사업의 비참여자용 행. `projectId`·`name`·`statusSignal.status`만 의미가 있고, 사업 홈·하위 리소스는 403 |
 
 ---
@@ -724,6 +726,43 @@ Base URL: `/api/v1`
 
 ---
 
+## 정부사업 의무 일정 (Obligation)
+
+설계: `docs/plans/slice-evidence.md` (4a). **정부사업만**, 그 외는 `404`. 조회는 조회 권한, 쓰기(등록·수정·완료·취소·삭제)는 **활성 PM만**.
+
+### GET /api/v1/projects/{projectId}/obligations
+`{ "items": [...], "canEdit": true, "hasGrant": true }` — 기한순. 협약이 없으면 `hasGrant: false`, 빈 목록.
+
+```json
+{ "obligationId": 3, "projectId": 2, "projectName": "AI 기반 공정 최적화 기술 개발", "type": "REPORT",
+  "title": "1차년도 중간보고", "deadline": "2026-12-23", "doneDate": null, "submissionUrl": null, "memo": null,
+  "status": "PENDING", "dDay": -10 }
+```
+
+| 필드 | 설명 |
+|------|------|
+| `type` | `REPORT` 보고 / `SETTLEMENT` 정산 / `OUTCOME` 성과 보고 / `OTHER` 기타 |
+| `status` | 계산: 완료일 있음 → `DONE`, 없고 오늘 > 기한 → `OVERDUE`, 그 외 `PENDING` (기한 당일은 `PENDING`) |
+| `dDay` | 공통 규칙 (음수 = 남은 일수, 양수 = 지난 일수) |
+
+### GET /api/v1/obligations?from=&to=
+전체 캘린더. 재직 사용자. **요청자가 조회할 수 있는 정부사업**의 의무 일정 중 기한이 `[from, to]`인 것(기밀은 참여자·열람 권한이 있을 때만). 기간 400일 이내, `to < from`이면 `400`. PMO가 비참여 사업 일정을 보면 감사 로그.
+
+### 쓰기
+
+| API | 사유 | 타임라인 |
+|------|------|------|
+| `POST …/obligations` `{ type, title, deadline, memo? }` → `201` | 없음 | 기록 없음. 협약이 없으면 `400` |
+| `PUT …/obligations/{id}` `{ type, title, deadline, memo?, reason? }` | **기한이 바뀌면 필수** | `OBLIGATION_CHANGED` (`1차년도 중간보고: 기한 A → B`). 그 일정의 알림 기록을 지워 새 기한으로 다시 보낸다 |
+| `POST …/obligations/{id}/complete` `{ doneDate?, submissionUrl? }` | 없음 | `OBLIGATION_DONE` (중요도 2, `… 제출 완료`). 완료일 미지정이면 오늘, 미래 날짜 `400`, 링크는 http·https |
+| `POST …/obligations/{id}/reopen` `{ reason }` | **필수** | `OBLIGATION_CHANGED` (`…: 완료 취소`). 완료일·제출본 링크를 비운다 |
+| `DELETE …/obligations/{id}` `{ reason }` → `204` | **필수** | `OBLIGATION_DELETED` |
+
+- **상태 신호**: 기한 초과 1건 이상 → 위험 `정부사업 의무 기한 초과 n건`.
+- **마감 알림**: 매일 08:00(`obligation.reminder.cron`), 미완료 일정의 D-30·D-14·D-7에 그 사업 **활성 PM**에게 `OBLIGATION_DUE`. 일정·단계마다 한 번만, 서버가 꺼져 놓친 날은 가장 가까운 단계 하나만. `obligation.reminder.enabled=false`면 끈다.
+
+---
+
 ## 현재 사용자 (Me)
 
 ### GET /api/v1/me
@@ -784,6 +823,7 @@ Base URL: `/api/v1`
 | `COMMENT_ADDED` | 관찰 중인 업무·이슈·결정에 새 댓글 |
 | `ISSUE_ASSIGNED` | 이슈 담당자로 지정됨 |
 | `WEEKLY_REMINDER` | 금요일 15:00, 이번 주 주간 업데이트 미작성 (받는 사람: 사업 활성 PM) |
+| `OBLIGATION_DUE` | 정부사업 의무 일정 D-30·D-14·D-7 (받는 사람: 사업 활성 PM) |
 
 ### PATCH /api/v1/notifications/{notificationId}/read
 읽음 처리. **응답 `204`** · **`404`**: 없는 알림 또는 다른 사람의 알림
