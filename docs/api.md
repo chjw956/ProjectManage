@@ -128,6 +128,7 @@ Base URL: `/api/v1`
 | `summary` | string \| null | | 한 줄 요약 |
 | `evidenceFolderPath` | string \| null | | 증적자료 폴더 NAS 경로. 허용 루트(`nas.allowed-roots`) 하위여야 한다 |
 | `evidenceFolderLabel` | string \| null | `evidenceFolderPath`가 있으면 ✓ | 등록할 폴더 이름 |
+| `templateId` | number \| null | | 사업 템플릿. 있으면 `startDate`(= 협약 시작일) 필수, `endDate`가 없으면 템플릿 기본 기간. 사용 중이고 사업 유형이 같아야 한다. 같은 트랜잭션에서 공정·Task·마일스톤·(정부사업) 협약 기간·의무 일정(+증빙)·비목(0원)을 만들고 타임라인 `TEMPLATE_APPLIED` |
 
 **응답 `201 Created`**: `GET /api/v1/projects` 목록 항목과 같은 형식
 
@@ -1068,6 +1069,37 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 - `pms`가 비면 "PM 없음". `masked: true`(기밀 사업)는 `projectId`·`name`·`status`·`archived`만 의미가 있다.
 - `canManage`: 보관·PM 지정 버튼 (보관·기밀 사업은 false). 정렬: 보관 안 된 것 먼저 → 이름순.
 
+## 사업 템플릿 (Project Template)
+
+설계: `slice-admin.md` §E (결정 A-7·A-8). 날짜는 **기준점 + 오프셋(일)**: `START` = 협약 시작일(사업 시작일), `END` = 협약 종료일. 종료일 = 시작일 + 기본 기간(개월) − 1일.
+
+| API | 권한 | 내용 |
+|------|------|------|
+| `GET /api/v1/project-templates?includeInactive=false` | 재직 사용자 (사용 안 함 포함은 PMO) | `[{ templateId, name, projectType, description, defaultMonths, active, processCount, taskCount, milestoneCount, obligationCount, budgetLineCount }]` |
+| `GET …/project-templates/{id}` | 재직 사용자 | `{ templateId, name, projectType, description, defaultMonths, active, items: [항목] }` |
+| `GET …/project-templates/{id}/preview?start=&months=&end=` | 재직 사용자 | 실제 날짜 `{ start, end, rows: [{ key, kind, parentKey, name, start, end }] }` (비목은 날짜 null) |
+| `POST /api/v1/project-templates` → `201` | **PMO** | `{ name, projectType, description?, defaultMonths?, active?, items }` |
+| `PUT …/project-templates/{id}` | **PMO** | 같은 본문(null은 유지). **`items`를 보내면 항목을 통째로 바꾼다** (순서 = 정렬). 유형은 바꾸지 않는 것을 권장 |
+| `POST …/project-templates/{id}/copy` → `201` | **PMO** | `이름 (복사본)`, 사용 안 함 |
+| `POST /api/v1/projects/{projectId}/template` `{ name? }` → `201` | **PMO** (기밀 사업 `403`) | 기존 사업의 공정·Task·마일스톤·의무 일정·비목을 오프셋으로 바꾼 **초안**(사용 안 함). 기준일 = 협약 시작일(없으면 사업 시작일, 둘 다 없으면 `400`). 사업 종료 뒤 의무 일정은 `END` 기준. 의무 일정에 붙은 기본 외 증빙 유형은 추가 증빙으로 |
+
+**항목**
+
+| 필드 | 설명 |
+|------|------|
+| `key` | 요청 안에서 항목을 가리키는 값 (응답은 항목 ID 문자열). 중복 `400` |
+| `kind` | `PROCESS` 공정 / `TASK` 세부 Task / `MILESTONE` / `OBLIGATION` / `BUDGET_LINE`. **사내 템플릿에는 의무 일정·비목 불가** |
+| `parentKey` | `TASK`만, 상위 `PROCESS`의 key (필수) |
+| `name`, `dept` | 이름(필수), 담당 부서 |
+| `anchor` | `START`(기본) / `END` |
+| `startOffset` | 공정·Task 시작, 마일스톤·의무 일정 날짜 (비목 외 필수) |
+| `endOffset` | 공정·Task 종료 (없으면 시작과 같은 날). 시작보다 앞서면 `400`. Task가 공정 기간을 넘으면 적용할 때 공정을 늘린다 |
+| `milestoneType` / `obligationType` | 마일스톤 유형 / 의무 일정 유형(`REPORT`·`SETTLEMENT`·`OUTCOME`·`OTHER`, 필수) |
+| `evidenceTypeIds` | `OBLIGATION`만: 기본 증빙 외에 **추가로** 넣을 사용 중 증빙 유형 (결정 A-7). 집행 항목은 템플릿에 없다 |
+
+- 생성·수정·복제·사업에서 만들기는 감사 로그 `TEMPLATE_CHANGED`. 항목 최대 300개, 기본 기간 1~120개월.
+- 적용 후에는 보통 사업과 같다. 템플릿을 고쳐도 이미 만든 사업은 바뀌지 않는다.
+
 ## 관리자 콘솔: 감사 로그 (SYS_ADMIN)
 
 ### GET /api/v1/admin/audit-logs?from=&to=&actor=&action=&projectId=&page=&size=
@@ -1077,7 +1109,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 |------|------|
 | `from`, `to` | **필수** (ISO date, 포함). `to < from`이거나 1년 넘으면 `400` |
 | `actor` | 행위자 계정·이름 부분 일치 |
-| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`, `ACCESS_*`, `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED` |
+| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`, `ACCESS_*`, `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED` |
 | `projectId` | 사업 ID |
 | `page`, `size` | 0부터, 기본 50, 최대 200 |
 

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useTemplateFromProject } from '@/api/generated/project-template/project-template'
 import { useProjects } from '@/api/generated/admin-console/admin-console'
 import { useMine } from '@/api/generated/access-grant/access-grant'
 import type { AdminProjectRow } from '@/api/generated/model'
 import { EmptyState } from '@/components/EmptyState'
 import { StatusLight } from '@/components/StatusLight'
 import { inputClass } from '@/components/Modal'
+import { toErrorMessage } from '@/lib/api-error'
 import { displayDDay, formatDate } from '@/lib/date'
 import { ArchiveModal } from './ProjectManageModals'
 
@@ -22,6 +24,10 @@ export function AdminProjectsTab() {
   const type = params.get('type') ?? ''
   const archived = params.get('archived') ?? 'active'
   const [archiving, setArchiving] = useState<AdminProjectRow | null>(null)
+  // 기존 사업에서 템플릿 초안 만들기 (결정 A-8) → 템플릿 탭에서 다듬는다
+  const fromProject = useTemplateFromProject({
+    mutation: { onSuccess: (d) => setParams({ tab: 'templates', template: String(d.templateId) }) },
+  })
   const { data, isLoading, isError } = useProjects({
     ...(q ? { q } : {}), ...(type ? { type } : {}), archived,
   })
@@ -92,6 +98,9 @@ export function AdminProjectsTab() {
                     {r.canManage && (
                       <>
                         <Link to={`/projects/${r.projectId}/members`} className="text-blue-600 hover:underline">PM·참여자</Link>
+                        <button type="button" disabled={fromProject.isPending}
+                          onClick={() => fromProject.mutate({ projectId: r.projectId!, data: {} })}
+                          className="ml-2 text-slate-600 hover:underline">템플릿으로</button>
                         <button type="button" onClick={() => setArchiving(r)} className="ml-2 text-slate-600 hover:underline">보관</button>
                       </>
                     )}
@@ -101,6 +110,9 @@ export function AdminProjectsTab() {
             </tbody>
           </table>
         </div>
+      )}
+      {fromProject.error != null && (
+        <p role="alert" className="text-sm text-red-700">템플릿을 만들지 못했습니다: {toErrorMessage(fromProject.error)}</p>
       )}
       {archiving && (
         <ArchiveModal projectId={archiving.projectId!} projectName={archiving.name} mode="archive" onClose={() => setArchiving(null)} />

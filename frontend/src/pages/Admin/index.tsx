@@ -3,9 +3,11 @@ import { useMe } from '@/api/generated/me/me'
 import { EvidenceTypesPanel } from '@/features/admin/EvidenceTypesPanel'
 import { AccessRequestsTab, AdminProjectsTab } from '@/features/admin/PmoTabs'
 import { AuditLogTab, EhrSyncTab, UsersTab } from '@/features/admin/SysAdminTabs'
+import { TemplatesTab } from '@/features/admin/TemplatesTab'
 
 const TABS = [
   { key: 'projects', label: '사업', role: 'PMO' },
+  { key: 'templates', label: '사업 템플릿', role: 'PMO' },
   { key: 'evidence-types', label: '증빙 유형', role: 'PMO' },
   { key: 'access', label: '기밀 열람 요청', role: 'PMO' },
   { key: 'users', label: '사용자·역할', role: 'SYS_ADMIN' },
@@ -50,6 +52,7 @@ export function AdminPage() {
           <p className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600">관리자 권한(PMO·시스템 관리자)이 없습니다.</p>
         )}
         {current?.key === 'projects' && <AdminProjectsTab />}
+        {current?.key === 'templates' && <TemplatesTab />}
         {current?.key === 'evidence-types' && <EvidenceTypesPanel />}
         {current?.key === 'access' && <AccessRequestsTab />}
         {current?.key === 'users' && <UsersTab />}

@@ -334,6 +334,39 @@ export interface BaseEventResponse {
   memo?: string;
 }
 
+export interface TemplateItemSpec {
+  key?: string;
+  kind?: string;
+  parentKey?: string;
+  name?: string;
+  dept?: string;
+  anchor?: string;
+  startOffset?: number;
+  endOffset?: number;
+  milestoneType?: string;
+  obligationType?: string;
+  evidenceTypeIds?: number[];
+}
+
+export interface TemplateRequest {
+  name?: string;
+  projectType?: string;
+  description?: string;
+  defaultMonths?: number;
+  active?: boolean;
+  items?: TemplateItemSpec[];
+}
+
+export interface TemplateDetail {
+  templateId?: number;
+  name?: string;
+  projectType?: string;
+  description?: string;
+  defaultMonths?: number;
+  active?: boolean;
+  items?: TemplateItemSpec[];
+}
+
 export interface EvidenceTypeRequest {
   /**
      * @minLength 0
@@ -387,6 +420,7 @@ export interface CreateProjectRequest {
   summary?: string;
   evidenceFolderLabel?: string;
   evidenceFolderPath?: string;
+  templateId?: number;
 }
 
 export interface NextMilestoneInfo {
@@ -427,6 +461,10 @@ export interface ProjectSummaryResponse {
 
 export interface ReasonRequest {
   reason?: string;
+}
+
+export interface TemplateFromProjectRequest {
+  name?: string;
 }
 
 export interface CreateTaskRequest {
@@ -1020,6 +1058,35 @@ export interface BoardResponse {
   doneHidden?: number;
 }
 
+export interface TemplateSummary {
+  templateId?: number;
+  name?: string;
+  projectType?: string;
+  description?: string;
+  defaultMonths?: number;
+  active?: boolean;
+  processCount?: number;
+  taskCount?: number;
+  milestoneCount?: number;
+  obligationCount?: number;
+  budgetLineCount?: number;
+}
+
+export interface TemplatePreviewRow {
+  key?: string;
+  kind?: string;
+  parentKey?: string;
+  name?: string;
+  start?: string;
+  end?: string;
+}
+
+export interface TemplatePreview {
+  start?: string;
+  end?: string;
+  rows?: TemplatePreviewRow[];
+}
+
 export interface Customization {
   forcesave?: boolean;
 }
@@ -1202,6 +1269,10 @@ export type ListAttachmentsParams = {
   targetId: number;
 };
 
+export type ListTemplatesParams = {
+  includeInactive?: boolean;
+};
+
 export type OnlyOfficeCallbackParams = {
   key: string;
 };
@@ -1255,6 +1326,12 @@ export type GetBudgetParams = {
 
 export type GetBoardParams = {
   includeAllDone?: boolean;
+};
+
+export type PreviewTemplateParams = {
+  start: string;
+  months?: number;
+  end?: string;
 };
 
 export type GetConfigParams = {

@@ -15,6 +15,7 @@ description: 사업의 일정·상태·담당자·예산·기준일·결정을 �
 | 사업 기간 변경 | O | SCHEDULE_CHANGED (ref PROJECT) | `사업 기간: 2026-03-01~2027-02-28 → 2026-03-01~2027-08-31` |
 | 보안등급·주관 부서 변경 (이름·요약은 X) | O, 보안등급은 감사 로그 `SECURITY_CHANGED`도 | PROJECT_UPDATED | `사업 정보 변경: 보안등급 일반 → 대외비` |
 | 사업 보관(종료)·보관 해제 | O | PROJECT_ARCHIVED / PROJECT_UNARCHIVED (중요도 2) | `사업 보관(종료)` |
+| 새 사업에 템플릿 적용 (등록 시) | X | TEMPLATE_APPLIED | `템플릿 'X'로 구성: 공정 4 · Task 8 · 마일스톤 3 · 의무 일정 5 · 비목 4` |
 | 담당자·참여자 변경 | O (단 **Task 첫 배정**과 **참여자 추가**는 X, 결정 D-5·S1-3) | MEMBER_CHANGED (첫 배정은 이벤트 없이 알림만) | `PM: 홍길동 → 김철수` |
 | 기준 이벤트 일자 변경 | O | BASE_EVENT_CHANGED | `JV 설립: 2027-03-01 → 미정` |
 | 집행 항목 등록 (계획만) | X | 기록 없음 | |

@@ -55,6 +55,7 @@ public class ProjectService {
     private final com.example.projtrack.evidence.EvidenceService evidenceService;
     private final com.example.projtrack.auth.repository.DeptRepository deptRepo;
     private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
+    private final com.example.projtrack.template.TemplateService templateService;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -71,6 +72,15 @@ public class ProjectService {
         project.setPhase(req.phase());
         project.setStartDate(req.startDate());
         project.setEndDate(req.endDate());
+        if (req.templateId() != null) {
+            if (req.startDate() == null) {
+                throw new IllegalArgumentException("템플릿을 쓰려면 시작일(협약 시작일)을 입력하세요.");
+            }
+            if (req.endDate() == null) project.setEndDate(templateService.defaultEnd(req.templateId(), req.startDate()));
+            if (project.getEndDate().isBefore(project.getStartDate())) {
+                throw new IllegalArgumentException("종료일은 시작일 이후여야 합니다.");
+            }
+        }
         project.setSummary(req.summary());
         // status = "NORMAL" (기본값), securityLevel = "NORMAL" (기본값)
         project.setOwnerDeptCode(creator.deptCode());
@@ -90,6 +100,11 @@ public class ProjectService {
             }
             nasService.createFolder(saved.getProjectId(),
                 req.evidenceFolderLabel().strip(), req.evidenceFolderPath().strip(), null);
+        }
+
+        // 사업 템플릿(선택): 같은 트랜잭션에서 구성 → 실패하면 사업 등록도 롤백
+        if (req.templateId() != null) {
+            templateService.apply(saved, req.templateId(), saved.getStartDate(), saved.getEndDate());
         }
 
         var statusSignal = new ProjectStatusCalculator.StatusSignal("NORMAL", List.of());
