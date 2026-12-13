@@ -56,6 +56,7 @@ public class ProjectService {
     private final com.example.projtrack.auth.repository.DeptRepository deptRepo;
     private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
     private final com.example.projtrack.template.TemplateService templateService;
+    private final com.example.projtrack.history.HistoryRecorder history;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -92,6 +93,16 @@ public class ProjectService {
         pm.setRole("PM");
         pm.setJoinedAt(LocalDate.now(clock));
         memberRepo.save(pm);
+
+        // 사업 등록을 타임라인 첫 기록으로 남긴다 (logging-review.md L-E, 중요도 2)
+        java.util.Map<String, Object> created = new java.util.LinkedHashMap<>();
+        created.put("name", saved.getName());
+        created.put("type", saved.getType());
+        created.put("startDate", saved.getStartDate());
+        created.put("endDate", saved.getEndDate());
+        created.put("templateId", req.templateId());
+        history.record(saved.getProjectId(), "PROJECT_CREATED", "사업 등록: " + saved.getName(),
+            null, created, null, "PROJECT", saved.getProjectId(), com.example.projtrack.history.HistoryRecorder.IMPORTANCE_MAJOR);
 
         // 증적자료 폴더(선택): 같은 트랜잭션에서 등록 → 실패 시 사업 등록도 롤백
         if (hasText(req.evidenceFolderPath())) {

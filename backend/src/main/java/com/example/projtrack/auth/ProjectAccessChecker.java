@@ -56,6 +56,21 @@ public class ProjectAccessChecker {
         audit(e, projectId, "READ");
     }
 
+    /**
+     * 파일 내려받기: 조회 권한 + 감사 로그 DOWNLOAD (logging-review.md L-F, 결정 L-6).
+     * 비참여자(PMO·열람 권한)와 기밀 사업은 매번 남긴다. 그 외 참여자·소관 팀장 일반 사업은 남기지 않는다.
+     */
+    public void checkDownload(Long projectId, String fileName) {
+        Evaluation e = evaluate(projectId);
+        if (!AccessPolicy.canRead(e.user(), e.info())) {
+            throw denied(e, projectId);
+        }
+        var basis = AccessPolicy.decide(e.user(), e.info()).basis();
+        if (basis.audited() || "SECRET".equals(e.info().securityLevel())) {
+            auditRecorder.download(e.user(), projectId, basis, fileName);
+        }
+    }
+
     /** 사업 쓰기 권한 (활성 PM 또는 MEMBER). PMO는 참여자로 들어가야 쓸 수 있다. */
     public void checkWrite(Long projectId) {
         Evaluation e = evaluate(projectId);

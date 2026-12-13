@@ -39,6 +39,7 @@ public class OnlyOfficeService {
     private final ProjectAccessChecker accessChecker;
     private final OnlyOfficeProperties props;
     private final OnlyOfficeJwt jwt;
+    private final com.example.projtrack.history.HistoryRecorder history;
     private final DocumentDownloader downloader;
     private final DocumentSessions sessions;
     private final CurrentUserProvider currentUser;
@@ -195,6 +196,27 @@ public class OnlyOfficeService {
         };
     }
 
+    /** 서명된 콜백의 users(편집기 사용자 id = 로그인 계정). 없으면 빈 문자열 */
+    static String editors(Map<String, Object> claims) {
+        if (!(claims.get("users") instanceof java.util.List<?> users)) return "";
+        return users.stream().filter(java.util.Objects::nonNull).map(Object::toString)
+            .map(String::strip).filter(u -> !u.isEmpty()).distinct()
+            .collect(java.util.stream.Collectors.joining(","));
+    }
+
+    /**
+     * 문서 저장을 타임라인 FILE_SAVED(중요도 0)로 남긴다 (logging-review.md L-F). 작성자 = 편집자 계정.
+     * 파일은 이미 저장됐으므로 기록이 실패해도 저장 결과는 바꾸지 않는다.
+     */
+    private void recordSaved(NasFileRegistry.Entry entry, String editors) {
+        try {
+            history.recordBy(entry.projectId(), "FILE_SAVED", "문서 저장: " + entry.path().getFileName(), null,
+                "FILE", null, editors, com.example.projtrack.history.HistoryRecorder.IMPORTANCE_ROUTINE);
+        } catch (RuntimeException e) {
+            log.warn("OnlyOffice 저장 기록 실패: {} ({})", entry.path().getFileName(), e.getMessage());
+        }
+    }
+
     /** 서명된 url에서 저장본을 받아 NAS 파일에 쓴다. */
     private boolean save(NasFileRegistry.Entry entry, Map<String, Object> claims) {
         if (!(claims.get("url") instanceof String url)) {
@@ -227,7 +249,9 @@ public class OnlyOfficeService {
         }
         try {
             Files.write(entry.path(), bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-            log.info("OnlyOffice 저장 완료: {} ({} bytes)", entry.path(), bytes.length);
+            String editors = editors(claims);
+            log.info("OnlyOffice 저장 완료: {} ({} bytes, 편집자 {})", entry.path(), bytes.length, editors);
+            recordSaved(entry, editors);
             return true;
         } catch (IOException e) {
             log.error("OnlyOffice 저장본 쓰기 실패: {}", entry.path(), e);

@@ -30,6 +30,7 @@ public class NasService {
     private final ProjectAccessChecker accessChecker;
     private final NasProperties nasProps;
     private final NasFileRegistry registry;
+    private final com.example.projtrack.history.HistoryRecorder history;
 
     private static final DateTimeFormatter ISO_FORMATTER =
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
@@ -64,7 +65,10 @@ public class NasService {
         folder.setDescription(description);
         folder.setSortOrder(nextOrder);
 
-        return toResponse(folderRepo.save(folder));
+        ProjectFolder saved = folderRepo.save(folder);
+        history.record(projectId, "FOLDER_CHANGED", "NAS 폴더 추가: " + label,
+            null, folderState(saved), null, "FOLDER", saved.getFolderId());
+        return toResponse(saved);
     }
 
     @Transactional
@@ -76,12 +80,17 @@ public class NasService {
         ProjectFolder folder = folderRepo.findByFolderIdAndProjectProjectId(folderId, projectId)
             .orElseThrow(() -> new NoSuchElementException("Folder not found: " + folderId));
 
+        var before = folderState(folder);
         folder.setLabel(label);
         folder.setNasPath(nasPath);
         folder.setDescription(description);
         folder.setSortOrder(sortOrder);
 
-        return toResponse(folderRepo.save(folder));
+        ProjectFolder saved = folderRepo.save(folder);
+        // 순서만 바뀌면 전·후가 같아 기록하지 않는다
+        history.record(projectId, "FOLDER_CHANGED", "NAS 폴더 변경: " + label,
+            before, folderState(saved), null, "FOLDER", saved.getFolderId());
+        return toResponse(saved);
     }
 
     @Transactional
@@ -89,7 +98,18 @@ public class NasService {
         accessChecker.checkWrite(projectId);
         ProjectFolder folder = folderRepo.findByFolderIdAndProjectProjectId(folderId, projectId)
             .orElseThrow(() -> new NoSuchElementException("Folder not found: " + folderId));
+        history.record(projectId, "FOLDER_CHANGED", "NAS 폴더 삭제: " + folder.getLabel(),
+            folderState(folder), null, null, "FOLDER", folderId);
         folderRepo.delete(folder);
+    }
+
+    /** 폴더 변경 이력용 상태 (logging-review.md L-E). 정렬 순서는 넣지 않는다 */
+    private static java.util.Map<String, Object> folderState(ProjectFolder f) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("label", f.getLabel());
+        m.put("path", f.getNasPath());
+        m.put("description", f.getDescription());
+        return m;
     }
 
     // -------------------------------------------------------------------------
@@ -173,8 +193,8 @@ public class NasService {
         if (entry == null) {
             throw new NoSuchElementException("File not found for key: " + key);
         }
-        accessChecker.checkRead(entry.projectId());
         validatePath(entry.path().toString());
+        accessChecker.checkDownload(entry.projectId(), entry.path().getFileName().toString());
         return entry.path();
     }
 

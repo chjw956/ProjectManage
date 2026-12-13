@@ -103,6 +103,11 @@ export const EVENT_TYPE_LABEL: Record<string, string> = {
   TEMPLATE_APPLIED: '템플릿 구성',
   BRIEFING_PINNED: '브리핑 고정',
   APPROVAL_DONE: '결재 완료',
+  PROJECT_CREATED: '사업 등록',
+  DOCUMENT_LINKED: '문서 첨부',
+  DOCUMENT_UNLINKED: '문서 첨부 해제',
+  FOLDER_CHANGED: 'NAS 폴더',
+  FILE_SAVED: '문서 저장',
 }
 
 /** 타임라인 필터 묶음 (유형 여러 개를 한 번에) */
@@ -113,6 +118,7 @@ export const EVENT_TYPE_GROUPS: { key: string; label: string; types: string[] }[
   { key: 'member', label: '사람', types: ['MEMBER_CHANGED'] },
   { key: 'work', label: '업무', types: ['STATUS_CHANGED', 'PROGRESS_UPDATED', 'TASK_DELETED'] },
   { key: 'weekly', label: '주간·회의', types: ['WEEKLY', 'MEETING', 'APPROVAL_DONE', 'KICKOFF', 'START', 'SUBMIT', 'CHANGE', 'BRIEFING_PINNED'] },
+  { key: 'document', label: '문서', types: ['DOCUMENT_LINKED', 'DOCUMENT_UNLINKED', 'FOLDER_CHANGED', 'FILE_SAVED'] },
 ]
 
 export const ISSUE_GRADE_LABEL: Record<string, string> = { HIGH: '상', MID: '중', LOW: '하' }

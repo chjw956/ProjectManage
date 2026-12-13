@@ -30,5 +30,13 @@ public interface ProjectAccessGrantRepository extends JpaRepository<ProjectAcces
 
     List<ProjectAccessGrant> findByProjectIdAndGranteeUserIdOrderByCreatedAtDesc(Long projectId, Long userId);
 
+    /** 만료됐는데 아직 감사 로그에 남기지 않은 승인 건 (회수된 건은 status가 REVOKED라 빠진다) */
+    @Query("""
+        select g from ProjectAccessGrant g
+        where g.status = 'APPROVED' and g.expiresAt <= :now and g.expiryAuditedAt is null
+        order by g.expiresAt, g.grantId
+        """)
+    List<ProjectAccessGrant> findExpiredUnaudited(OffsetDateTime now);
+
     boolean existsByProjectIdAndGranteeUserIdAndStatus(Long projectId, Long userId, String status);
 }
