@@ -204,7 +204,7 @@ Base URL: `/api/v1`
 | `recentEvents` | array | 최근 타임라인 이벤트 (최대 5건, 최신순). **중요도 1 이상만** (업무 카드 정방향 이동 같은 잦은 기록 제외) |
 | `recentEvents[].eventId` | number | 이벤트 ID |
 | `recentEvents[].eventDate` | string (ISO date) | 이벤트 발생일 |
-| `recentEvents[].type` | string | 이벤트 유형 (`DECISION`, `DECISION_DISCARDED`, `WEEKLY`, `ISSUE_OPENED`, `ISSUE_RESOLVED`, `SCHEDULE_CHANGED`, `MEMBER_CHANGED`, `KICKOFF` 등). 전체 목록은 타임라인 API |
+| `recentEvents[].type` | string | 이벤트 유형 (`DECISION`, `DECISION_DISCARDED`, `WEEKLY`, `ISSUE_OPENED`, `ISSUE_RESOLVED`, `SCHEDULE_CHANGED`, `MEMBER_CHANGED`, `MEETING`, `APPROVAL_DONE`, `BRIEFING_PINNED` 등). 전체 목록은 타임라인 API |
 | `recentEvents[].summary` | string | 이벤트 한 줄 요약 |
 
 **오류 응답**
@@ -1099,6 +1099,102 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 
 - 생성·수정·복제·사업에서 만들기는 감사 로그 `TEMPLATE_CHANGED`. 항목 최대 300개, 기본 기간 1~120개월.
 - 적용 후에는 보통 사업과 같다. 템플릿을 고쳐도 이미 만든 사업은 바뀌지 않는다.
+
+## 온보딩 브리핑 (Briefing)
+
+설계: `docs/plans/slice-integration.md` §C (결정 I-3·I-4). AI 없이 규칙으로 모은다. **예산 금액은 넣지 않는다.**
+
+### GET /api/v1/projects/{projectId}/briefing?view=pinned|live
+조회 권한. 고정본이 있으면 고정본(`pinned`, 기본), `live`면 지금 자동본. 그 외 값은 `400`.
+
+```json
+{
+  "briefing": {
+    "generatedOn": "2026-12-13",
+    "overview": { "projectId": 2, "name": "AI 기반 공정 최적화 기술 개발", "type": "GOV", "phase": "실행",
+      "startDate": "2026-03-01", "endDate": "2027-02-28", "summary": "…", "ownerDeptName": "디지털혁신팀", "securityLevel": "NORMAL",
+      "grant": { "taskNo": "FAKE-2026-R&D-00001", "agency": "가상전담기관", "agreementStart": "2026-03-01", "agreementEnd": "2027-02-28" } },
+    "status": { "status": "CAUTION", "reasons": ["…"], "progress": 35,
+      "nextMilestone": { "name": "…", "plannedDate": "2026-12-20", "dDay": -7 },
+      "nextObligation": { "obligationId": 3, "title": "1차년도 중간보고", "deadline": "2026-12-23", "dDay": -10 } },
+    "events": [ { "eventId": 31, "date": "2026-11-20", "type": "DECISION", "summary": "…" } ], "majorEventTotal": 4,
+    "decisions": [ { "decisionId": 2, "date": "2026-11-20", "content": "…", "background": "…", "reason": "…", "decider": "김민준" } ],
+    "validDecisionTotal": 3,
+    "open": { "issues": [ { "issueId": 1, "title": "…", "grade": "HIGH", "targetDate": "2026-12-15", "assignee": "김민준", "overdue": false } ],
+      "openIssueTotal": 2, "overdueObligations": 0, "delayedTasks": 1, "evidenceMissing": 3 },
+    "documents": [ { "documentId": 5, "title": "…", "source": "URL", "location": "https://…", "refCount": 2 } ],
+    "folders": [ { "folderId": 1, "label": "증적자료", "path": "/mnt/nas/…" } ],
+    "people": [ { "userId": 1, "name": "김민준", "dept": "디지털혁신팀", "role": "PM", "recentActivity": 5 } ]
+  },
+  "showing": "PINNED",
+  "pinned": { "briefingId": 4, "pinnedAt": "2026-12-01T10:00:00+09:00", "pinnedByName": "김민준", "note": "…" },
+  "changesSincePin": 3,
+  "canPin": true,
+  "history": [ { "briefingId": 4, "pinnedAt": "…", "pinnedByName": "김민준", "note": "…" } ]
+}
+```
+
+| 필드 | 규칙 |
+|------|------|
+| `events` | 중요도 2 최신 10건 (날짜 → ID). `majorEventTotal`은 전체 건수 |
+| `decisions` | 유효(VALID)만 최신 5건 |
+| `open.issues` | 해결 전, 등급(상→중→하) → 목표일(미정은 뒤) → 발생일 5건. `overdue` = 목표일 < 오늘 |
+| `open.delayedTasks` | 칸반 카드 기준(세부 Task + 하위 없는 공정) 계획 종료일 경과·미완료 |
+| `open.evidenceMissing` / `overdueObligations` | 정부사업만 의미 (사내는 `null` / 0) |
+| `documents` | 유효 결정·주요 사건(결정 이벤트 포함)·열린 이슈에 연결된 문서, 연결 수 합산 많은 순 5건 |
+| `people` | 활성·재직 참여자, 역할(PM→참여→승인→외부) → 최근 30일 타임라인 기록 수 → 이름. 한 사람은 앞선 역할로 한 번, 최대 12명 |
+| `changesSincePin` | 고정 뒤 생긴 중요도 1 이상 타임라인 기록 수 |
+| `history` | 고정 이력 최근 10건 (최신순) |
+| `canPin` | 활성 PM이고 보관되지 않은 사업 |
+
+### POST /api/v1/projects/{projectId}/briefing/pin
+`{ "note"? }` (4000자 이내) → **`200`** 위 형식(고정본). **활성 PM만**, 보관 사업 `403`. 지금 자동본을 JSON으로 저장하고 타임라인 `BRIEFING_PINNED` (`온보딩 브리핑 고정`, 사유 = 메모 첫 줄).
+
+---
+
+## 연동 API (Integration)
+
+설계: `docs/plans/slice-integration.md` §A·§B·§D (결정 I-2·I-5·I-6·I-7). Base URL `/api/integration/v1`. 사내 LLM 허브·회의록 파이프라인·그룹웨어 전용.
+
+### 인증
+| 헤더 | 설명 |
+|------|------|
+| `Authorization: Bearer <토큰>` | 클라이언트 토큰. 서버 설정 `integration.clients[].token-sha256`(SHA-256 16진수)와 비교. 없거나 틀리면 **`401`** + `WWW-Authenticate: Bearer` |
+| `X-Integration-User: <로그인 계정>` | **필수** 요청 사용자. 없으면 **`400`**, 없는 계정·재직 아님 **`403`** |
+
+- 클라이언트 scope: `read`(GET) / `write-events`(`POST …/events/*`) / `write-weekly`(`PUT …/weekly`). 범위 밖 **`403`**.
+- 이후 권한 판정은 일반 API와 같다(요청 사용자 기준). 일반 로그인·`X-Dev-User`로는 이 경로에 들어올 수 없다.
+- **기밀 사업은 제외**: 목록에서 빠지고, 조회·등록은 `404`. **예산 금액 없음**: 타임라인 전·후 상태의 금액도 지운다.
+- 비참여자 접근의 감사 로그 `detail`에 `"via": "<클라이언트 ID>"`가 붙는다. 호출마다 INFO 로그(클라이언트·사용자·경로·상태), 거부는 WARN.
+- 응답의 화면 링크는 `integration.web-base-url` + `/projects/{id}/…`.
+
+### 조회
+| API | 응답 |
+|------|------|
+| `GET /projects?q=&type=&status=` | `[{ projectId, name, type, phase, startDate, endDate, status, reasons, progress, openIssueCount, nextMilestone{name, plannedDate, dDay}, nextObligation{title, deadline, dDay}, evidenceMissing, url }]` (마스킹 행 없음) |
+| `GET /projects/{id}` | `{ project: (위 행), summary, ownerDeptName, people: [{ userId, name, dept, role }], recentEvents: [{ eventId, date, type, summary }] }` |
+| `GET /projects/{id}/timeline?from=&to=&types=&q=&major=&page=&size=` | `{ url, data: (타임라인 API 응답, 금액 제외) }` |
+| `GET /projects/{id}/decisions?validOnly=` | `{ url, data: [결정] }` |
+| `GET /projects/{id}/issues?status=open\|closed\|all` | `{ url, data: [이슈] }` |
+| `GET /projects/{id}/obligations` | `{ url, data: [의무 일정] }` (정부사업 아니면 `404`) |
+| `GET /projects/{id}/budget-rate` | `{ executionRate, delayed, totalCount, url }` (금액 없음) |
+| `GET /projects/{id}/briefing` | `{ url, data: (브리핑 본문, 지금 자동본) }` |
+
+### 등록
+| API | 본문 | 기록 |
+|------|------|------|
+| `POST /projects/{id}/events/meeting` | `{ externalId?, date?, title, summary?, url? }` | 타임라인 `MEETING` (`회의: 제목`, 사유 = 요약), 링크는 이벤트 첨부 |
+| `POST /projects/{id}/events/approval` | `{ externalId?, date?, docNo, title, url?, paymentId? }` | `APPROVAL_DONE` (`결재 완료: 제목 (문서번호)`). `paymentId`의 결재 문서 번호·링크가 **둘 다 비어 있으면** 채운다 |
+| `PUT /projects/{id}/weekly` | 주간 업데이트와 같음 | 주간 업데이트 규칙 그대로 |
+
+- 응답 `{ eventId, created, url }`: 새로 만들면 **`201`**, 같은 `externalId`(사업 안에서 유일, 100자 이내)로 이미 받았으면 **`200`** `created: false`.
+- 출처 `AUTO`, 중요도 1, 작성자 = 요청 사용자, 날짜 = `date`(미래 `400`, 없으면 오늘). 링크는 http·https만.
+- 요청 사용자에게 **쓰기 권한**(PM·참여자)이 있어야 한다. PMO는 업무 내용을 쓰지 않는다(`403`, D-2).
+
+### GET /api/v1/admin/integration-clients
+SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보내지 않는다. 관리자 콘솔 "연동" 탭.
+
+---
 
 ## 관리자 콘솔: 감사 로그 (SYS_ADMIN)
 

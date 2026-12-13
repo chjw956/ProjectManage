@@ -66,4 +66,8 @@ public class TimelineEvent extends AuditableEntity {
 
     @Column(name = "ref_entity_id")
     private Long refEntityId;
+
+    /** 연동으로 들어온 기록의 외부 ID (V16). 같은 사업·같은 외부 ID는 한 번만 */
+    @Column(name = "external_ref")
+    private String externalRef;
 }

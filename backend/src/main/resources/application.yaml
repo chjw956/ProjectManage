@@ -36,6 +36,13 @@ onlyoffice:
 local:
   dev-user: kminj
 
+# 연동 API (/api/integration/v1/**, docs/plans/slice-integration.md §A, 결정 I-2)
+# 클라이언트 토큰은 원문이 아니라 SHA-256(16진수)만 둔다. 실제 값은 application-local.yml·환경 변수 (커밋하지 않는다)
+# scopes: read(조회) / write-events(회의록·결재 이벤트) / write-weekly(주간 업데이트)
+integration:
+  web-base-url: ${INTEGRATION_WEB_BASE_URL:http://localhost:5173}
+  clients: []
+
 # e-HR 연동 (docs/plans/slice-auth-ehr.md §4, slice-ehr-db.md §3). 기본은 꺼 둔다.
 ehr:
   client: none            # none | fake | db

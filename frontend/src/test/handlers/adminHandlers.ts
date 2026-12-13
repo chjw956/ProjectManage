@@ -67,6 +67,9 @@ export const templatePreviewFixture: TemplatePreview = {
 }
 
 export const adminHandlers = [
+  http.get('/api/v1/admin/integration-clients', () => HttpResponse.json([
+    { id: 'llm-hub', scopes: ['read'], tokenConfigured: true },
+  ])),
   http.get('/api/v1/project-templates', ({ request }) => {
     const all = new URL(request.url).searchParams.get('includeInactive') === 'true'
     return HttpResponse.json(all ? templatesFixture : templatesFixture.filter((t) => t.active))

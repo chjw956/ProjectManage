@@ -23,3 +23,11 @@ ehr:
   client: fake
   sync:
     enabled: true
+
+# 연동 API 시험용 클라이언트 (slice-integration.md §A). 토큰 원문은 여기 두지 않는다
+# 해시 만들기: printf '%s' '<토큰>' | shasum -a 256
+#integration:
+#  clients:
+#    - id: llm-hub
+#      token-sha256: <64자리 16진수>
+#      scopes: [read]

@@ -1,5 +1,8 @@
 package com.example.projtrack.auth.audit;
 
+import com.example.projtrack.integration.IntegrationAuthFilter;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.example.projtrack.auth.policy.AccessBasis;
 import com.example.projtrack.auth.policy.UserContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,8 +62,29 @@ public class AuditRecorder {
         log.setProjectId(projectId);
         log.setBasis(basis);
         log.setTarget(target);
-        log.setDetail(detail == null ? null : objectMapper.writeValueAsString(detail));
+        log.setDetail(withVia(detail));
         repo.save(log);
+    }
+
+    /**
+     * 연동 API를 거친 요청이면 detail에 {@code via: 클라이언트 ID}를 붙인다 (slice-integration.md §A).
+     * detail이 JSON 객체가 아니면 {@code {via, detail}}로 감싼다.
+     */
+    private String withVia(Object detail) {
+        String via = null;
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
+                && attrs.getRequest().getAttribute(IntegrationAuthFilter.CLIENT_ATTR) instanceof String id) {
+            via = id;
+        }
+        if (via == null) return detail == null ? null : objectMapper.writeValueAsString(detail);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("via", via);
+        if (detail != null) {
+            Object tree = objectMapper.convertValue(detail, Object.class);
+            if (tree instanceof Map<?, ?> m) m.forEach((k, v) -> out.put(String.valueOf(k), v));
+            else out.put("detail", tree);
+        }
+        return objectMapper.writeValueAsString(out);
     }
 
     /** "GET /api/v1/projects/3" 형태. 요청 밖(배치)이면 null */
