@@ -22,11 +22,10 @@ Maven은 설치하지 않는다 (`backend/mvnw` 사용). macOS Homebrew면 `brew
 ### 0-2. 받기와 첫 실행 (순서대로)
 
 ```bash
-# 1) 받기 — 최신 작업은 아직 main에 없다 (§2). PR 정리 전까지는 맨 위 브랜치를 쓴다
+# 1) 받기 — main에 모든 작업이 있다 (§2)
 git clone git@github.com:chjw956/ProjectManage.git
 cd ProjectManage
-git checkout docs/it-request
-git log --oneline -3                      # 맨 위: "docs: 개발 인수인계 문서 …"
+git log --oneline -5                      # 최근 머지(PR #22 이후)가 보이면 된다
 
 # 2) 로컬 전용 설정 (커밋되지 않는 파일, §4)
 cd backend
@@ -78,30 +77,18 @@ cd ../frontend && npm test && npm run lint && npm run typecheck    # 208개 통�
 - 테스트: 백엔드 520개, 프론트 208개. lint(oxlint)·typecheck 통과.
 - 화면·권한 전체: `docs/features.md`. API: `docs/api.md`.
 
-## 2. Git·PR 상태 (중요)
+## 2. Git·PR 상태
 
-**`main`은 PR #10(V10)에서 멈춰 있다.** PR을 위로 쌓아(stack) 만들었고, #11~#19는 `main`이 아니라 바로 아래 브랜치로 머지됐다. 그래서 `main`에는 V11 이후가 없다.
+**`main`이 최신이다 (2026-12-14, V20까지).** 열린 PR은 없다.
 
-| PR | 브랜치 → base | 상태 |
-|------|------|------|
-| #1~#10 | → `main` | 머지됨 |
-| #11~#19 | 각각 바로 아래 기능 브랜치로 | 머지됨 (main에는 안 들어감) |
-| #20 | `feat/login` → **`main`** (2026-12-14 변경) | 열림 — 로그인·배포 + #11~#19 내용 전부. `main`과의 충돌(PR #9 문서)은 해결함 |
-| #21 | `chore/vitest5` → `feat/login` | 열림 — 테스트 의존성 정리 |
-| #22 | `docs/it-request` → `chore/vitest5` | 열림 — IT 요청서, 이 인수인계 문서 |
-
-`docs/it-request`가 지금까지의 모든 작업을 담은 맨 위 브랜치다.
-
-**정리 방법**: #20의 base는 이미 `main`이다. #20을 머지하면 #11~#20이 한 번에 `main`에 들어간다. 그다음 #21·#22를 차례로 머지한다.
+- 경위: #11~#19를 위로 쌓아(stack) 만들면서 `main`이 아니라 바로 아래 브랜치로 머지했다. #20의 base를 `main`으로 바꿔(`main`에만 있던 PR #9 문서와의 충돌은 해결) #11~#20을 한 번에 넣고, #21(테스트 의존성)·#22(IT 요청서·인수인계 문서)를 머지했다.
+- 옛 기능 브랜치(`feat/*`, `docs/*`, `chore/*`)는 모두 `main`에 들어 있다. 새 작업에 쓰지 않는다.
+- 앞으로는 PR을 쌓지 말고 **`main`에서 브랜치 → PR → 머지**를 한 단계씩 한다.
 
 ```bash
-# GitHub에서 #20 머지 → #21 base를 main으로 바꿔 머지 → #22 같은 방식
-gh pr edit 21 --base main
-gh pr edit 22 --base main
-git checkout main && git pull    # 이후 새 작업은 main에서 브랜치
+git checkout main && git pull
+git checkout -b feat/<작업 이름>          # 새 작업
 ```
-
-앞으로는 PR을 쌓지 말고 **`main`에서 브랜치 → PR → 머지**를 한 단계씩 하는 것을 권한다.
 
 ## 3. 다음 할 일
 
@@ -109,10 +96,9 @@ git checkout main && git pull    # 이후 새 작업은 main에서 브랜치
 
 | # | 할 일 | 문서 |
 |------|------|------|
-| U-1 | PR 정리 (§2) | |
-| U-2 | **IT·정보보안 요청서 발송** — 요청 부서·담당, 회신 희망일 칸 채우기 | `docs/ops/it-request.md` |
-| U-3 | 파일럿 대상 사업 3~5개(정부사업 1개 이상, 기밀 제외), 파일럿 담당·PMO·시스템 관리자(첫 SYS_ADMIN)·재무·중간 투입자 테스트 2명 정하기 | `docs/plans/pilot-prep.md` §2·§3 |
-| U-4 | 개발 PC Node 24 LTS | §0-1 |
+| U-1 | **IT·정보보안 요청서 발송** — 요청 부서·담당, 회신 희망일 칸 채우기 | `docs/ops/it-request.md` |
+| U-2 | 파일럿 대상 사업 3~5개(정부사업 1개 이상, 기밀 제외), 파일럿 담당·PMO·시스템 관리자(첫 SYS_ADMIN)·재무·중간 투입자 테스트 2명 정하기 | `docs/plans/pilot-prep.md` §2·§3 |
+| U-3 | 개발 PC Node 24 LTS | §0-1 |
 
 ### 3-2. 개발 — IT 회신 없이 바로 할 수 있는 것
 
