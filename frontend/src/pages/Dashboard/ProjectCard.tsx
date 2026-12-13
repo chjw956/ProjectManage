@@ -65,7 +65,7 @@ function MaskedProjectCard({ projectId, name, signalKey }: {
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
-  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone, nextObligation, evidenceMissing, masked } = project
+  const { projectId, name, type, phase, progress, openIssueCount, statusSignal, nextMilestone, nextObligation, evidenceMissing, masked, archived } = project
 
   const signalKey = (statusSignal?.status ?? 'NORMAL') as keyof typeof SIGNAL_STYLE
   const signal = SIGNAL_STYLE[signalKey]
@@ -78,7 +78,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
   }
 
   return (
-    <div className={`bg-white rounded-xl border border-slate-200 border-l-4 ${BORDER_LEFT[signalKey]} shadow-sm hover:shadow-md transition-shadow flex flex-col`}>
+    <div className={`bg-white rounded-xl border border-slate-200 border-l-4 ${BORDER_LEFT[signalKey]} shadow-sm hover:shadow-md transition-shadow flex flex-col ${archived ? 'opacity-70' : ''}`}>
       {/* 카드 헤더 */}
       <div className="p-5 pb-4">
         <div className="flex items-start justify-between gap-2 mb-3">
@@ -87,6 +87,9 @@ export function ProjectCard({ project }: ProjectCardProps) {
               {typeLabel}
             </span>
             <span className="text-xs text-slate-500">{phase}</span>
+            {archived && (
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">보관됨</span>
+            )}
           </div>
           {/* 상태 신호 배지 */}
           <span className={`flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full border ${signal.badge}`}>

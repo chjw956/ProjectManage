@@ -25,8 +25,11 @@ import type {
 
 import type {
   CreateProjectRequest,
+  ListProjectsParams,
   ProjectHomeResponse,
-  ProjectSummaryResponse
+  ProjectSummaryResponse,
+  ReasonRequest,
+  UpdateProjectRequest
 } from '../openAPIDefinition.schemas';
 
 import { axiosInstance } from '../../axios-instance';
@@ -52,163 +55,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * @summary 사업 목록 조회 (포트폴리오 대시보드)
- */
-export const listProjects = (
-
- options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
-) => {
-
-
-      return axiosInstance<ProjectSummaryResponse[]>(
-      {url: `/api/v1/projects`, method: 'GET', signal
-    },
-      options);
-    }
-
-
-
-
-export const getListProjectsQueryKey = () => {
-    return [
-    `/api/v1/projects`
-    ] as const;
-    }
-
-
-export const getListProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListProjectsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjects>>> = ({ signal }) => listProjects(requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjects>>>
-export type ListProjectsQueryError = unknown
-
-
-/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
-export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listProjects>>,
-          TError,
-          Awaited<ReturnType<typeof listProjects>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof axiosInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
-export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listProjects>>,
-          TError,
-          Awaited<ReturnType<typeof listProjects>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof axiosInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
-export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
-export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getListProjectsQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-/**
- * @summary 신규 사업 등록
- */
-export const createProject = (
-    createProjectRequest: CreateProjectRequest,
- options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
-) => {
-
-
-      return axiosInstance<ProjectSummaryResponse>(
-      {url: `/api/v1/projects`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: createProjectRequest, signal
-    },
-      options);
-    }
-
-
-
-
-export const getCreateProjectMutationKey = () => ['createProject'] as const;
-
-export const getCreateProjectMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext> => {
-
-const mutationKey = getCreateProjectMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProject>>, CreateProjectMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  createProject(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createProject>>>
-    export type CreateProjectMutationBody = CreateProjectRequest
-    export type CreateProjectMutationError = unknown
-    export type CreateProjectMutationVariables = {data: CreateProjectRequest}
-
-    /** @summary 신규 사업 등록 */
-export const useCreateProject = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createProject>>,
-        TError,
-        CreateProjectMutationVariables,
-        TContext
-      > => {
-      return useMutation(getCreateProjectMutationOptions(options), queryClient);
-    }
-    /**
  * @summary 사업 홈 요약 조회
  */
 export const getHome = (
@@ -300,3 +146,359 @@ export function useGetHome<TData = Awaited<ReturnType<typeof getHome>>, TError =
 
 
 
+/**
+ * @summary 사업 정보 수정 (활성 PM·PMO, 기간·보안등급·주관 부서는 사유 필수)
+ */
+export const updateProject = (
+    projectId: number,
+    updateProjectRequest: UpdateProjectRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<void>(
+      {url: `/api/v1/projects/${projectId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateProjectRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateProjectMutationKey = () => ['updateProject'] as const;
+
+export const getUpdateProjectMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,UpdateProjectMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,UpdateProjectMutationVariables, TContext> => {
+
+const mutationKey = getUpdateProjectMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProject>>, UpdateProjectMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  updateProject(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof updateProject>>>
+    export type UpdateProjectMutationBody = UpdateProjectRequest
+    export type UpdateProjectMutationError = unknown
+    export type UpdateProjectMutationVariables = {projectId: number;data: UpdateProjectRequest}
+
+    /** @summary 사업 정보 수정 (활성 PM·PMO, 기간·보안등급·주관 부서는 사유 필수) */
+export const useUpdateProject = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,UpdateProjectMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateProject>>,
+        TError,
+        UpdateProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 사업 목록 조회 (포트폴리오 대시보드)
+ */
+export const listProjects = (
+    params?: ListProjectsParams,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<ProjectSummaryResponse[]>(
+      {url: `/api/v1/projects`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListProjectsQueryKey = (params?: ListProjectsParams,) => {
+    return [
+    `/api/v1/projects`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(params?: ListProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProjectsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjects>>> = ({ signal }) => listProjects(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjects>>>
+export type ListProjectsQueryError = unknown
+
+
+/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
+export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
+ params: undefined |  ListProjectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listProjects>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
+export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
+ params?: ListProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listProjects>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
+export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
+ params?: ListProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 사업 목록 조회 (포트폴리오 대시보드) */
+export function useListProjects<TData = Awaited<ReturnType<typeof listProjects>>, TError = unknown>(
+ params?: ListProjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProjectsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary 신규 사업 등록
+ */
+export const createProject = (
+    createProjectRequest: CreateProjectRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<ProjectSummaryResponse>(
+      {url: `/api/v1/projects`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createProjectRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateProjectMutationKey = () => ['createProject'] as const;
+
+export const getCreateProjectMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext> => {
+
+const mutationKey = getCreateProjectMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProject>>, CreateProjectMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createProject(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createProject>>>
+    export type CreateProjectMutationBody = CreateProjectRequest
+    export type CreateProjectMutationError = unknown
+    export type CreateProjectMutationVariables = {data: CreateProjectRequest}
+
+    /** @summary 신규 사업 등록 */
+export const useCreateProject = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,CreateProjectMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createProject>>,
+        TError,
+        CreateProjectMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateProjectMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 사업 보관 해제 — PMO만, 사유 필수
+ */
+export const unarchive = (
+    projectId: number,
+    reasonRequest: ReasonRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<void>(
+      {url: `/api/v1/projects/${projectId}/unarchive`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUnarchiveMutationKey = () => ['unarchive'] as const;
+
+export const getUnarchiveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unarchive>>, TError,UnarchiveMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof unarchive>>, TError,UnarchiveMutationVariables, TContext> => {
+
+const mutationKey = getUnarchiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unarchive>>, UnarchiveMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  unarchive(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnarchiveMutationResult = NonNullable<Awaited<ReturnType<typeof unarchive>>>
+    export type UnarchiveMutationBody = ReasonRequest
+    export type UnarchiveMutationError = unknown
+    export type UnarchiveMutationVariables = {projectId: number;data: ReasonRequest}
+
+    /** @summary 사업 보관 해제 — PMO만, 사유 필수 */
+export const useUnarchive = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unarchive>>, TError,UnarchiveMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unarchive>>,
+        TError,
+        UnarchiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnarchiveMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 사업 보관(종료) — 활성 PM·PMO(기밀 제외), 사유 필수. 보관 사업은 읽기 전용
+ */
+export const archive = (
+    projectId: number,
+    reasonRequest: ReasonRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<void>(
+      {url: `/api/v1/projects/${projectId}/archive`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reasonRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getArchiveMutationKey = () => ['archive'] as const;
+
+export const getArchiveMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archive>>, TError,ArchiveMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof archive>>, TError,ArchiveMutationVariables, TContext> => {
+
+const mutationKey = getArchiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archive>>, ArchiveMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  archive(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveMutationResult = NonNullable<Awaited<ReturnType<typeof archive>>>
+    export type ArchiveMutationBody = ReasonRequest
+    export type ArchiveMutationError = unknown
+    export type ArchiveMutationVariables = {projectId: number;data: ReasonRequest}
+
+    /** @summary 사업 보관(종료) — 활성 PM·PMO(기밀 제외), 사유 필수. 보관 사업은 읽기 전용 */
+export const useArchive = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archive>>, TError,ArchiveMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archive>>,
+        TError,
+        ArchiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveMutationOptions(options), queryClient);
+    }

@@ -93,7 +93,10 @@ Base URL: `/api/v1`
 | `nextMilestone` | object \| null | 다음 마일스톤 요약. 마스킹 행은 null |
 | `nextObligation` | object \| null | 정부사업의 가장 가까운 **미완료** 의무 일정 `{ obligationId, title, type, deadline, dDay }` (기한 초과 포함, `dDay` 양수 = 초과). 사내 사업·마스킹 행·없으면 null |
 | `evidenceMissing` | number \| null | 정부사업의 증빙 누락 건수 (상태 신호에는 넣지 않음). 사내 사업·마스킹 행은 null |
+| `archived` | boolean | 보관(종료)된 사업 (`includeArchived=true`일 때만 나온다) |
 | `masked` | boolean | `true`면 기밀 사업의 비참여자용 행. `projectId`·`name`·`statusSignal.status`만 의미가 있고, 사업 홈·하위 리소스는 403 |
+
+- **`?includeArchived=true`**: 보관(종료)된 사업도 포함한다. 기본은 제외 (설계: `docs/plans/slice-admin.md` A-2).
 
 ---
 
@@ -153,7 +156,9 @@ Base URL: `/api/v1`
   "name": "스마트 팩토리 구축 사업",
   "type": "INTERNAL",
   "phase": "실행",
-  "status": "CAUTION",
+  "securityLevel": "NORMAL",
+  "ownerDeptCode": "D100",
+  "ownerDeptName": "디지털혁신팀",
   "startDate": "2026-03-01",
   "endDate": "2027-02-28",
   "summary": "IoT 기반 스마트 팩토리 구축으로 생산 효율 30% 향상 목표",
@@ -189,7 +194,11 @@ Base URL: `/api/v1`
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
-| `status` | string | 사업 상태 (내부 상태값) |
+| `securityLevel` | `NORMAL` \| `CONFIDENTIAL` \| `SECRET` | 보안등급 |
+| `ownerDeptCode` / `ownerDeptName` | string \| null | 주관 부서 |
+| `archive` | object \| null | 보관(종료)된 사업이면 `{ archivedAt, archivedByName, reason }` |
+| `canManage` | boolean | 사업 정보 수정·보관 버튼 (활성 PM, PMO(기밀 제외)). 보관 사업은 false |
+| `canUnarchive` | boolean | 보관 해제 버튼 (PMO, 보관 사업만) |
 | `summary` | string | 한 줄 요약 |
 | `recentEvents` | array | 최근 타임라인 이벤트 (최대 5건, 최신순). **중요도 1 이상만** (업무 카드 정방향 이동 같은 잦은 기록 제외) |
 | `recentEvents[].eventId` | number | 이벤트 ID |
@@ -203,6 +212,33 @@ Base URL: `/api/v1`
 |------|------|
 | `403 Forbidden` | 접근 권한 없음. 기밀 사업은 참여자만 조회 가능 (목록의 마스킹 행 사업도 403) |
 | `404 Not Found` | 존재하지 않는 사업 ID |
+
+### PUT /api/v1/projects/{id}
+사업 정보 수정 (설계: `slice-admin.md` §B, 결정 A-6). **활성 PM 또는 PMO(기밀 제외)**, PMO는 감사 로그 `MANAGE`. 보낸 값만 바꾼다(null은 유지). **`204`**
+
+`{ "name"?, "phase"?, "summary"?, "startDate"?, "endDate"?, "clearStartDate"?, "clearEndDate"?, "securityLevel"?, "ownerDeptCode"?, "reason"? }`
+
+| 변경 | 사유 | 기록 |
+|------|------|------|
+| 이름·한 줄 요약 | 없음 | 없음 |
+| 단계 | 선택 | `PHASE_CHANGED` (`단계: 계획 → 실행`) |
+| 시작·종료일 | **필수** | `SCHEDULE_CHANGED` (`사업 기간: A~B → C~D`, ref `PROJECT`) |
+| 보안등급 | **필수** | `PROJECT_UPDATED` + **감사 로그 `SECURITY_CHANGED`** (전·후·사유) |
+| 주관 부서 | **필수** | `PROJECT_UPDATED` (`사업 정보 변경: 주관 부서 A → B`). 없는 부서 코드는 400 |
+
+**`400`**: 사유 없음, 종료일 < 시작일, 알 수 없는 보안등급 · **`403`**: 관리 권한 없음, 보관된 사업
+
+### POST /api/v1/projects/{id}/archive · /unarchive
+`{ "reason" }` (필수) → **`204`**. 보관(종료)과 해제 (결정 A-2).
+
+| | 누가 | 타임라인 |
+|------|------|------|
+| 보관 | 활성 PM, PMO(기밀 제외, 감사 로그) | `PROJECT_ARCHIVED` (중요도 2) |
+| 해제 | **PMO만** (기밀 포함, 비참여면 감사 로그) | `PROJECT_UNARCHIVED` (중요도 2) |
+
+- 보관된 사업은 **모두에게 읽기 전용**: 모든 쓰기·관리·결정 확정 API와 댓글 작성·수정·삭제가 `403`. 조회·내보내기는 된다.
+- 대시보드 목록(기본), 내 업무, 의무 일정 캘린더, 주간 보고서, 주간 업데이트 미작성·의무 일정 마감 알림에서 빠진다.
+- **`400`**: 사유 없음, 이미 보관됨 / 보관되지 않음
 
 ---
 
@@ -985,6 +1021,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 | `POST …/access-grants` `{ "reason", "days": 1~30 }` | PMO | 요청. 사업 PM에게 알림 `ACCESS_REQUESTED`. 일반 사업·이미 조회 가능·처리 대기 중이면 400 |
 | `PATCH …/access-grants/{grantId}` `{ "decision": "APPROVE"\|"REJECT", "comment" }` | 활성 PM | 승인 시 승인 시점부터 `days`일 유효. 요청자에게 알림 `ACCESS_DECIDED` |
 | `POST …/access-grants/{grantId}/revoke` `{ "reason" }` | 활성 PM | 즉시 회수 (사유 필수) |
+| `GET /api/v1/access-grants/mine` | PMO | 내가 보낸 요청 전체 `[{ projectName, grant }]` (최신순, 관리자 콘솔) |
 
 ```json
 { "grantId": 3, "projectId": 3, "granteeUserId": 7, "granteeName": "윤서준", "requestedReason": "분기 점검",
@@ -999,7 +1036,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 
 ## 관리자: 사용자·역할
 
-`SYS_ADMIN`만 (그 외 `403`). 화면은 5단계 관리자 콘솔.
+`SYS_ADMIN`만 (그 외 `403`). 화면은 관리자 콘솔(`/admin`) "사용자·역할" 탭.
 
 ### GET /api/v1/admin/users?q=
 이름·계정·부서 검색 (최대 200건). `{ userId, username, displayName, deptName, employmentStatus, roles }`
@@ -1007,6 +1044,52 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 ### PUT /api/v1/admin/users/{userId}/roles
 `{ "roles": ["PMO"], "reason": "필수" }` — 전역 역할을 이 목록으로 바꾼다. 허용: `SYS_ADMIN`, `PMO`, `FINANCE`.
 자기 자신의 `SYS_ADMIN`은 해제할 수 없다. 감사 로그 `ROLE_CHANGED` (이전·이후·사유).
+
+---
+
+## 관리자 콘솔: 전체 사업 (PMO)
+
+### GET /api/v1/admin/projects?q=&type=&archived=
+**PMO만** (그 외 `403`, SYS_ADMIN 포함). 조회 범위는 대시보드와 같고, **목록 조회는 감사 로그에 남기지 않는다**(결정 A-5). 금액은 없고 집행률만.
+
+| 파라미터 | 값 |
+|------|------|
+| `q` | 사업명 검색 (대소문자 무시) |
+| `type` | `INTERNAL` / `GOV` |
+| `archived` | `active`(기본, 보관 제외) / `archived` / `all`. 그 외 `400` |
+
+```json
+[ { "projectId": 2, "name": "AI 기반 공정 최적화 기술 개발", "type": "GOV", "securityLevel": "NORMAL", "ownerDeptName": "디지털혁신팀",
+    "pms": [ { "userId": 2, "displayName": "이서연" } ], "status": "CAUTION", "reasons": ["…"], "progress": 35,
+    "nextObligationDDay": -10, "evidenceMissing": 3, "executionRate": 35.5, "lastEventDate": "2026-12-01",
+    "archived": false, "archivedAt": null, "masked": false, "canManage": true } ]
+```
+
+- `pms`가 비면 "PM 없음". `masked: true`(기밀 사업)는 `projectId`·`name`·`status`·`archived`만 의미가 있다.
+- `canManage`: 보관·PM 지정 버튼 (보관·기밀 사업은 false). 정렬: 보관 안 된 것 먼저 → 이름순.
+
+## 관리자 콘솔: 감사 로그 (SYS_ADMIN)
+
+### GET /api/v1/admin/audit-logs?from=&to=&actor=&action=&projectId=&page=&size=
+**SYS_ADMIN만** (결정 A-4). 최신순.
+
+| 파라미터 | 설명 |
+|------|------|
+| `from`, `to` | **필수** (ISO date, 포함). `to < from`이거나 1년 넘으면 `400` |
+| `actor` | 행위자 계정·이름 부분 일치 |
+| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`, `ACCESS_*`, `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED` |
+| `projectId` | 사업 ID |
+| `page`, `size` | 0부터, 기본 50, 최대 200 |
+
+```json
+{ "items": [ { "auditId": 91, "occurredAt": "2026-12-12T10:00:00+09:00", "actorUserId": 7, "actorUsername": "yoonsj",
+    "actorName": "윤서준", "action": "READ", "projectId": 1, "projectName": "차세대 ERP 구축 프로젝트", "basis": "PMO",
+    "target": "GET /api/v1/projects/1", "detail": null } ],
+  "total": 1, "page": 0, "size": 50 }
+```
+
+- 사업은 **ID·이름만** (사업 내용 비열람 원칙). `detail`은 JSON 문자열.
+- 이 조회 자체도 감사 로그 `AUDIT_VIEWED`(조건 포함)로 남는다. 같은 사람 10분에 1건.
 
 ---
 

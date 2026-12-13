@@ -448,6 +448,43 @@ class AccessPolicyTest {
         }
     }
 
+    @Nested
+    @DisplayName("보관(종료) 사업 — 읽기 전용 (slice-admin.md A-2)")
+    class Archived {
+
+        @Test
+        @DisplayName("PM·참여자·PMO 모두 쓰기·관리·결정 확정 거부, 조회·예산 금액은 그대로")
+        void readOnly() {
+            ProjectAccessInfo pm = archived(project("NORMAL", "GOV", "D100", "PM"));
+            ProjectAccessInfo member = archived(project("NORMAL", "GOV", "D100", "MEMBER"));
+            UserContext pmo = user("ACTIVE", "D900", false, "PMO");
+
+            assertThat(AccessPolicy.canRead(user(), pm)).isTrue();
+            assertThat(AccessPolicy.canWrite(user(), pm)).isFalse();
+            assertThat(AccessPolicy.canWrite(user(), member)).isFalse();
+            assertThat(AccessPolicy.canManage(user(), pm)).isFalse();
+            assertThat(AccessPolicy.canConfirmDecision(user(), pm)).isFalse();
+            assertThat(AccessPolicy.canManage(pmo, archived(project("NORMAL", "GOV", "D100")))).isFalse();
+            assertThat(AccessPolicy.canViewBudgetAmount(user(), pm)).isTrue();
+        }
+
+        @Test
+        @DisplayName("보관은 관리 권한(PM, 기밀 아닌 사업의 PMO), 해제는 PMO만 (기밀 포함, 이름·상태만 보는 사업도)")
+        void archiveAndRestore() {
+            UserContext pmo = user("ACTIVE", "D900", false, "PMO");
+            assertThat(AccessPolicy.canArchive(user(), project("NORMAL", "GOV", "D100", "PM"))).isTrue();
+            assertThat(AccessPolicy.canArchive(pmo, project("NORMAL", "GOV", "D100"))).isTrue();
+            assertThat(AccessPolicy.canArchive(pmo, project("SECRET", "GOV", "D100"))).isFalse();
+            assertThat(AccessPolicy.canArchive(user(), project("NORMAL", "GOV", "D100", "MEMBER"))).isFalse();
+
+            assertThat(AccessPolicy.canUnarchive(pmo, archived(project("SECRET", "GOV", "D100")))).isTrue();
+            assertThat(AccessPolicy.canUnarchive(user(), archived(project("NORMAL", "GOV", "D100", "PM")))).isFalse();
+            assertThat(AccessPolicy.canUnarchive(pmo, project("NORMAL", "GOV", "D100"))).isFalse();
+            assertThat(AccessPolicy.canUnarchive(user("LEAVE", "D900", false, "PMO"),
+                archived(project("NORMAL", "GOV", "D100")))).isFalse();
+        }
+    }
+
     // =========================================================================
 
     private static ProjectAccessInfo granted(ProjectAccessInfo p) {
@@ -464,5 +501,10 @@ class AccessPolicyTest {
 
     private static ProjectAccessInfo project(String level, String type, String ownerDept, String... activeRoles) {
         return new ProjectAccessInfo(1L, type, level, ownerDept, Set.of(activeRoles));
+    }
+
+    private static ProjectAccessInfo archived(ProjectAccessInfo p) {
+        return new ProjectAccessInfo(p.projectId(), p.type(), p.securityLevel(), p.ownerDeptCode(), p.activeRoles(),
+            p.grantActive(), true);
     }
 }

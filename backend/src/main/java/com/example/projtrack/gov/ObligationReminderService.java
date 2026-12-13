@@ -56,6 +56,7 @@ public class ObligationReminderService {
                 sent.getOrDefault(o.getObligationId(), Set.of()));
             if (stage == null) continue;
             Project p = projects.get(grants.get(o.getGrantId()).getProjectId());
+            if (p.isArchived()) continue;   // 보관 사업은 알림 제외 (기록도 남기지 않아 해제하면 다시 보낸다)
             List<Long> pms = memberRepo.findActiveByProjectAndRole(p.getProjectId(), "PM", today).stream()
                 .map(m -> m.getUserId()).distinct().toList();
             // 보낸 기록은 PM이 없어도 남긴다 (PM이 지정된 뒤 지난 단계를 몰아서 보내지 않게)

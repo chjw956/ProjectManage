@@ -27,6 +27,7 @@ import type {
   AccessGrantResponse,
   Create,
   Decide,
+  MyAccessGrant,
   Revoke
 } from '../openAPIDefinition.schemas';
 
@@ -344,3 +345,95 @@ export const useDecideAccess = <TError = unknown,
       > => {
       return useMutation(getDecideAccessMutationOptions(options), queryClient);
     }
+    /**
+ * @summary 내가 보낸 기밀 열람 요청 전체 (PMO)
+ */
+export const mine = (
+
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<MyAccessGrant[]>(
+      {url: `/api/v1/access-grants/mine`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getMineQueryKey = () => {
+    return [
+    `/api/v1/access-grants/mine`
+    ] as const;
+    }
+
+
+export const getMineQueryOptions = <TData = Awaited<ReturnType<typeof mine>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mine>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMineQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof mine>>> = ({ signal }) => mine(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof mine>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type MineQueryResult = NonNullable<Awaited<ReturnType<typeof mine>>>
+export type MineQueryError = unknown
+
+
+/** @summary 내가 보낸 기밀 열람 요청 전체 (PMO) */
+export function useMine<TData = Awaited<ReturnType<typeof mine>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof mine>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mine>>,
+          TError,
+          Awaited<ReturnType<typeof mine>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내가 보낸 기밀 열람 요청 전체 (PMO) */
+export function useMine<TData = Awaited<ReturnType<typeof mine>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mine>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mine>>,
+          TError,
+          Awaited<ReturnType<typeof mine>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내가 보낸 기밀 열람 요청 전체 (PMO) */
+export function useMine<TData = Awaited<ReturnType<typeof mine>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mine>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 내가 보낸 기밀 열람 요청 전체 (PMO) */
+export function useMine<TData = Awaited<ReturnType<typeof mine>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mine>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMineQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

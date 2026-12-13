@@ -76,15 +76,15 @@ public final class AccessPolicy {
         return scope(user, project).canRead();
     }
 
-    /** 업무 내용 쓰기: 활성 PM·MEMBER만 (PMO는 참여자로 들어가야 한다, D-2) */
+    /** 업무 내용 쓰기: 활성 PM·MEMBER만 (PMO는 참여자로 들어가야 한다, D-2). 보관 사업은 아무도 못 쓴다 */
     public static boolean canWrite(UserContext user, ProjectAccessInfo project) {
-        return scope(user, project) == ProjectScope.FULL
+        return !project.archived() && scope(user, project) == ProjectScope.FULL
             && project.activeRoles().stream().anyMatch(WRITE_ROLES::contains);
     }
 
     /** 관리(참여자·PM 지정, 사업 정보, 보관): 활성 PM, 또는 PMO(기밀 사업 제외) */
     public static boolean canManage(UserContext user, ProjectAccessInfo project) {
-        if (!canRead(user, project)) {
+        if (project.archived() || !canRead(user, project)) {
             return false;
         }
         return project.activeRoles().contains("PM") || (user.hasRole(PMO) && !project.secret());
@@ -92,7 +92,17 @@ public final class AccessPolicy {
 
     /** 결정 확정: 활성 PM만 (PMO 제외) */
     public static boolean canConfirmDecision(UserContext user, ProjectAccessInfo project) {
-        return scope(user, project) == ProjectScope.FULL && project.activeRoles().contains("PM");
+        return !project.archived() && scope(user, project) == ProjectScope.FULL && project.activeRoles().contains("PM");
+    }
+
+    /** 보관(종료): 관리 권한과 같다 — 활성 PM, 또는 PMO(기밀 제외). 이미 보관된 사업은 false */
+    public static boolean canArchive(UserContext user, ProjectAccessInfo project) {
+        return canManage(user, project);
+    }
+
+    /** 보관 해제: 재직 중인 PMO만 (기밀 사업도 — 내용을 보지 않고 상태만 되돌린다). 보관된 사업만 */
+    public static boolean canUnarchive(UserContext user, ProjectAccessInfo project) {
+        return project.archived() && user.active() && user.hasRole(PMO);
     }
 
     /** 예산 금액 조회: 조회 가능 + (PM·APPROVER 참여 | FINANCE | PMO). 기밀의 PMO는 열람 권한으로 조회 가능할 때만. */

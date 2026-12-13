@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAddDefaultEvidence, useGetEvidence } from '@/api/generated/evidence/evidence'
 import { useMe } from '@/api/generated/me/me'
 import { Modal, ServerError, secondaryButtonClass } from '@/components/Modal'
@@ -7,7 +7,6 @@ import { EVIDENCE_STATUS_LABEL, EVIDENCE_TARGET_LABEL } from '@/lib/constants'
 import { formatDate } from '@/lib/date'
 import { EvidenceItemPanel } from './EvidenceItemPanel'
 import { EvidenceStatusBadge } from './EvidenceStatusBadge'
-import { EvidenceTypesModal } from './EvidenceTypesModal'
 import { useEvidenceRefresh } from './useEvidenceRefresh'
 
 /**
@@ -21,7 +20,6 @@ export function EvidenceTab({ projectId, params, setParam }: {
   const { data: me } = useMe()
   const refresh = useEvidenceRefresh(projectId)
   const defaults = useAddDefaultEvidence({ mutation: { onSuccess: () => void refresh() } })
-  const [typesOpen, setTypesOpen] = useState(false)
   const filter = params.get('ev') ?? ''
   const openId = params.get('evidence') ? Number(params.get('evidence')) : null
 
@@ -47,7 +45,7 @@ export function EvidenceTab({ projectId, params, setParam }: {
           누락 = 미제출인데 집행이 끝났거나(실집행 있음), 의무 일정이 완료·기한 초과된 증빙. 파일 링크를 붙이면 제출이 됩니다.
         </p>
         {me?.roles?.includes('PMO') && (
-          <button type="button" onClick={() => setTypesOpen(true)} className={secondaryButtonClass}>유형 관리</button>
+          <Link to="/admin?tab=evidence-types" className={secondaryButtonClass}>유형 관리</Link>
         )}
         {data.canEdit && (
           <button type="button" disabled={defaults.isPending} onClick={() => defaults.mutate({ projectId, data: {} })}
@@ -137,7 +135,6 @@ export function EvidenceTab({ projectId, params, setParam }: {
           </div>
         </Modal>
       )}
-      {typesOpen && <EvidenceTypesModal onClose={() => setTypesOpen(false)} />}
     </>
   )
 }

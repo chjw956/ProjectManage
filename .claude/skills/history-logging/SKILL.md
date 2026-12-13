@@ -11,7 +11,10 @@ description: 사업의 일정·상태·담당자·예산·기준일·결정을 �
 | --- | --- | --- | --- |
 | Task·마일스톤 계획일 변경 | O | SCHEDULE_CHANGED | `수출 승인 서류 작성: 종료 10/30 → 11/14` |
 | Task 상태 변경 | **정방향**(예정→진행중→검토→완료, 건너뛰기 포함) X, **되돌림** O (결정 D-5) | STATUS_CHANGED (정방향 중요도 0, 되돌림 1) | `대외기관 사전 협의: 상태 진행중 → 완료` |
-| 사업 상태·단계 변경 | O | PROJECT_STATUS_CHANGED | |
+| 사업 단계 변경 | X | PHASE_CHANGED | `단계: 계획 → 실행` |
+| 사업 기간 변경 | O | SCHEDULE_CHANGED (ref PROJECT) | `사업 기간: 2026-03-01~2027-02-28 → 2026-03-01~2027-08-31` |
+| 보안등급·주관 부서 변경 (이름·요약은 X) | O, 보안등급은 감사 로그 `SECURITY_CHANGED`도 | PROJECT_UPDATED | `사업 정보 변경: 보안등급 일반 → 대외비` |
+| 사업 보관(종료)·보관 해제 | O | PROJECT_ARCHIVED / PROJECT_UNARCHIVED (중요도 2) | `사업 보관(종료)` |
 | 담당자·참여자 변경 | O (단 **Task 첫 배정**과 **참여자 추가**는 X, 결정 D-5·S1-3) | MEMBER_CHANGED (첫 배정은 이벤트 없이 알림만) | `PM: 홍길동 → 김철수` |
 | 기준 이벤트 일자 변경 | O | BASE_EVENT_CHANGED | `JV 설립: 2027-03-01 → 미정` |
 | 집행 항목 등록 (계획만) | X | 기록 없음 | |

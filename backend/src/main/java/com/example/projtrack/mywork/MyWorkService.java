@@ -48,6 +48,8 @@ public class MyWorkService {
         UserContext me = accessChecker.requireActiveUser();
         LocalDate today = LocalDate.now(clock);
         List<ProjectMember> active = memberRepo.findActiveByUserId(me.userId(), today);
+        // 보관(종료) 사업의 업무는 내 업무에 띄우지 않는다 (slice-admin.md A-2)
+        active = active.stream().filter(m -> !m.getProject().isArchived()).toList();
         Set<Long> myProjects = active.stream().map(m -> m.getProject().getProjectId()).collect(Collectors.toSet());
 
         List<WorkItem> assigned = taskRepo.findOpenSubtasksAssignedTo(me.userId()).stream()

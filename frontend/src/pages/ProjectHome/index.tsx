@@ -6,6 +6,7 @@ import { displayDDay, formatDate } from '@/lib/date'
 import type { MilestoneResponse } from '@/api/generated/model'
 import { EVENT_TYPE_LABEL } from '@/lib/constants'
 import { OpenIssuesModal } from '@/features/issue-register/OpenIssuesModal'
+import { ArchiveModal, EditProjectModal } from '@/features/admin/ProjectManageModals'
 
 const SIGNAL_STYLE = {
   DANGER:  { dot: 'bg-red-500',     badge: 'bg-red-50 text-red-700 border-red-200',         label: '위험', banner: 'bg-red-50 border-red-200 text-red-800' },
@@ -61,6 +62,7 @@ export function ProjectHome() {
 
   const { data: home, isLoading: homeLoading, isError: homeError } = useGetHome(projectId)
   const { data: milestones = [], isLoading: msLoading } = useListMilestones(projectId)
+  const [manageOpen, setManageOpen] = useState<'edit' | 'archive' | 'unarchive' | null>(null)
   const [issuesOpen, setIssuesOpen] = useState(false)
 
   if (homeLoading || msLoading) {
@@ -92,6 +94,10 @@ export function ProjectHome() {
       {issuesOpen && (
         <OpenIssuesModal projectId={projectId} projectName={home.name} onClose={() => setIssuesOpen(false)} />
       )}
+      {manageOpen === 'edit' && <EditProjectModal home={home} onClose={() => setManageOpen(null)} />}
+      {(manageOpen === 'archive' || manageOpen === 'unarchive') && (
+        <ArchiveModal projectId={projectId} projectName={home.name} mode={manageOpen} onClose={() => setManageOpen(null)} />
+      )}
 
       {/* 헤더 */}
       <div className="bg-white border-b border-slate-200 px-6 py-4">
@@ -115,7 +121,19 @@ export function ProjectHome() {
             <span className="text-xs text-slate-500">{home.phase}</span>
           )}
 
-          <div className="ml-auto flex items-center">
+          <div className="ml-auto flex items-center gap-2">
+            {home.canManage && (
+              <>
+                <button type="button" onClick={() => setManageOpen('edit')}
+                  className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50">사업 정보 수정</button>
+                <button type="button" onClick={() => setManageOpen('archive')}
+                  className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50">보관(종료)</button>
+              </>
+            )}
+            {home.canUnarchive && (
+              <button type="button" onClick={() => setManageOpen('unarchive')}
+                className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50">보관 해제</button>
+            )}
             <span className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${signal.badge}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${signal.dot}`} />
               {signal.label}
@@ -127,6 +145,15 @@ export function ProjectHome() {
           <p className="mt-1.5 text-sm text-slate-500">{home.summary}</p>
         )}
       </div>
+
+      {home.archive && (
+        <div className="px-6 py-3 border-b bg-slate-100 text-sm text-slate-700" role="status">
+          <span className="font-medium">보관됨 (읽기 전용)</span>
+          {' · '}{formatDate(home.archive.archivedAt?.slice(0, 10))}
+          {home.archive.archivedByName && ` · ${home.archive.archivedByName}`}
+          {home.archive.reason && ` · ${home.archive.reason}`}
+        </div>
+      )}
 
       {/* 사유 배너 */}
       {showBanner && reasons.length > 0 && (

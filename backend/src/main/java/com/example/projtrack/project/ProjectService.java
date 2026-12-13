@@ -53,6 +53,8 @@ public class ProjectService {
     private final GovGrantRepository grantRepo;
     private final ObligationRepository obligationRepo;
     private final com.example.projtrack.evidence.EvidenceService evidenceService;
+    private final com.example.projtrack.auth.repository.DeptRepository deptRepo;
+    private final com.example.projtrack.auth.repository.AppUserRepository userRepo;
 
     // -------------------------------------------------------------------------
     // 사업 등록
@@ -111,7 +113,13 @@ public class ProjectService {
      * </ul>
      */
     public List<ProjectSummaryData> listProjectSummaries() {
-        List<Project> projects = projectRepo.findAll();
+        return listProjectSummaries(false);
+    }
+
+    /** @param includeArchived 보관(종료) 사업도 포함 (대시보드 "보관 포함", slice-admin.md A-2) */
+    public List<ProjectSummaryData> listProjectSummaries(boolean includeArchived) {
+        List<Project> projects = projectRepo.findAll().stream()
+            .filter(p -> includeArchived || !p.isArchived()).toList();
         Map<Long, ProjectScope> scopes = accessChecker.scopeOf(projects);
         LocalDate today = LocalDate.now(clock);
         return projects.stream()
@@ -174,7 +182,12 @@ public class ProjectService {
         List<Task> allTasks = taskRepo.findByProjectProjectIdOrderBySortOrderAsc(projectId);
         int progress = computeProjectProgress(allTasks);
 
-        return new ProjectHomeData(project, recentEvents, openIssueCount, nextMilestone, statusSignal, progress);
+        HomeMeta meta = new HomeMeta(accessChecker.canManage(projectId), accessChecker.canUnarchive(projectId),
+            project.getOwnerDeptCode() == null ? null
+                : deptRepo.findById(project.getOwnerDeptCode()).map(com.example.projtrack.auth.domain.Dept::getDeptName).orElse(null),
+            project.getArchivedBy() == null ? null
+                : userRepo.findById(project.getArchivedBy()).map(com.example.projtrack.auth.domain.AppUser::getDisplayName).orElse(null));
+        return new ProjectHomeData(project, recentEvents, openIssueCount, nextMilestone, statusSignal, progress, meta);
     }
 
     // -------------------------------------------------------------------------
@@ -188,8 +201,18 @@ public class ProjectService {
         long openIssueCount,
         Milestone nextMilestone,
         ProjectStatusCalculator.StatusSignal statusSignal,
-        int progress
-    ) {}
+        int progress,
+        HomeMeta meta
+    ) {
+        public ProjectHomeData(Project project, List<TimelineEvent> recentEvents, long openIssueCount, Milestone nextMilestone,
+                               ProjectStatusCalculator.StatusSignal statusSignal, int progress) {
+            this(project, recentEvents, openIssueCount, nextMilestone, statusSignal, progress,
+                new HomeMeta(false, false, null, null));
+        }
+    }
+
+    /** 사업 홈 화면 버튼·표시용: 관리(정보 수정·보관), 보관 해제(PMO), 주관 부서 이름, 보관한 사람 */
+    public record HomeMeta(boolean canManage, boolean canUnarchive, String ownerDeptName, String archivedByName) {}
 
     /** 포트폴리오 목록 카드용 요약 데이터. masked면 project의 이름·ID와 상태 신호만 응답에 쓴다. */
     public record ProjectSummaryData(
