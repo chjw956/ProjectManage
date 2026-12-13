@@ -29,7 +29,8 @@ const AUDIT_ACTION_LABEL: Record<string, string> = {
   READ: '조회', WRITE: '수정', MANAGE: '관리', DOWNLOAD: '다운로드',
   ACCESS_REQUESTED: '열람 요청', ACCESS_APPROVED: '열람 승인', ACCESS_REJECTED: '열람 거절', ACCESS_REVOKED: '열람 회수',
   ROLE_CHANGED: '역할 변경', EXPORT: '내보내기', EVIDENCE_TYPE_CHANGED: '증빙 유형 변경',
-  SECURITY_CHANGED: '보안등급 변경', AUDIT_VIEWED: '감사 로그 조회',
+  SECURITY_CHANGED: '보안등급 변경', AUDIT_VIEWED: '감사 로그 조회', TEMPLATE_CHANGED: '템플릿 변경',
+  DENIED: '권한 거부', EHR_SYNC_RUN: 'e-HR 수동 실행',
 }
 const dateTime = (s?: string) => (s ? s.replace('T', ' ').slice(0, 16) : '-')
 const isoDay = (d: Date) => d.toLocaleDateString('sv-SE')

@@ -71,23 +71,23 @@ class AuditedAccessTest {
     }
 
     @Test
-    @DisplayName("PMO 관리 → 매번 MANAGE 기록 / 쓰기는 거부")
+    @DisplayName("PMO 관리 → 매번 MANAGE 기록 / 쓰기는 거부되고 DENIED 1건 (logging-review L-3)")
     void pmoManageAuditedEveryTime() {
         loginAs(pmo);
         checker.checkManage(normal.getProjectId());
         checker.checkManage(normal.getProjectId());
         assertThatThrownBy(() -> checker.checkWrite(normal.getProjectId())).isInstanceOf(AccessDeniedException.class);
 
-        assertThat(audits(normal)).extracting(AuditLog::getAction).containsExactly("MANAGE", "MANAGE");
+        assertThat(audits(normal)).extracting(AuditLog::getAction).containsExactlyInAnyOrder("MANAGE", "MANAGE", "DENIED");
     }
 
     @Test
-    @DisplayName("PMO는 기밀 사업 조회·관리 불가 (열람 권한 없음)")
+    @DisplayName("PMO는 기밀 사업 조회·관리 불가 (열람 권한 없음) → 접근 기록은 없고 거부 시도 DENIED 1건")
     void pmoSecretDenied() {
         loginAs(pmo);
         assertThatThrownBy(() -> checker.checkRead(secret.getProjectId())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> checker.checkManage(secret.getProjectId())).isInstanceOf(AccessDeniedException.class);
-        assertThat(audits(secret)).isEmpty();
+        assertThat(audits(secret)).extracting(AuditLog::getAction).containsExactly("DENIED");
     }
 
     @Test

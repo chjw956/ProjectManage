@@ -21,6 +21,8 @@ Base URL: `/api/v1`
 - PMO의 비참여 사업 조회·관리, 열람 권한 조회는 감사 로그에 남는다 (조회는 같은 사업 10분에 1건).
 - 사업이 없으면 `404`, 사업은 있는데 권한이 없으면 `403` (ProblemDetail).
 - local 프로필에서만 `X-Dev-User: {username}` 헤더로 사용자를 바꿀 수 있다. 다른 프로필에서는 무시된다.
+- 모든 응답에 **`X-Request-Id`** 헤더가 붙는다. 요청에 `X-Request-Id`(영문·숫자·`-` 8~64자)를 보내면 그 값을 이어 쓴다. 서버 로그의 요청 ID와 같으므로 오류 문의 때 이 값을 알려 준다 (logging-review.md L-A).
+- 권한 거부(`403`)는 감사 로그 `DENIED`로 남는다(같은 계정·사업 10분 1건, 보관 사업의 읽기 전용 거부는 제외). 경로 변수·파라미터 형식 오류는 `400`.
 
 ---
 
@@ -1205,7 +1207,7 @@ SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보�
 |------|------|
 | `from`, `to` | **필수** (ISO date, 포함). `to < from`이거나 1년 넘으면 `400` |
 | `actor` | 행위자 계정·이름 부분 일치 |
-| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`, `ACCESS_*`, `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED` |
+| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`, `ACCESS_*`, `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN` |
 | `projectId` | 사업 ID |
 | `page`, `size` | 0부터, 기본 50, 최대 200 |
 
@@ -1217,6 +1219,8 @@ SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보�
 ```
 
 - 사업은 **ID·이름만** (사업 내용 비열람 원칙). `detail`은 JSON 문자열.
+- `DENIED`: 권한 거부 시도. `detail.required` = `PROJECT`(사업 권한) / `PMO` / `SYS_ADMIN` / `PM_OR_PMO` / `ACTIVE_USER`(미등록·휴직·퇴사 계정, `actorUserId` 없을 수 있음). `EHR_SYNC_RUN`: 관리자가 직접 돌린 e-HR 동기화 (`dryRun`·`runId`·`status`).
+- 감사 로그는 **추가만** 된다. DB 트리거가 `UPDATE`·`DELETE`를 거부한다(V17).
 - 이 조회 자체도 감사 로그 `AUDIT_VIEWED`(조건 포함)로 남는다. 같은 사람 10분에 1건.
 
 ---

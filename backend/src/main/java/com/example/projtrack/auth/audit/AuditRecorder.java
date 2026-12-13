@@ -46,6 +46,25 @@ public class AuditRecorder {
         save(now, user.userId(), user.username(), action, projectId, basis.name(), currentRequest(), null);
     }
 
+    /**
+     * 권한 거부 시도 (logging-review.md L-3). 같은 계정·사업(사업 없으면 같은 계정·기능)은 10분에 1건.
+     * 등록되지 않은 계정도 계정 이름으로 남긴다 (actorUserId null).
+     *
+     * @param required 필요했던 권한 (예: "READ", "PMO", "SYS_ADMIN", "ACTIVE_USER")
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void denied(Long actorUserId, String actorUsername, Long projectId, String required) {
+        if (actorUsername == null) return;
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime since = now.minusMinutes(READ_DEDUP_MINUTES);
+        boolean recent = projectId == null
+            ? repo.existsByActorUsernameAndProjectIdIsNullAndActionAndOccurredAtAfter(actorUsername, "DENIED", since)
+            : repo.existsByActorUsernameAndProjectIdAndActionAndOccurredAtAfter(actorUsername, projectId, "DENIED", since);
+        if (recent) return;
+        save(now, actorUserId, actorUsername, "DENIED", projectId, null, currentRequest(),
+            java.util.Map.of("required", required));
+    }
+
     /** 권한 요청·승인·역할 변경 등 사건 기록 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void event(Long actorUserId, String actorUsername, String action, Long projectId, Object detail) {

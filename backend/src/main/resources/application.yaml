@@ -81,3 +81,18 @@ ehr:
     status:                   # retire_flag. 휴직(LEAVE)은 구분할 값이 없어 나중에 처리 (E-9)
       "N": ACTIVE
       "Y": RETIRED
+
+# 애플리케이션 로그 (docs/plans/logging-review.md L-A·L-C, 결정 L-2·L-4·L-8)
+# - 모든 줄에 요청 ID·사용자 계정 (RequestLogFilter·UserMdcFilter의 MDC)
+# - LOG_FILE을 주면 콘솔 + 파일(일별·크기별 회전, gzip). 비우면 콘솔만 (local·테스트)
+# - 보관 기간 기본 90일. 정보보안 규정이 확정되면 LOG_MAX_HISTORY로 맞춘다
+logging:
+  pattern:
+    level: "%5p [%X{reqId:-}] [%X{user:-}]"
+  file:
+    name: ${LOG_FILE:}
+  logback:
+    rollingpolicy:
+      max-history: ${LOG_MAX_HISTORY:90}
+      max-file-size: ${LOG_MAX_FILE_SIZE:100MB}
+      total-size-cap: ${LOG_TOTAL_SIZE_CAP:10GB}
