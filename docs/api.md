@@ -6,6 +6,27 @@ Base URL: `/api/v1`
 
 ## 프로젝트 (Project)
 
+### 로그인 (Auth)
+
+설계: `docs/plans/pilot-auth-deploy.md` §A (결정 PD-1~PD-5). Base `/api/auth`. **local 프로필은 쓰지 않는다**(`X-Dev-User`).
+
+| API | 내용 |
+|------|------|
+| `GET /api/auth/config` | `{ mode }` — `dev`(local, 로그인 화면 없음) / `form`(아이디·비밀번호) / `none`(로그인 미설정) |
+| `POST /api/auth/login` `{ username, password }` | **`204`** + 세션 쿠키. AD(LDAPS)로 비밀번호를 확인하고 동기화된 재직 사용자와 잇는다. `DOMAIN\계정`·`계정@도메인`도 받는다 |
+| `POST /api/auth/logout` | **`204`**, 세션 폐기 |
+
+| 응답 | 경우 |
+|------|------|
+| `401` `아이디 또는 비밀번호가 맞지 않습니다.` | 비밀번호 틀림, AD 계정 잠김·만료, **같은 계정 10분 5회 실패 뒤 15분** (모두 같은 문구) |
+| `403` `사용 권한이 없는 계정입니다.` | AD는 맞지만 플랫폼에 없거나 재직 중이 아님 (감사 로그 `DENIED`) |
+| `503` | AD에 연결할 수 없음, 로그인 미설정(`auth.mode=none`) |
+
+- **세션**: 유휴 60분, 쿠키 `HttpOnly`·`SameSite=Lax`(운영 `Secure`). 로그인할 때 세션을 새로 만든다.
+- **CSRF**: 세션 쿠키를 쓰므로 `POST·PUT·PATCH·DELETE`에 `X-XSRF-TOKEN` 헤더(= `XSRF-TOKEN` 쿠키 값)가 필요하다. 없으면 `403`. 쿠키는 아무 응답에서나 받는다(화면은 axios가 자동으로 붙인다). 예외: OnlyOffice 콜백, 연동 API(토큰·무상태).
+- 로그인이 필요한 API에 세션이 없으면 `401`(본문만, 브라우저 로그인 창을 띄우는 `WWW-Authenticate` 없음).
+- 감사 로그: `LOGIN`, `LOGIN_FAILED`(`detail.reason` = `BAD_CREDENTIALS`·`ACCOUNT_LOCKED`·`ACCOUNT_DISABLED`·`PASSWORD_EXPIRED`·`LOCKED`(플랫폼 잠금), 계정 이름·IP만), `LOGOUT`. 비밀번호는 어디에도 남기지 않는다.
+
 ### 공통: 인증·권한
 
 - 모든 API는 로그인 사용자 기준으로 **사업 단위 권한**을 검사한다 (설계: `docs/plans/slice-auth-ehr.md` §2).
@@ -1224,7 +1245,7 @@ SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보�
 |------|------|
 | `from`, `to` | **필수** (ISO date, 포함). `to < from`이거나 1년 넘으면 `400` |
 | `actor` | 행위자 계정·이름 부분 일치 |
-| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`(비참여자·기밀 사업 파일 내려받기), `ACCESS_*`(`ACCESS_EXPIRED` = 열람 권한 만료, 행위자 `system`), `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN`, `NOTIFY_RETRY` |
+| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`(비참여자·기밀 사업 파일 내려받기), `ACCESS_*`(`ACCESS_EXPIRED` = 열람 권한 만료, 행위자 `system`), `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN`, `NOTIFY_RETRY`, `LOGIN`, `LOGIN_FAILED`, `LOGOUT` |
 | `projectId` | 사업 ID |
 | `page`, `size` | 0부터, 기본 50, 최대 200 |
 
@@ -1289,7 +1310,7 @@ SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보�
 
 | 호출자 | 경로 | 검사 |
 |------|------|------|
-| 브라우저 | `GET /api/files/stream?key=` | 키가 속한 사업 조회 권한 (`403`). 자격 증명이 없으면 `401` + `WWW-Authenticate` (Bearer 토큰이 있는 문서 서버 요청만 인증 없이 통과) |
+| 브라우저 | `GET /api/files/stream?key=` | 키가 속한 사업 조회 권한 (`403`). 로그인 세션이 없으면 `401` (Bearer 토큰이 있는 문서 서버 요청만 인증 없이 통과) |
 | 브라우저 | `GET /api/v1/onlyoffice/config?key=&mode=view\|edit` | `view` → 조회 권한, `edit` → 쓰기 권한. 응답에 설정 전체를 서명한 `token`(JWT) 포함 |
 | OnlyOffice 서버 | `GET /api/files/stream?key=` | `Authorization: Bearer <JWT>` 서명 검증 (키 조회보다 먼저 → 실패는 항상 `403`). 서명된 `url`이 있어야 하고 그 URL의 `key` 파라미터가 요청 키와 **정확히** 같아야 한다. 브라우저용 설정 토큰은 쓸 수 없다 |
 | OnlyOffice 서버 | `POST /api/v1/onlyoffice/callback?key=` | 본문 `token` 또는 `Authorization` JWT 서명 검증. 서명된 값만 사용, `key` 일치. 다운로드 URL 호스트는 `onlyoffice.allowed-download-hosts`에 있어야 한다 (비어 있으면 `onlyoffice.server-url`의 호스트만). 실패 시 `{"error": 1}` |

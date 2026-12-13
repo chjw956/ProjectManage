@@ -111,11 +111,11 @@ class OnlyOfficeAccessTest {
     }
 
     @Test
-    @DisplayName("stream: 로그인도 토큰도 없음 → 401 + 로그인 요청(WWW-Authenticate), 브라우저가 자격 증명을 다시 보낼 수 있게")
+    @DisplayName("stream: 로그인도 토큰도 없음 → 401 (로그인 화면은 프론트가 띄운다, 브라우저 기본 로그인 창 없음)")
     void streamAnonymous() throws Exception {
         mockMvc.perform(get("/api/files/stream").param("key", key))
             .andExpect(status().isUnauthorized())
-            .andExpect(header().exists("WWW-Authenticate"));
+            .andExpect(header().doesNotExist("WWW-Authenticate"));
     }
 
     // ----------------------------------------------------------------- 문서 서버 다운로드

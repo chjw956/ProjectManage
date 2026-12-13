@@ -85,6 +85,8 @@ export const usersFixture: UserSummary[] = [
 export const collabHandlers = [
   http.get('/api/v1/me', () => HttpResponse.json(meFixture)),
   http.get('/api/v1/notifications', () => HttpResponse.json(notificationsFixture)),
+  // 로그인 방식: 기본은 개발 모드(로그아웃 버튼 없음). 로그인 화면 테스트에서 server.use로 form을 준다
+  http.get('/api/auth/config', () => HttpResponse.json({ mode: 'dev' })),
   http.get('/api/v1/me/notification-settings', () => HttpResponse.json(notificationSettingsFixture)),
   http.put('/api/v1/me/notification-settings', async ({ request }) => {
     const body = (await request.json()) as { items: { type: string; channel: string; enabled: boolean }[] }

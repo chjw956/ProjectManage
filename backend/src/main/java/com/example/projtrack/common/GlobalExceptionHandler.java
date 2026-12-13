@@ -59,6 +59,12 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
+    @ExceptionHandler(com.example.projtrack.auth.login.LoginException.class)
+    ProblemDetail handleLogin(com.example.projtrack.auth.login.LoginException ex) {
+        // 기록은 LoginService가 남긴다 (감사 로그·WARN)
+        return ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail handleGeneral(Exception ex, HttpServletRequest request) {
         // 스프링이 만든 요청 오류(파라미터 형식·누락, 본문 읽기 실패, 지원하지 않는 메서드 등)는 그 상태 그대로 돌려주고

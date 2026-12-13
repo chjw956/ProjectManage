@@ -10,6 +10,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     Optional<AppUser> findByUsername(String username);
 
+    Optional<AppUser> findByUsernameIgnoreCase(String username);
+
     Optional<AppUser> findByEmpNo(String empNo);
 
     List<AppUser> findByDeptCodeAndDeptHeadTrueAndEmploymentStatus(String deptCode, String employmentStatus);

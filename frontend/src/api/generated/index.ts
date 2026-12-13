@@ -3,6 +3,7 @@ export * from './admin/admin';
 export * from './admin-console/admin-console';
 export * from './admin-e-hr/admin-e-hr';
 export * from './admin-users/admin-users';
+export * from './auth/auth';
 export * from './board/board';
 export * from './briefing/briefing';
 export * from './budget/budget';

@@ -18,6 +18,8 @@ import { GovPage } from '@/pages/Gov'
 import { ObligationsPage } from '@/pages/Obligations'
 import { AdminPage } from '@/pages/Admin'
 import { BriefingPage } from '@/pages/Briefing'
+import { LoginPage } from '@/pages/Login'
+import { LogoutButton } from '@/features/auth/LogoutButton'
 import { useGetHome } from '@/api/generated/project/project'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/api/generated/me/me'
@@ -284,6 +286,7 @@ function Sidebar() {
             </p>
           </div>
         </div>
+        <LogoutButton />
       </div>
     </aside>
   )
@@ -306,6 +309,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
+          <Route path="/login" element={<LoginPage />} />
           <Route
             path="/dashboard"
             element={

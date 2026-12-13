@@ -85,6 +85,12 @@ com.example.projtrack
 - 알림 메시지에 예산 금액을 넣지 않는다. 기밀 사업은 바깥 채널에서 사업명·메시지가 자동으로 빠진다.
 - 채널 모드: `notify.channels.mail|messenger.mode` = `off`(운영 기본) / `log`(local 기본, 가짜 발송). 6c에서 실제 채널을 `NotificationChannels`에 더한다.
 
+## 로그인 (docs/plans/pilot-auth-deploy.md)
+
+- `auth.mode` = `none`(기본, 로그인 503) / `ldap`(사내 AD, `ldaps://`만) / `fake`(개발·테스트, prod 프로필에서 시작 거부). local 프로필은 `X-Dev-User`라 로그인을 쓰지 않는다.
+- 세션 쿠키 + CSRF(`XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). MockMvc로 쓰기 요청을 보내는 테스트는 `.with(csrf())`를 붙인다.
+- 로그인 흐름 테스트는 `auth.mode=fake` + `auth.fake-users.계정=비밀번호` (`LoginApiTest`). 실제 AD 연결은 개발 서버에서 수동 확인.
+
 ## 명령어
 
 - 실행: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (`backend/`에서 실행. `mvnw`는 루트에 없다)

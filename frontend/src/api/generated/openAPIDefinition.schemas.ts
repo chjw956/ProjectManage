@@ -933,6 +933,19 @@ export interface IntegrationApprovalRequest {
   paymentId?: number;
 }
 
+export interface LoginRequest {
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  username: string;
+  /**
+     * @minLength 0
+     * @maxLength 200
+     */
+  password: string;
+}
+
 export interface ChangeStatusRequest {
   /** @minLength 1 */
   newStatus: string;
@@ -1515,6 +1528,10 @@ export interface IntegrationBudgetRate {
 export interface LinkedBriefing {
   url?: string;
   data?: Briefing;
+}
+
+export interface AuthConfig {
+  mode?: string;
 }
 
 export interface DeleteRequest {
