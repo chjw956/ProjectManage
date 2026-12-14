@@ -77,7 +77,8 @@ class LoggingRecordsTest {
     }
 
     private List<Map<String, Object>> events(Long projectId, String type) {
-        return jdbc.queryForList("SELECT summary, importance, author, source, before_state::text AS b, after_state::text AS a "
+        return jdbc.queryForList("SELECT summary, importance, author, source, before_state::text AS b, after_state::text AS a, "
+            + "after_state->>'path' AS a_path "
             + "FROM timeline_event WHERE project_id = ? AND type = ? ORDER BY event_id", projectId, type);
     }
 
@@ -119,7 +120,8 @@ class LoggingRecordsTest {
         var rows = events(pid, "FOLDER_CHANGED");
         assertThat(rows).extracting(e -> e.get("summary"))
             .containsExactly("NAS 폴더 추가: 계약", "NAS 폴더 변경: 계약서", "NAS 폴더 삭제: 계약서");
-        assertThat((String) rows.get(1).get("a")).contains(b.toString());
+        // JSON 문자열에서 찾으면 Windows 경로의 역슬래시가 이스케이프(\\)돼 맞지 않으므로 값을 꺼내 비교한다
+        assertThat(rows.get(1).get("a_path")).isEqualTo(b.toString());
         assertThat(rows).allSatisfy(e -> assertThat(e.get("importance")).isEqualTo(1));
     }
 
