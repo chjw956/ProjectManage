@@ -4,6 +4,7 @@ import com.example.projtrack.auth.audit.AuditRecorder;
 import com.example.projtrack.auth.domain.AppUser;
 import com.example.projtrack.auth.domain.AppUserRole;
 import com.example.projtrack.auth.dto.AdminUserResponse;
+import com.example.projtrack.auth.dto.AffiliationResponse;
 import com.example.projtrack.auth.policy.AccessPolicy;
 import com.example.projtrack.auth.policy.UserContext;
 import com.example.projtrack.auth.repository.AppUserRepository;
@@ -30,11 +31,14 @@ public class AdminUserService {
     private final AppUserRoleRepository roleRepo;
     private final CurrentUserProvider currentUser;
     private final AuditRecorder auditRecorder;
+    private final AffiliationLookup affiliations;
 
     @Transactional(readOnly = true)
     public List<AdminUserResponse> search(String q) {
         accessChecker.checkAdmin();
-        return userRepo.search(normalize(q)).stream().limit(200).map(this::toResponse).toList();
+        List<AppUser> users = userRepo.search(normalize(q)).stream().limit(200).toList();
+        var affs = affiliations.ofUsers(users.stream().map(AppUser::getUserId).toList());
+        return users.stream().map(u -> toResponse(u, affs.getOrDefault(u.getUserId(), List.of()))).toList();
     }
 
     public AdminUserResponse setRoles(Long userId, List<String> roles, String reason) {
@@ -50,7 +54,7 @@ public class AdminUserService {
         }
         Set<String> before = new TreeSet<>(currentUser.toContext(target).globalRoles());
         if (before.equals(next)) {
-            return toResponse(target);
+            return toResponse(target, affiliations.of(userId));
         }
         for (AppUserRole r : roleRepo.findByUserId(userId)) {
             if (!next.contains(r.getRole())) roleRepo.delete(r);
@@ -62,13 +66,13 @@ public class AdminUserService {
         auditRecorder.event(admin.userId(), admin.username(), "ROLE_CHANGED", null,
             Map.of("userId", userId, "username", target.getUsername(),
                 "before", List.copyOf(before), "after", List.copyOf(next), "reason", reason.strip()));
-        return toResponse(target);
+        return toResponse(target, affiliations.of(userId));
     }
 
-    private AdminUserResponse toResponse(AppUser u) {
+    private AdminUserResponse toResponse(AppUser u, List<AffiliationResponse> affs) {
         var roles = currentUser.toContext(u).globalRoles().stream().sorted().toList();
         return new AdminUserResponse(u.getUserId(), u.getUsername(), u.getDisplayName(), u.getDept(),
-            u.getEmploymentStatus(), roles);
+            u.getEmploymentStatus(), roles, u.getEmail(), affs);
     }
 
     static String normalize(String q) {

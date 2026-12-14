@@ -3,6 +3,7 @@ package com.example.projtrack.auth.ehr;
 import com.example.projtrack.TestcontainersConfiguration;
 import com.example.projtrack.auth.ProjectAccessChecker;
 import com.example.projtrack.auth.domain.AppUser;
+import com.example.projtrack.auth.domain.AppUserAffiliation;
 import com.example.projtrack.auth.domain.AppUserRole;
 import com.example.projtrack.auth.repository.AppUserRepository;
 import com.example.projtrack.auth.repository.AppUserRoleRepository;
@@ -52,6 +53,7 @@ class EhrSyncServiceTest {
     @Autowired EhrSyncAdminService admin;
     @Autowired FakeEhrClient fake;
     @Autowired AppUserRepository userRepo;
+    @Autowired com.example.projtrack.auth.repository.AppUserAffiliationRepository affiliationRepo;
     @Autowired AppUserRoleRepository roleRepo;
     @Autowired ProjectRepository projectRepo;
     @Autowired ProjectMemberRepository memberRepo;
@@ -798,6 +800,151 @@ class EhrSyncServiceTest {
     }
 
     // =========================================================================
+    // 이메일 = 한 사람, 본사·자회사 겸직 (V21, 결정 E-14)
+    // =========================================================================
+
+    @Test
+    @DisplayName("같은 이메일 2행(본사·자회사) → 사용자 1명 + 소속 2개, 대표는 본사")
+    void dualAffiliationCreatesOneUser() {
+        fake.put(hq("G1", "D100", false, ACTIVE));
+        fake.put(sub("G1", "S100", false, ACTIVE));
+
+        var r = sync.sync();
+
+        assertThat(r.createdCount()).isEqualTo(1);
+        assertThat(r.message()).contains("겸직(같은 이메일) 1명");
+        AppUser u = userRepo.findByEmpNo(no("G1")).orElseThrow();
+        assertThat(u.getUsername()).isEqualTo(login("G1"));
+        assertThat(u.getDeptCode()).isEqualTo("D100");
+        assertThat(u.getEmail()).isEqualTo(mail("G1"));
+        assertThat(affiliationRepo.findByUserIdOrderByEmpNo(u.getUserId()))
+            .extracting(AppUserAffiliation::getEmpNo, AppUserAffiliation::getCompany, AppUserAffiliation::getDeptCode)
+            .containsExactlyInAnyOrder(
+                org.assertj.core.groups.Tuple.tuple(no("G1"), "HQ", "D100"),
+                org.assertj.core.groups.Tuple.tuple(subNo("G1"), "SUB", "S100"));
+
+        assertThat(sync.sync().updatedCount()).isZero();   // 멱등
+    }
+
+    @Test
+    @DisplayName("같은 사람의 소속끼리 로그인 계정이 같아도 중복으로 건너뛰지 않음")
+    void sameLoginWithinPersonIsNotDuplicate() {
+        fake.put(hq("G2", "D100", false, ACTIVE));
+        EhrEmployee s = sub("G2", "S100", false, ACTIVE);
+        fake.put(new EhrEmployee(s.empNo(), login("G2"), s.name(), s.email(), s.deptCode(), s.deptName(),
+            s.rankName(), s.positionCode(), s.deptHead(), s.status()));
+
+        var r = sync.sync();
+
+        assertThat(r.createdCount()).isEqualTo(1);
+        assertThat(r.message()).doesNotContain("로그인 계정 중복");
+    }
+
+    @Test
+    @DisplayName("본사 소속만 퇴직, 자회사 재직 → 회수 없음, 대표 소속은 자회사로, PM에게 소속 변경 알림")
+    void hqRetiredSubActiveKeepsAccess() {
+        AppUser u = dualUser("G3");
+        AppUser pm = syncedUser("G3PM", "D900", false);
+        Project p = project("D100");
+        member(p, u, "MEMBER");
+        member(p, pm, "PM");
+        fake.update(no("G3"), e -> withStatus(e, RETIRED));
+
+        var r = sync.sync();
+
+        assertThat(r.revokedCount()).isZero();
+        AppUser after = userRepo.findById(u.getUserId()).orElseThrow();
+        assertThat(after.getEmploymentStatus()).isEqualTo("ACTIVE");
+        assertThat(after.getEmpNo()).isEqualTo(subNo("G3"));
+        assertThat(after.getDeptCode()).isEqualTo("S100");
+        assertThat(memberRepo.findActiveByUserId(u.getUserId(), today)).hasSize(1);
+        assertThat(notifications(p)).singleElement().satisfies(n -> {
+            assertThat(n.get("type")).isEqualTo("MEMBER_DEPT_CHANGED");
+            assertThat((String) n.get("message")).contains("본사 부서-D100 · 자회사 부서-S100 → 부서-S100");
+        });
+    }
+
+    @Test
+    @DisplayName("두 소속 모두 퇴직 → 회수")
+    void bothRetiredRevokes() {
+        AppUser u = dualUser("G4");
+        Project p = project("D100");
+        member(p, u, "MEMBER");
+        fake.update(no("G4"), e -> withStatus(e, RETIRED));
+        fake.update(subNo("G4"), e -> withStatus(e, RETIRED));
+
+        var r = sync.sync();
+
+        assertThat(r.revokedCount()).isEqualTo(1);
+        assertThat(userRepo.findById(u.getUserId()).orElseThrow().getEmploymentStatus()).isEqualTo("RETIRED");
+        assertThat(memberRepo.findActiveByUserId(u.getUserId(), today)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("자회사 소속의 팀장 → 그 부서 주관 사업을 소관 팀장으로 조회, PM 공백 알림도 받음")
+    void subsidiaryDeptHeadScope() {
+        String subDept = "SH" + tag;
+        fake.put(hq("G5", "D100", false, ACTIVE));
+        fake.put(sub("G5", subDept, true, ACTIVE));
+        sync.sync();
+        clearRuns();
+        AppUser head = userRepo.findByEmpNo(no("G5")).orElseThrow();
+        assertThat(head.isDeptHead()).isFalse();   // 대표(본사) 소속은 팀장이 아님
+
+        Project p = project(subDept);
+        AuthFixture.loginAs(head);
+        assertThatCode(() -> checker.checkRead(p.getProjectId())).doesNotThrowAnyException();
+        AuthFixture.logout();
+
+        AppUser pm = syncedUser("G5PM", "D300", false);
+        member(p, pm, "PM");
+        fake.update(no("G5PM"), e -> withStatus(e, RETIRED));
+        sync.sync();
+
+        assertThat(notifications(p)).singleElement().satisfies(n -> {
+            assertThat(n.get("type")).isEqualTo("PM_REVOKED");
+            assertThat(((Number) n.get("recipient_id")).longValue()).isEqualTo(head.getUserId());
+        });
+    }
+
+    @Test
+    @DisplayName("소속 정보가 없던 기존 계정(V21 이전) → 소속만 채우고 부서 이동 알림은 없음")
+    void legacyUserGetsAffiliationWithoutDeptNotice() {
+        AppUser u = syncedUser("G6", "D100", false);
+        jdbc.update("DELETE FROM app_user_affiliation WHERE user_id = ?", u.getUserId());
+        AppUser pm = syncedUser("G6PM", "D900", false);
+        Project p = project("D100");
+        member(p, u, "MEMBER");
+        member(p, pm, "PM");
+
+        sync.sync();
+
+        assertThat(affiliationRepo.findByUserIdOrderByEmpNo(u.getUserId())).hasSize(1);
+        assertThat(changeTypes(u)).doesNotContain("DEPT_CHANGED", "STATUS_CHANGED", "POSITION_CHANGED");
+        assertThat(notifications(p)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("겸직 변경도 dry-run 예정 건수 = 실제 반영 건수")
+    void dryRunMatchesForDualAffiliation() {
+        dualUser("G7");
+        AppUser single = syncedUser("G8", "D100", false);
+        fake.update(no("G7"), e -> withStatus(e, RETIRED));          // 본사만 퇴직 → 갱신·부서 이동, 회수 없음
+        fake.put(sub("G8", "S200", false, ACTIVE));                   // 자회사 겸직 추가 → 갱신·부서 이동
+        EhrEmployee hq8 = fake.fetchAllEmployees().stream().filter(e -> e.empNo().equals(no("G8"))).findFirst().orElseThrow();
+        assertThat(hq8.email()).isEqualTo(single.getEmail());
+
+        var dry = sync.sync(true);
+        clearRuns();
+        var real = sync.sync();
+
+        assertThat(dry.createdCount()).isEqualTo(real.createdCount());
+        assertThat(dry.updatedCount()).isEqualTo(real.updatedCount()).isEqualTo(2);
+        assertThat(dry.revokedCount()).isEqualTo(real.revokedCount()).isZero();
+        assertThat(dry.deptChangedCount()).isEqualTo(real.deptChangedCount()).isEqualTo(2);
+    }
+
+    // =========================================================================
     // 헬퍼
     // =========================================================================
 
@@ -812,6 +959,32 @@ class EhrSyncServiceTest {
     private String no(String key) { return "T" + tag + key; }
 
     private String login(String key) { return "u" + tag + key.toLowerCase(); }
+
+    private String subNo(String key) { return "PA" + tag + key; }
+
+    private String mail(String key) { return login(key) + "@example.internal"; }
+
+    /** 본사 행 (사번 T…, 회사 구분 HQ) */
+    private EhrEmployee hq(String key, String dept, boolean head, EmploymentStatus status) {
+        return new EhrEmployee(no(key), login(key), "겸직" + key, mail(key), dept, "부서-" + dept, "선임",
+            head ? "TEAM_LEAD" : null, head, status);
+    }
+
+    /** 같은 사람의 자회사 행 (사번 PA…, 같은 이메일, 로그인 계정은 사번) */
+    private EhrEmployee sub(String key, String dept, boolean head, EmploymentStatus status) {
+        return new EhrEmployee(subNo(key), subNo(key), "겸직" + key, mail(key), dept, "부서-" + dept, "책임",
+            head ? "TEAM_LEAD" : null, head, status);
+    }
+
+    /** 본사 D100 + 자회사 S100 겸직 사용자를 만들고 한 번 동기화한다 */
+    private AppUser dualUser(String key) {
+        fake.put(hq(key, "D100", false, ACTIVE));
+        fake.put(sub(key, "S100", false, ACTIVE));
+        sync.sync();
+        clearRuns();
+        return userRepo.findByEmpNo(no(key)).orElseThrow();
+    }
+
 
     private EhrEmployee emp(String key, String name, String dept, boolean head, EmploymentStatus status) {
         return new EhrEmployee(no(key), login(key), name, login(key) + "@example.internal", dept,

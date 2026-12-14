@@ -911,7 +911,9 @@ Base URL: `/api/v1`
   "deptName": "디지털혁신팀",
   "deptHead": true,
   "employmentStatus": "ACTIVE",
-  "roles": []
+  "roles": [],
+  "email": "choisj@example.internal",
+  "affiliations": [ { "company": "HQ", "deptName": "디지털혁신팀", "rankName": "책임" } ]
 }
 ```
 
@@ -919,6 +921,9 @@ Base URL: `/api/v1`
 |------|------|------|
 | `employmentStatus` | `ACTIVE` \| `LEAVE` \| `RETIRED` | e-HR 동기화 값 |
 | `roles` | string[] | 전역 역할 (`SYS_ADMIN`, `PMO`, `FINANCE`) |
+| `deptName` | string | 대표 소속 부서 (재직 → 본사 우선) |
+| `deptHead` | boolean | 재직 중인 소속 중 하나라도 팀장이면 `true` |
+| `affiliations` | array | 재직 중인 소속 (모두 재직이 아니면 전체), 본사 먼저. `company`: `HQ` 본사 / `SUB` 자회사. 본사·자회사 겸직이면 2개 (결정 E-14). 소속 정보가 없는 계정은 빈 배열 → `deptName`을 쓴다. 참여자 목록·사용자 검색·관리자 사용자 목록에도 같은 형식으로 있다 |
 
 **`403`**: app_user에 없는 계정
 
@@ -1047,7 +1052,8 @@ Base URL: `/api/v1`
 사용자 검색 (참여자 추가용). **활성 PM이거나 PMO인 사람만** (그 외 403). 재직자만, 최대 20건, 최소 항목만.
 
 ```json
-[ { "userId": 5, "username": "jungha", "displayName": "정하늘", "deptName": "품질팀", "rankName": "선임" } ]
+[ { "userId": 5, "username": "jungha", "displayName": "정하늘", "deptName": "품질팀", "rankName": "선임",
+    "affiliations": [ { "company": "HQ", "deptName": "품질팀", "rankName": "선임" } ] } ]
 ```
 
 ---
@@ -1080,7 +1086,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 `SYS_ADMIN`만 (그 외 `403`). 화면은 관리자 콘솔(`/admin`) "사용자·역할" 탭.
 
 ### GET /api/v1/admin/users?q=
-이름·계정·부서 검색 (최대 200건). `{ userId, username, displayName, deptName, employmentStatus, roles }`
+이름·계정·이메일·부서 검색 (최대 200건). `{ userId, username, displayName, deptName, employmentStatus, roles, email, affiliations }`
 
 ### PUT /api/v1/admin/users/{userId}/roles
 `{ "roles": ["PMO"], "reason": "필수" }` — 전역 역할을 이 목록으로 바꾼다. 허용: `SYS_ADMIN`, `PMO`, `FINANCE`.

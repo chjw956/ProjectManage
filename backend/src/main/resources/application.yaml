@@ -67,6 +67,8 @@ ehr:
     connect-timeout-ms: 5000
     query-timeout-sec: 60
     # 별칭이 계약이다 (JdbcEhrClient). 비밀번호 해시·연락처·생년월일·성별은 가져오지 않는다
+    # 사람 = 이메일 (V21, 결정 E-14): 같은 이메일의 행(본사 A·자회사 PA 사번 겸직)은 한 사람으로 묶는다.
+    # 이메일이 없는 사람은 플랫폼 대상이 아니라 가져오지 않고, 시스템·테스트 계정(API계정·관리자·Guest)은 뺀다
     employee-query: |
       SELECT u.emp_no, u.login_id, u.user_name AS name, u.email,
              u.dept_cd AS dept_code, d.dept_name,
@@ -76,6 +78,9 @@ ehr:
         FROM sys_user u
         LEFT JOIN sys_dept d ON d.dept_cd = u.dept_cd
         LEFT JOIN sys_code_mst s ON s.code_grp_cd = 'SPOT_CD' AND s.code = u.spot_cd
+       WHERE u.email IS NOT NULL AND TRIM(u.email) <> ''
+         AND u.emp_no NOT IN ('api', 'admin22', 'guest')
+         AND LOWER(TRIM(u.email)) NOT IN ('rrr@gmail.com')
     dept-query: |
       SELECT dept_cd AS dept_code, dept_name, NULLIF(up_dept_cd, '') AS parent_dept_code,
              CASE WHEN use_flag = 'Y' THEN 1 ELSE 0 END AS active
@@ -84,6 +89,7 @@ ehr:
     status:                   # retire_flag. 휴직(LEAVE)은 구분할 값이 없어 나중에 처리 (E-9)
       "N": ACTIVE
       "Y": RETIRED
+    subsidiary-emp-no-prefixes: [PA]   # 자회사 사번 접두어 → 소속 '자회사', 그 외 '본사' (V21)
 
 # 애플리케이션 로그 (docs/plans/logging-review.md L-A·L-C, 결정 L-2·L-4·L-8)
 # - 모든 줄에 요청 ID·사용자 계정 (RequestLogFilter·UserMdcFilter의 MDC)

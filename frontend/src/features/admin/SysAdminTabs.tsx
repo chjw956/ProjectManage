@@ -17,6 +17,7 @@ import {
   FormError, Modal, ServerError, inputClass, primaryButtonClass, secondaryButtonClass,
 } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
+import { affiliationText } from '../../lib/affiliation'
 
 const ROLE_OPTIONS = [
   { value: 'PMO', label: 'PMO (사업 총괄 관리자)' },
@@ -121,7 +122,7 @@ export function UsersTab() {
                 <tr key={u.userId} className="border-t border-slate-100">
                   <td className="px-3 py-2">{u.displayName}</td>
                   <td><code className="text-xs">{u.username}</code></td>
-                  <td>{u.deptName}</td>
+                  <td>{affiliationText(u.affiliations, u.deptName)}</td>
                   <td>{EMPLOYMENT_LABEL[u.employmentStatus ?? ''] ?? u.employmentStatus}</td>
                   <td className="space-x-1">
                     {(u.roles ?? []).map((r) => (

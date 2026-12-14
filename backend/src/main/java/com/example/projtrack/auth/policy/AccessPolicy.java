@@ -49,9 +49,8 @@ public final class AccessPolicy {
         if (!project.activeRoles().isEmpty()) {
             return new Decision(ProjectScope.FULL, AccessBasis.MEMBER);
         }
-        boolean deptHeadOfOwner = user.deptHead()
-            && project.ownerDeptCode() != null
-            && project.ownerDeptCode().equals(user.deptCode());
+        // 겸직이면 재직 중인 소속 중 하나라도 주관 부서 팀장이면 소관 팀장이다 (V21)
+        boolean deptHeadOfOwner = user.headOf(project.ownerDeptCode());
         boolean pmo = user.hasRole(PMO);
 
         if (project.secret()) {

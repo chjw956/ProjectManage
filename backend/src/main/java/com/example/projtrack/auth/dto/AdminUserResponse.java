@@ -9,5 +9,7 @@ public record AdminUserResponse(
     String displayName,
     String deptName,
     String employmentStatus,
-    List<String> roles
+    List<String> roles,
+    String email,
+    List<AffiliationResponse> affiliations
 ) {}

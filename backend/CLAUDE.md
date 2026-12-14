@@ -112,5 +112,6 @@ com.example.projtrack
   - 스케줄은 `ehr.sync.enabled`·`ehr.sync.cron`(기본 02:00), 스테이징 보관은 `ehr.staging.keep-runs`(기본 7회차), 안전장치·검증 한도는 `ehr.sync.abort-if-*`
   - 실제 DB를 붙이거나 설정을 바꾼 뒤에는 먼저 `POST /api/v1/admin/ehr-sync?dryRun=true`(SYS_ADMIN)로 예정 건수를 확인한다
   - 동기화는 전역 역할(`app_user_role`)을 바꾸지 않는다
+  - 사람 = 이메일 (결정 E-14, `docs/decisions/E-14-email-identity.md`): 같은 이메일의 행은 `EhrPerson` 하나로 묶고, 사번마다 `app_user_affiliation`(본사 `HQ`·자회사 `SUB`, 접두어 `ehr.mapping.subsidiary-emp-no-prefixes`). 소관 팀장 판정은 `UserContext.headOfDeptCodes`(재직 중인 소속 전체)
 - 프록시·미러 설정이 필요하면 `~/.m2/settings.xml`에 둔다 (레포에 커밋하지 않음)
 - OpenAPI: 실행 후 `http://localhost:8080/v3/api-docs`
