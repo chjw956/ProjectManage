@@ -972,7 +972,7 @@ Base URL: `/api/v1`
 읽지 않은 내 알림을 모두 읽음 처리. **응답 `204`**
 
 ### 메일·메신저 수신 설정 (6b)
-설계: `docs/plans/slice-notify.md` (결정 N-1~N-7). 앱 내 알림은 항상 만든다. 바깥 채널은 켜진 것(`notify.channels.*.mode` ≠ `off`)만 쓰고, 6b의 `log` 모드는 실제로 보내지 않고 로그만 남긴다.
+설계: `docs/plans/slice-notify.md` (결정 N-1~N-7). 앱 내 알림은 항상 만든다. 바깥 채널은 켜진 것(`notify.channels.*.mode` ≠ `off`)만 쓰고, `log` 모드는 실제로 보내지 않고 로그만 남기고, 메일 `smtp` 모드는 사내 SMTP로 보낸다.
 
 | API | 권한 | 내용 |
 |------|------|------|
@@ -987,6 +987,10 @@ Base URL: `/api/v1`
 |------|------|
 | `GET /api/v1/admin/notification-channels` | `[{ channel, mode, pending, failed, sent24h, failed24h, lastError, lastErrorAt }]` (받는 사람·본문 없음) |
 | `POST /api/v1/admin/notification-channels/{channel}/retry-failed` | 실패 건을 다시 대기로 돌리고 바로 보낸다 → `{ requeued }`. 감사 로그 `NOTIFY_RETRY`. 꺼진 채널은 `400` |
+| `POST /api/v1/admin/notification-channels/MAIL/test` `{ to? }` | 테스트 메일 1통을 바로 보낸다 (`to`가 없으면 내 메일) → `{ sent, mode, error }`. SMTP 실패는 `200` + `sent: false`·`error`. 메일 채널이 꺼졌거나 주소가 없거나 형식이 틀렸거나 받는 사람 허용 목록 밖이면 `400`. 감사 로그 `NOTIFY_TEST`(주소 없이 본인 여부·결과) |
+
+- 메일 채널 모드 `notify.channels.mail.mode`: `off` / `log`(가짜) / **`smtp`**(사내 SMTP, `notify.mail.*`). `smtp`인데 서버·보내는 주소가 없으면 서버가 시작하지 않는다.
+- **받는 사람 허용 목록** `notify.mail.allowed-recipients`(주소 또는 `@도메인`): 값이 있으면 그 주소로만 메일 발송 행을 만든다(앱 내 알림은 그대로). local 프로필은 목록 없이 `smtp`를 켤 수 없다.
 
 ---
 
@@ -1251,7 +1255,7 @@ SYS_ADMIN만. `[{ id, scopes, tokenConfigured }]` — 토큰·해시는 내보�
 |------|------|
 | `from`, `to` | **필수** (ISO date, 포함). `to < from`이거나 1년 넘으면 `400` |
 | `actor` | 행위자 계정·이름 부분 일치 |
-| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`(비참여자·기밀 사업 파일 내려받기), `ACCESS_*`(`ACCESS_EXPIRED` = 열람 권한 만료, 행위자 `system`), `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN`, `NOTIFY_RETRY`, `LOGIN`, `LOGIN_FAILED`, `LOGOUT` |
+| `action` | `READ`, `WRITE`, `MANAGE`, `DOWNLOAD`(비참여자·기밀 사업 파일 내려받기), `ACCESS_*`(`ACCESS_EXPIRED` = 열람 권한 만료, 행위자 `system`), `ROLE_CHANGED`, `EXPORT`, `EVIDENCE_TYPE_CHANGED`, `SECURITY_CHANGED`, `AUDIT_VIEWED`, `TEMPLATE_CHANGED`, `DENIED`, `EHR_SYNC_RUN`, `NOTIFY_RETRY`, `NOTIFY_TEST`, `LOGIN`, `LOGIN_FAILED`, `LOGOUT` |
 | `projectId` | 사업 ID |
 | `page`, `size` | 0부터, 기본 50, 최대 200 |
 

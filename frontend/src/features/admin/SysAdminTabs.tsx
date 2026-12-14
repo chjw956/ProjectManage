@@ -6,6 +6,7 @@ import {
   getListNotificationChannelsQueryKey,
   useListNotificationChannels,
   useRetryFailedNotifications,
+  useSendTestMail,
 } from '@/api/generated/notification/notification'
 import { useAuditLogs } from '@/api/generated/admin-console/admin-console'
 import { getRunsQueryKey, useRun, useRuns } from '@/api/generated/admin-e-hr/admin-e-hr'
@@ -341,7 +342,7 @@ export function IntegrationTab() {
 }
 
 const CHANNEL_NAME: Record<string, string> = { MAIL: '메일', MESSENGER: '메신저' }
-const MODE_LABEL: Record<string, string> = { off: '사용 안 함', log: '가짜 발송(로그)' }
+const MODE_LABEL: Record<string, string> = { off: '사용 안 함', log: '가짜 발송(로그)', smtp: '사내 SMTP' }
 
 /** 알림 채널 상태 (slice-notify.md §F). 받는 사람·본문은 보이지 않는다 */
 function NotificationChannelsSection() {
@@ -401,7 +402,45 @@ function NotificationChannelsSection() {
           </tbody>
         </table>
       )}
+      {data?.some((c) => c.channel === 'MAIL' && c.mode !== 'off') && <TestMailForm />}
     </section>
+  )
+}
+
+/** 메일 설정 확인용 테스트 메일 (slice-notify.md §K). 비우면 내 메일로 보낸다 */
+function TestMailForm() {
+  const [to, setTo] = useState('')
+  const test = useSendTestMail()
+  const result = test.data
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 pt-1"
+      onSubmit={(e) => { e.preventDefault(); test.mutate({ data: { to: to.trim() || undefined } }) }}
+    >
+      <label htmlFor="test-mail-to" className="text-xs text-slate-600">테스트 메일</label>
+      <input
+        id="test-mail-to"
+        type="email"
+        value={to}
+        onChange={(e) => setTo(e.target.value)}
+        placeholder="비우면 내 메일로"
+        className="w-64 rounded border border-slate-300 px-2 py-1 text-sm"
+      />
+      <button
+        type="submit"
+        disabled={test.isPending}
+        className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50"
+      >
+        {test.isPending ? '보내는 중…' : '보내기'}
+      </button>
+      {test.isError && <span role="alert" className="text-sm text-red-700">{toErrorMessage(test.error)}</span>}
+      {result?.sent && (
+        <span className="text-sm text-green-700">
+          {result.mode === 'log' ? '가짜 발송(로그)으로 처리했습니다. 실제 메일은 smtp 모드에서 나갑니다.' : '보냈습니다. 받은편지함을 확인하세요.'}
+        </span>
+      )}
+      {result && !result.sent && <span role="alert" className="text-sm text-red-700">보내지 못했습니다: {result.error}</span>}
+    </form>
   )
 }
 

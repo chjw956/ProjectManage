@@ -29,6 +29,8 @@ import type {
   NotificationResponse,
   NotificationRetryResult,
   NotificationSettings,
+  NotificationTestMailRequest,
+  NotificationTestMailResult,
   UpdateNotificationSettingsRequest
 } from '../openAPIDefinition.schemas';
 
@@ -273,6 +275,71 @@ export const useRetryFailedNotifications = <TError = unknown,
         TContext
       > => {
       return useMutation(getRetryFailedNotificationsMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 테스트 메일 보내기 (SYS_ADMIN)
+ */
+export const sendTestMail = (
+    notificationTestMailRequest?: NotificationTestMailRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<NotificationTestMailResult>(
+      {url: `/api/v1/admin/notification-channels/MAIL/test`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: notificationTestMailRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSendTestMailMutationKey = () => ['sendTestMail'] as const;
+
+export const getSendTestMailMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestMail>>, TError,SendTestMailMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendTestMail>>, TError,SendTestMailMutationVariables, TContext> => {
+
+const mutationKey = getSendTestMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendTestMail>>, SendTestMailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendTestMail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendTestMailMutationResult = NonNullable<Awaited<ReturnType<typeof sendTestMail>>>
+    export type SendTestMailMutationBody = NotificationTestMailRequest | undefined
+    export type SendTestMailMutationError = unknown
+    export type SendTestMailMutationVariables = {data?: NotificationTestMailRequest}
+
+    /** @summary 테스트 메일 보내기 (SYS_ADMIN) */
+export const useSendTestMail = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestMail>>, TError,SendTestMailMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendTestMail>>,
+        TError,
+        SendTestMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendTestMailMutationOptions(options), queryClient);
     }
     /**
  * @summary 알림 읽음 처리

@@ -8,6 +8,7 @@ import com.example.projtrack.notify.domain.NotificationDelivery;
 import com.example.projtrack.notify.dto.NotificationResponse;
 import com.example.projtrack.notify.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 /** 앱 내 알림 + 메일·메신저 발송 대기 (slice-notify.md). 호출처는 {@link #send}만 쓴다. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -66,7 +68,12 @@ public class NotificationService {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         List<Long> queued = new java.util.ArrayList<>();
+        int skipped = 0;
         for (var t : NotificationRouting.route(type, recipients, available, overrides)) {
+            if (!channels.accepts(t.channel(), t.address())) {   // 메일 받는 사람 허용 목록 밖 (개발 환경)
+                skipped++;
+                continue;
+            }
             NotificationDelivery d = new NotificationDelivery();
             d.setNotificationId(byRecipient.get(t.recipient().userId()).getNotificationId());
             d.setChannel(t.channel());
@@ -75,6 +82,9 @@ public class NotificationService {
             d.setStatus("PENDING");
             d.setNextAttemptAt(now);
             queued.add(deliveryRepo.save(d).getDeliveryId());
+        }
+        if (skipped > 0) {
+            log.info("알림 {}: 받는 사람 허용 목록 밖이라 바깥 채널 발송 {}건 건너뜀", type, skipped);
         }
         if (!queued.isEmpty()) {
             events.publishEvent(new DeliveriesQueued(queued));

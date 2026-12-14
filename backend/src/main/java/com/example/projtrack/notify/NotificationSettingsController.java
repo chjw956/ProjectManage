@@ -39,4 +39,10 @@ public class NotificationSettingsController {
     public RetryResult retryFailed(@PathVariable String channel) {
         return service.retryFailed(channel);
     }
+
+    @Operation(operationId = "sendTestMail", summary = "테스트 메일 보내기 (SYS_ADMIN)")
+    @PostMapping("/api/v1/admin/notification-channels/MAIL/test")
+    public TestMailResult testMail(@Valid @RequestBody(required = false) TestMailRequest req) {
+        return service.testMail(req == null ? new TestMailRequest(null) : req);
+    }
 }

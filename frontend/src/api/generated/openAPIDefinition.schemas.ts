@@ -904,6 +904,20 @@ export interface NotificationRetryResult {
   requeued?: number;
 }
 
+export interface NotificationTestMailRequest {
+  /**
+     * @minLength 0
+     * @maxLength 320
+     */
+  to?: string;
+}
+
+export interface NotificationTestMailResult {
+  sent?: boolean;
+  mode?: string;
+  error?: string;
+}
+
 export interface EhrSyncRunResponse {
   runId?: number;
   startedAt?: string;

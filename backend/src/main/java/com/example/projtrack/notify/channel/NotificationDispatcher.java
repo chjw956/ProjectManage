@@ -8,6 +8,8 @@ import com.example.projtrack.notify.repository.NotificationDeliveryRepository;
 import com.example.projtrack.notify.repository.NotificationRepository;
 import com.example.projtrack.project.repository.ProjectRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -27,7 +29,7 @@ import java.util.List;
  *   <li>실패하면 5·30·120분 뒤 다시, 네 번째 실패면 FAILED. 앱 내 알림에는 영향이 없다</li>
  *   <li>한 건씩 자기 트랜잭션에서 처리해, 한 건의 실패가 다른 건을 막지 않는다</li>
  * </ul>
- * 6c에서 실제 SMTP처럼 느린 채널을 붙이면 커밋 뒤 발송을 비동기로 바꾼다.
+ * 커밋 뒤 발송은 {@code notifyExecutor}(별도 스레드)에서 한다. SMTP가 느려도 요청 응답이 늦어지지 않는다.
  */
 @Slf4j
 @Component
@@ -44,11 +46,13 @@ public class NotificationDispatcher {
     private final NotifyProperties props;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final TaskExecutor executor;
 
     public NotificationDispatcher(NotificationDeliveryRepository deliveryRepo, NotificationRepository notificationRepo,
                                   ProjectRepository projectRepo, AppUserRepository userRepo,
                                   NotificationChannels channels, IntegrationProperties links, NotifyProperties props,
-                                  Clock clock, PlatformTransactionManager txManager) {
+                                  Clock clock, PlatformTransactionManager txManager,
+                                  @Qualifier("notifyExecutor") TaskExecutor executor) {
         this.deliveryRepo = deliveryRepo;
         this.notificationRepo = notificationRepo;
         this.projectRepo = projectRepo;
@@ -59,11 +63,21 @@ public class NotificationDispatcher {
         this.clock = clock;
         this.tx = new TransactionTemplate(txManager);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.executor = executor;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onQueued(DeliveriesQueued event) {
-        dispatch(event.deliveryIds());
+        dispatchLater(event.deliveryIds());
+    }
+
+    /** 발송 스레드에 맡긴다. 못 맡기면(대기열 가득) 대기로 두고 재시도 배치가 보낸다 */
+    public void dispatchLater(List<Long> ids) {
+        try {
+            executor.execute(() -> dispatch(ids));
+        } catch (RuntimeException e) {
+            log.warn("알림 발송을 바로 맡기지 못해 재시도 배치로 넘김: {}건 ({})", ids.size(), e.getMessage());
+        }
     }
 
     /** 다시 보낼 때가 된 대기 건 (켜진 채널만). @return 처리한 건수 */

@@ -83,7 +83,10 @@ com.example.projtrack
 - 알림은 `NotificationService.send`로만 만든다. 메일·메신저 발송 대기(`notification_delivery`)는 그 안에서 같은 트랜잭션에 들어가고 커밋 뒤 `NotificationDispatcher`가 보낸다. 호출처에서 채널을 직접 부르지 않는다.
 - 새 알림 유형을 만들면 `NotificationRouting.RULES`에 이름·기본값을 넣는다(없으면 바깥 채널로 안 나간다). V 마이그레이션의 `ck_notification_type`도 함께.
 - 알림 메시지에 예산 금액을 넣지 않는다. 기밀 사업은 바깥 채널에서 사업명·메시지가 자동으로 빠진다.
-- 채널 모드: `notify.channels.mail|messenger.mode` = `off`(운영 기본) / `log`(local 기본, 가짜 발송). 6c에서 실제 채널을 `NotificationChannels`에 더한다.
+- 채널 모드: `notify.channels.mail|messenger.mode` = `off`(운영 기본) / `log`(local 기본, 가짜 발송) / `smtp`(메일만, `SmtpMailChannel`). 모르는 모드는 시작 거부.
+- SMTP 접속 정보는 `notify.mail.*`(환경 변수 `SMTP_HOST`·`SMTP_PORT`·`SMTP_USERNAME`·`SMTP_PASSWORD`·`NOTIFY_MAIL_FROM`, 로컬은 `application-local.yml`). 커밋하지 않는다
+- local 프로필은 `notify.mail.allowed-recipients`(받는 사람 허용 목록) 없이 `smtp`를 켤 수 없다. 로컬 DB에 실제 직원 메일이 있을 수 있기 때문이다
+- 커밋 뒤 발송은 `notifyExecutor` 스레드에서 한다. 발송 결과를 바로 확인하는 테스트는 `notify.dispatch.async=false`
 
 ## 로그인 (docs/plans/pilot-auth-deploy.md)
 

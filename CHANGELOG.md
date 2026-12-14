@@ -13,6 +13,8 @@
 로드맵 1단계 "협업 기반"(관리자 역할 분리, 기밀 열람 권한, 감사 로그, 참여자 관리, 내 업무, 알림 화면)과 2단계 2a "업무 카드·칸반·댓글". (설계: `docs/plans/slice-collab-base.md`, `docs/plans/slice-collab-work.md`, 결정: `docs/plans/roadmap-collab-review.md`)
 
 ### 추가
+- **알림 메일 실제 발송** (`docs/plans/slice-notify.md` §K): 메일 채널 `smtp` 모드(사내 SMTP, UTF-8 텍스트, STARTTLS 기본 켬, 시간 제한 10초), 커밋 뒤 발송을 별도 스레드로, 받는 사람 허용 목록(`notify.mail.allowed-recipients`, local은 필수), 관리자 콘솔 "테스트 메일"(`POST /api/v1/admin/notification-channels/MAIL/test`, SYS_ADMIN). 의존성 `spring-boot-starter-mail`. 알 수 없는 채널 모드는 이제 시작을 거부한다
+- **DB 마이그레이션 V22** (`V22__notify_test_audit.sql`): 감사 로그 action `NOTIFY_TEST`
 - **본사·자회사 겸직 = 한 사람** (결정 E-14, `docs/decisions/E-14-email-identity.md`): e-HR 동기화가 같은 이메일의 행을 한 사용자로 묶고 사번마다 소속(본사 `HQ`·자회사 `SUB`)을 둔다. 재직상태는 소속 하나라도 재직이면 재직, 소관 팀장은 재직 중인 소속 전체로 판정. `/me`·참여자·사용자 검색·관리자 사용자 응답에 `affiliations`, 화면은 겸직이면 "본사 · 부서 / 자회사 · 부서". 이메일 없는 사람과 시스템·테스트 계정은 가져오지 않는다. 사용자 검색에 이메일 추가
 - **DB 마이그레이션 V21** (`V21__user_affiliation.sql`): `app_user_affiliation`(기존 사번·부서를 옮김), `app_user` 이메일 유일 인덱스(소문자, 빈 값 제외)
 - **칸반 보드** `/projects/{id}/board` (2a): 예정·진행중·검토·완료 열, 드래그·"상태 바꾸기"로 이동, 되돌림 사유 창, 담당·마감·우선순위·공정 필터(URL), 완료는 최근 14일. API `GET /api/v1/projects/{id}/board`
