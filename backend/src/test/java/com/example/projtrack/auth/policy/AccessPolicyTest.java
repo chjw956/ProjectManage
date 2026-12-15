@@ -168,6 +168,16 @@ class AccessPolicyTest {
         }
 
         @Test
+        @DisplayName("겸직: 대표 소속이 아니어도 자회사 소속이 주관 부서 팀장이면 FULL_READ (V21)")
+        void deptHeadOfSubsidiaryAffiliation() {
+            // 대표 소속(본사 D200)은 팀장이 아니고, 자회사 소속 S100의 팀장
+            var dual = new UserContext(10L, "tester", "ACTIVE", "D200", false, Set.of(), Set.of("S100"));
+            assertThat(AccessPolicy.scope(dual, project("NORMAL", "INTERNAL", "S100"))).isEqualTo(FULL_READ);
+            assertThat(AccessPolicy.scope(dual, project("NORMAL", "INTERNAL", "D200"))).isEqualTo(NONE);
+            assertThat(AccessPolicy.scope(dual, project("SECRET", "INTERNAL", "S100"))).isEqualTo(MASKED);
+        }
+
+        @Test
         @DisplayName("주관 부서 없는 사업 → 팀장 조회 대상 아님")
         void noOwnerDept() {
             assertThat(AccessPolicy.scope(user("ACTIVE", "D100", true), project("NORMAL", "INTERNAL", null)))

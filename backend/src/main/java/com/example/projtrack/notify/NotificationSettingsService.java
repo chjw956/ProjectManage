@@ -2,6 +2,8 @@ package com.example.projtrack.notify;
 
 import com.example.projtrack.auth.ProjectAccessChecker;
 import com.example.projtrack.auth.audit.AuditRecorder;
+import com.example.projtrack.auth.repository.AppUserRepository;
+import com.example.projtrack.notify.channel.NotificationChannel;
 import com.example.projtrack.notify.channel.NotificationChannels;
 import com.example.projtrack.notify.channel.NotificationDispatcher;
 import com.example.projtrack.notify.channel.NotificationRouting;
@@ -11,6 +13,7 @@ import com.example.projtrack.notify.dto.NotificationSettingsDtos.*;
 import com.example.projtrack.notify.repository.NotificationDeliveryRepository;
 import com.example.projtrack.notify.repository.NotificationPreferenceRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 내 알림 수신 설정과 관리자 채널 상태 (slice-notify.md §D·§F, 결정 N-2·N-4) */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationSettingsService {
@@ -31,6 +35,7 @@ public class NotificationSettingsService {
     private final NotificationChannels channels;
     private final NotificationDispatcher dispatcher;
     private final AuditRecorder auditRecorder;
+    private final AppUserRepository userRepo;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -125,9 +130,49 @@ public class NotificationSettingsService {
             var ids = failed.stream().map(NotificationDelivery::getDeliveryId).toList();
             org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {
-                    @Override public void afterCommit() { dispatcher.dispatch(ids); }
+                    @Override public void afterCommit() { dispatcher.dispatchLater(ids); }
                 });
         }
         return new RetryResult(failed.size());
+    }
+
+    /**
+     * SMTP 설정 확인용 메일 1통을 바로 보낸다 (slice-notify.md §K). 받는 사람 허용 목록을 따른다.
+     * 감사 로그 NOTIFY_TEST (주소는 남기지 않고 본인 여부·결과만).
+     */
+    @Transactional
+    public TestMailResult testMail(TestMailRequest req) {
+        var admin = accessChecker.checkAdmin();
+        String mode = channels.mode(NotificationRouting.MAIL);
+        NotificationChannel mail = channels.get(NotificationRouting.MAIL);
+        if (mail == null) {
+            throw new IllegalArgumentException("메일 채널이 꺼져 있습니다 (notify.channels.mail.mode=" + mode + ").");
+        }
+        String own = userRepo.findById(admin.userId()).map(u -> u.getEmail()).orElse(null);
+        String to = req.to() == null || req.to().isBlank() ? own : req.to().strip();
+        if (to == null || to.isBlank()) {
+            throw new IllegalArgumentException("받는 주소가 없습니다. 주소를 입력하세요 (내 계정에 메일 주소가 없음).");
+        }
+        if (!to.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new IllegalArgumentException("메일 주소 형식이 올바르지 않습니다.");
+        }
+        if (!channels.accepts(NotificationRouting.MAIL, to)) {
+            throw new IllegalArgumentException("받는 사람 허용 목록(notify.mail.allowed-recipients)에 없는 주소입니다.");
+        }
+        String error = null;
+        try {
+            mail.deliver(new NotificationChannel.OutgoingMessage(null, to, admin.username(), "TEST",
+                "[ProjTrack] 테스트 메일",
+                "ProjTrack 알림 메일 설정 확인용 테스트 메일입니다.\n이 메일을 받았다면 메일 발송 설정이 맞습니다.\n\n보낸 사람: "
+                    + admin.username() + "\n보낸 시각: " + OffsetDateTime.now(clock)));
+        } catch (Exception e) {
+            error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            if (error.length() > 500) error = error.substring(0, 500);
+            log.warn("테스트 메일 실패: mode={} ({})", mode, error);
+        }
+        auditRecorder.event(admin.userId(), admin.username(), "NOTIFY_TEST", null,
+            Map.of("channel", NotificationRouting.MAIL, "mode", mode, "self", to.equalsIgnoreCase(own == null ? "" : own),
+                "sent", error == null));
+        return new TestMailResult(error == null, mode, error);
     }
 }

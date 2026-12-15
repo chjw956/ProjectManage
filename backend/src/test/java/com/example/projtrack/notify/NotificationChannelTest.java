@@ -7,6 +7,7 @@ import com.example.projtrack.notify.channel.NotificationChannel;
 import com.example.projtrack.notify.channel.NotificationChannels;
 import com.example.projtrack.notify.channel.NotificationDispatcher;
 import com.example.projtrack.notify.dto.NotificationSettingsDtos.Change;
+import com.example.projtrack.notify.dto.NotificationSettingsDtos.TestMailRequest;
 import com.example.projtrack.notify.dto.NotificationSettingsDtos.UpdateRequest;
 import com.example.projtrack.project.domain.Project;
 import jakarta.persistence.EntityManager;
@@ -38,8 +39,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * 알림 채널 6b (slice-notify.md, 결정 N-1~N-4). 커밋 뒤 발송을 보려고 테스트 트랜잭션을 쓰지 않는다.
  * 메신저는 기록용 채널(실패하게 바꿀 수 있음), 메일은 가짜(로그) 채널.
+ * 메일 받는 사람 허용 목록: 'nblk-'로 시작하는 주소는 받지 않는다 (§K).
  */
-@SpringBootTest(properties = "notify.dispatch.enabled=false")
+@SpringBootTest(properties = {"notify.dispatch.enabled=false", "notify.dispatch.async=false"})
 @Import({TestcontainersConfiguration.class, NotificationChannelTest.Channels.class})
 class NotificationChannelTest {
 
@@ -62,7 +64,8 @@ class NotificationChannelTest {
         @Primary
         NotificationChannels testChannels() {
             return new NotificationChannels(Map.of("MAIL", new LogChannel("MAIL"), "MESSENGER", MESSENGER),
-                Map.of("MAIL", "log", "MESSENGER", "test"));
+                Map.of("MAIL", "log", "MESSENGER", "test"),
+                (channel, address) -> !"MAIL".equals(channel) || !address.startsWith("nblk-"));
         }
     }
 
@@ -217,5 +220,32 @@ class NotificationChannelTest {
         assertThat(deliveries(retired.getUserId())).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notification WHERE recipient_id = ?", Long.class,
             retired.getUserId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("메일 받는 사람 허용 목록 밖이면 메일 발송 행을 만들지 않는다 (메신저는 그대로)")
+    void mailAllowlist() {
+        AppUser blocked = inTx(() -> activeUser(em, "nblk", "D797"));
+        inTx(() -> { notificationService.send(List.of(blocked.getUserId()), normal.getProjectId(), "MENTIONED", "가상"); return null; });
+        assertThat(deliveries(blocked.getUserId())).extracting(r -> r.get("channel")).containsExactly("MESSENGER");
+    }
+
+    @Test
+    @DisplayName("테스트 메일: SYS_ADMIN만, 기본은 본인 주소, 허용 목록 밖 주소는 400, 감사 로그 NOTIFY_TEST")
+    void testMail() {
+        loginAs(park);
+        assertThatThrownBy(() -> settings.testMail(new TestMailRequest(null))).isInstanceOf(AccessDeniedException.class);
+
+        loginAs(admin);
+        var result = inTx(() -> settings.testMail(new TestMailRequest(null)));
+        assertThat(result.sent()).isTrue();
+        assertThat(result.mode()).isEqualTo("log");
+        assertThat(result.error()).isNull();
+        assertThatThrownBy(() -> settings.testMail(new TestMailRequest("nblk-x@example.internal")))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("허용 목록");
+        assertThatThrownBy(() -> settings.testMail(new TestMailRequest("메일 아님")))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("형식");
+        assertThat(jdbc.queryForObject("SELECT detail->>'self' FROM audit_log WHERE action = 'NOTIFY_TEST' AND actor_user_id = ?",
+            String.class, admin.getUserId())).isEqualTo("true");
     }
 }

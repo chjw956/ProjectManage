@@ -9,6 +9,7 @@ import {
 } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 import { useInvalidateWbs } from './useInvalidateWbs'
+import { affiliationText } from '../../lib/affiliation'
 
 interface EditTarget {
   taskId: number
@@ -190,7 +191,7 @@ export function TaskFormModal({ projectId, mode, onClose }: TaskFormModalProps) 
               <option value="">선택 안 함 (직접 입력)</option>
               {activeMembers.map((m) => (
                 <option key={m.memberId} value={String(m.userId)}>
-                  {m.displayName} · {m.deptName ?? '부서 미지정'}
+                  {m.displayName} · {affiliationText(m.affiliations, m.deptName) || '부서 미지정'}
                 </option>
               ))}
             </select>

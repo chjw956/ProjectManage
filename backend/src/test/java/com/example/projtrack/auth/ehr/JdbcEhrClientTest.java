@@ -60,9 +60,13 @@ class JdbcEhrClientTest {
             st.execute("""
                 INSERT INTO sys_user VALUES
                   ('T0001', 'vtest1', '가상일', 'hash-1', 'vtest1@example.invalid', 'D110', '33', '10', 'N', ''),
-                  ('T0002', 'vtest2', '가상이', 'hash-2', NULL, 'D110', '01', '20', 'N', NULL),
-                  ('T0003', ' ', '가상삼', 'hash-3', '', 'D110', '38', '99', 'Y', '20261130'),
-                  ('T0004', 'vtest4', '가상사', 'hash-4', NULL, 'D999', NULL, NULL, 'N', NULL)""");
+                  ('T0002', 'vtest2', '가상이', 'hash-2', 'vtest2@example.invalid', 'D110', '01', '20', 'N', NULL),
+                  ('T0003', ' ', '가상삼', 'hash-3', 'vtest3@example.invalid', 'D110', '38', '99', 'Y', '20261130'),
+                  ('T0004', 'vtest4', '가상사', 'hash-4', 'vtest4@example.invalid', 'D999', NULL, NULL, 'N', NULL),
+                  ('T0005', 'vtest5', '가상오', 'hash-5', NULL, 'D110', NULL, NULL, 'N', NULL),
+                  ('T0006', 'vtest6', '가상육', 'hash-6', '  ', 'D110', NULL, NULL, 'N', NULL),
+                  ('api', 'api', '가상API', 'hash-7', 'vtest1@example.invalid', 'D110', NULL, NULL, 'N', NULL),
+                  ('admin22', 'admin22', '가상관리자', 'hash-8', 'RRR@gmail.com', 'D110', NULL, NULL, 'N', NULL)""");
         }
     }
 
@@ -79,7 +83,9 @@ class JdbcEhrClientTest {
 
         List<EhrEmployee> employees = client.fetchAllEmployees();
 
-        assertThat(employees).hasSize(4);
+        // 이메일 없는 사람(NULL·공백)과 시스템·테스트 계정은 가져오지 않는다 (결정 E-14)
+        assertThat(employees).extracting(EhrEmployee::empNo)
+            .containsExactlyInAnyOrder("T0001", "T0002", "T0003", "T0004");
         EhrEmployee head = find(employees, "T0001");
         assertThat(head.name()).isEqualTo("가상일");
         assertThat(head.loginId()).isEqualTo("vtest1");
@@ -92,13 +98,13 @@ class JdbcEhrClientTest {
 
         EhrEmployee member = find(employees, "T0002");
         assertThat(member.deptHead()).isFalse();
-        assertThat(member.email()).isNull();
+        assertThat(member.email()).isEqualTo("vtest2@example.invalid");
 
         EhrEmployee retired = find(employees, "T0003");
         assertThat(retired.status()).isEqualTo(EmploymentStatus.RETIRED);
         assertThat(retired.deptHead()).isTrue();     // 38 = 총괄팀장 (E-8)
         assertThat(retired.loginId()).isNull();     // 공백은 없음으로
-        assertThat(retired.email()).isNull();
+        assertThat(retired.email()).isEqualTo("vtest3@example.invalid");
         assertThat(retired.rankName()).isNull();    // 코드표에 없는 직위 (E-11)
 
         EhrEmployee unknownDept = find(employees, "T0004");

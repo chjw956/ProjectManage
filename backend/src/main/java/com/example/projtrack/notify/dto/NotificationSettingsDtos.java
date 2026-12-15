@@ -35,4 +35,12 @@ public final class NotificationSettingsDtos {
 
     @Schema(name = "NotificationRetryResult")
     public record RetryResult(int requeued) {}
+
+    /** @param to 받는 주소. 비우면 요청한 관리자 본인의 메일 */
+    @Schema(name = "NotificationTestMailRequest")
+    public record TestMailRequest(@jakarta.validation.constraints.Size(max = 320) String to) {}
+
+    /** @param error 실패 이유 (SMTP 서버 응답 요약). 성공이면 null */
+    @Schema(name = "NotificationTestMailResult")
+    public record TestMailResult(boolean sent, String mode, String error) {}
 }

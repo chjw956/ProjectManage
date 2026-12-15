@@ -3,6 +3,7 @@ package com.example.projtrack.auth.ehr;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -76,10 +77,30 @@ public record EhrProperties(String client, Sync sync, Db db, Mapping mapping, St
         }
     }
 
-    /** @param status e-HR 재직상태 원본 코드 → ACTIVE | LEAVE | RETIRED */
-    public record Mapping(Map<String, EmploymentStatus> status) {
+    /**
+     * @param status                     e-HR 재직상태 원본 코드 → ACTIVE | LEAVE | RETIRED
+     * @param subsidiaryEmpNoPrefixes    이 접두어로 시작하는 사번은 자회사(SUB), 그 외는 본사(HQ). 기본 {@code PA} (V21)
+     */
+    public record Mapping(Map<String, EmploymentStatus> status, List<String> subsidiaryEmpNoPrefixes) {
+        @ConstructorBinding
         public Mapping {
             status = status == null ? Map.of() : Map.copyOf(status);
+            subsidiaryEmpNoPrefixes = subsidiaryEmpNoPrefixes == null || subsidiaryEmpNoPrefixes.isEmpty()
+                ? List.of("PA") : List.copyOf(subsidiaryEmpNoPrefixes);
+        }
+
+        public Mapping(Map<String, EmploymentStatus> status) {
+            this(status, null);
+        }
+
+        /** 사번 → HQ | SUB */
+        public String company(String empNo) {
+            if (empNo != null) {
+                for (String prefix : subsidiaryEmpNoPrefixes) {
+                    if (empNo.strip().startsWith(prefix)) return "SUB";
+                }
+            }
+            return "HQ";
         }
     }
 }

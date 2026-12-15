@@ -1,5 +1,7 @@
 package com.example.projtrack.project.member;
 
+import com.example.projtrack.auth.AffiliationLookup;
+import com.example.projtrack.auth.dto.AffiliationResponse;
 import com.example.projtrack.auth.ProjectAccessChecker;
 import com.example.projtrack.auth.domain.AppUser;
 import com.example.projtrack.auth.repository.AppUserRepository;
@@ -40,6 +42,7 @@ public class ProjectMemberService {
     private final ProjectRepository projectRepo;
     private final ProjectMemberRepository memberRepo;
     private final AppUserRepository userRepo;
+    private final AffiliationLookup affiliationLookup;
     private final HistoryRecorder recorder;
     private final NotificationService notificationService;
     private final Clock clock;
@@ -48,9 +51,11 @@ public class ProjectMemberService {
     public List<MemberResponse> list(Long projectId) {
         accessChecker.checkRead(projectId);
         LocalDate today = LocalDate.now(clock);
-        Map<Long, AppUser> users = usersOf(memberRepo.findByProjectProjectId(projectId));
-        return memberRepo.findByProjectProjectId(projectId).stream()
-            .map(m -> toResponse(m, users.get(m.getUserId()), today))
+        List<ProjectMember> members = memberRepo.findByProjectProjectId(projectId);
+        Map<Long, AppUser> users = usersOf(members);
+        var affs = affiliationLookup.ofUsers(users.keySet());
+        return members.stream()
+            .map(m -> toResponse(m, users.get(m.getUserId()), today, affs.getOrDefault(m.getUserId(), List.of())))
             .sorted(Comparator.comparing(MemberResponse::active).reversed()
                 .thenComparing(r -> roleOrder(r.role()))
                 .thenComparing(MemberResponse::joinedAt))
@@ -141,10 +146,14 @@ public class ProjectMemberService {
         if (query.length() < 1) {
             return List.of();
         }
-        return userRepo.search(query).stream()
+        List<AppUser> users = userRepo.search(query).stream()
             .filter(u -> "ACTIVE".equals(u.getEmploymentStatus()))
             .limit(SEARCH_LIMIT)
-            .map(u -> new UserSummary(u.getUserId(), u.getUsername(), u.getDisplayName(), u.getDept(), u.getRankName()))
+            .toList();
+        var affs = affiliationLookup.ofUsers(users.stream().map(AppUser::getUserId).toList());
+        return users.stream()
+            .map(u -> new UserSummary(u.getUserId(), u.getUsername(), u.getDisplayName(), u.getDept(), u.getRankName(),
+                affs.getOrDefault(u.getUserId(), List.of())))
             .toList();
     }
 
@@ -162,11 +171,16 @@ public class ProjectMemberService {
         return joined && (m.getLeftAt() == null || m.getLeftAt().isAfter(today));
     }
 
-    private static MemberResponse toResponse(ProjectMember m, AppUser u, LocalDate today) {
+    private MemberResponse toResponse(ProjectMember m, AppUser u, LocalDate today) {
+        return toResponse(m, u, today, affiliationLookup.of(m.getUserId()));
+    }
+
+    private static MemberResponse toResponse(ProjectMember m, AppUser u, LocalDate today,
+                                             List<AffiliationResponse> affs) {
         return new MemberResponse(m.getMemberId(), m.getUserId(),
             u == null ? null : u.getUsername(), u == null ? null : u.getDisplayName(),
             u == null ? null : u.getDept(), u == null ? null : u.getEmploymentStatus(),
-            m.getRole(), m.getJoinedAt(), m.getLeftAt(), isActive(m, today));
+            m.getRole(), m.getJoinedAt(), m.getLeftAt(), isActive(m, today), affs);
     }
 
     private static Map<String, Object> state(ProjectMember m) {

@@ -22,6 +22,7 @@ import {
 } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/date'
+import { affiliationLines, affiliationText } from '../../lib/affiliation'
 
 const ROLES = [
   { value: 'PM', label: 'PM' },
@@ -106,7 +107,7 @@ function AddMemberModal({ projectId, onClose }: { projectId: number; onClose: ()
                     }`}
                   >
                     <span>{u.displayName} <span className="text-xs text-slate-400">({u.username})</span></span>
-                    <span className="text-xs text-slate-500">{[u.deptName, u.rankName].filter(Boolean).join(' · ')}</span>
+                    <span className="text-xs text-slate-500">{(u.affiliations ?? []).length > 1 ? affiliationText(u.affiliations) : [u.deptName, u.rankName].filter(Boolean).join(' · ')}</span>
                   </button>
                 </li>
               ))}
@@ -304,7 +305,10 @@ export function MembersPage() {
         <p className="font-medium text-slate-800">{m.displayName}</p>
         <p className="text-xs text-slate-400">{m.username}{m.employmentStatus !== 'ACTIVE' && ` · ${m.employmentStatus === 'RETIRED' ? '퇴사' : '휴직'}`}</p>
       </td>
-      <td className="px-4 py-3 text-xs text-slate-600">{m.deptName ?? '—'}</td>
+      <td className="px-4 py-3 text-xs text-slate-600">
+        {affiliationLines(m.affiliations, m.deptName).map((line) => <p key={line}>{line}</p>)}
+        {affiliationLines(m.affiliations, m.deptName).length === 0 && '—'}
+      </td>
       <td className="px-4 py-3">
         <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{roleLabel(m.role)}</span>
       </td>
