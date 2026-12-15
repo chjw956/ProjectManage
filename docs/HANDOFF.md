@@ -108,6 +108,7 @@ git checkout -b feat/<작업 이름>          # 새 작업
 | N-2 | **파일럿 지표 SQL** (pilot-prep D-4) | 주간 업데이트 작성률, 사업당 결정·이슈 수, 업무 카드 사용률 등 §7 지표. 조회만 |
 | N-3 | **역할별 1장 안내서** (pilot-prep D-5) | PM / 참여자 / 팀장·PMO. `docs/features.md`에서 발췌, `docs/guide/` |
 | N-4 | `CHANGELOG.md` 갱신 | `Unreleased`가 2a까지만 적혀 있다. 2b~D-2(V8~V20) 추가, 파일럿 전에 버전(0.6.0) 붙이기 |
+| N-5 | **증적 챗봇 Q-a** (색인·본문 검색) → Q-b (규칙 응답·화면) | 설계 확정(2026-12-15): `docs/plans/slice-evidence-qa.md`. N-1~N-4 뒤, LLM 없음. Tika·hwplib 추가 승인됨. 본문 색인은 정보보안 확인(L-5) 중 |
 
 ### 3-3. IT 회신 뒤
 

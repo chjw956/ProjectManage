@@ -26,14 +26,16 @@ docker-compose.yml   postgres, backend, frontend
    업무 카드(세부 Task)의 정방향 상태 이동(예정→진행→검토→완료)과 첫 배정은 사유 없이 기록하고, 상태 되돌림·담당 변경·일정 변경은 사유를 받는다. (D-5, 로드맵 2단계에서 history-logging 스킬 표도 함께 갱신)
 3. **상태는 신호로**: 정상/주의/위험, 진척률, D-day는 저장하지 않고 규칙으로 계산한다. (calc-rules 스킬)
 4. **원본은 링크**: 문서 파일을 업로드·복제하지 않는다. 원본 위치 URL만 저장한다.
-5. **AI는 보조**: LLM 허브는 플랫폼 API를 조회만 하고, 상태 변경·결정 확정은 사람이 한다.
+   예외: 증적 챗봇의 **본문 색인**은 언제든 지우고 다시 만들 수 있는 파생 데이터로 둔다. 화면에는 검색된 문단(최대 500자)과 원본 링크만 보이고, 원본이 바뀌거나 사라지면 따라간다. 기밀 사업은 색인하지 않는다. (`docs/plans/slice-evidence-qa.md` Q-3·Q-4)
+5. **AI는 보조**: LLM 허브와 증적 챗봇은 조회만 하고, 상태 변경·결정 확정은 사람이 한다.
 
 ## 아키텍처 규칙
 
 - 호출 방향은 frontend → backend → PostgreSQL이다. 외부 연동(LLM 허브, 회의록 파이프라인, 그룹웨어)은 backend의 `/api/integration/v1/**` 전용 API로만 들어온다.
 - 스키마 변경은 Flyway 마이그레이션으로만 한다. (db-migration 스킬)
 - 집계 값(진척률, 집행률, 월별 소계·누계, 상태 신호)은 테이블에 저장하지 않고 조회 시 계산한다. 성능 문제가 생기면 그때 캐시를 검토한다.
-- 모든 엔티티는 `created_by`, `created_at`, `updated_by`, `updated_at`을 가진다.
+- 모든 엔티티는 `created_by`, `created_at`, `updated_by`, `updated_at`을 가진다. 예외: 문서 색인 문단(`doc_index_chunk`)은 파일과 함께 생기고 지워지는 파생 행이라 `created_*`만 둔다.
+- 문서 본문 색인·검색은 플랫폼 안(PostgreSQL 기본 `tsvector`)에서 한다. DB 확장·외부 검색 엔진·LLM을 쓰지 않는다.
 
 ## 보안 제약 (반드시 지킬 것)
 
