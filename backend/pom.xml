@@ -48,6 +48,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
+		<!-- 알림 메일 실제 발송 (사내 SMTP, docs/plans/slice-notify.md §K). 버전은 Spring Boot BOM -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 		<!-- 사내 AD 로그인 (LDAPS 바인드, docs/plans/pilot-auth-deploy.md PD-1). 버전은 Spring Boot BOM -->
 		<dependency>
 			<groupId>org.springframework.security</groupId>

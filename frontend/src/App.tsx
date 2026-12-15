@@ -23,6 +23,7 @@ import { LogoutButton } from '@/features/auth/LogoutButton'
 import { useGetHome } from '@/api/generated/project/project'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useMe } from '@/api/generated/me/me'
+import { affiliationText } from './lib/affiliation'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -282,7 +283,7 @@ function Sidebar() {
           <div className="text-xs min-w-0">
             <p className="text-slate-200 font-medium truncate">{me?.displayName ?? '사용자'}</p>
             <p className="text-slate-500 truncate">
-              {[me?.deptName, ...(me?.roles ?? []).map((r) => ROLE_LABEL[r] ?? r)].filter(Boolean).join(' · ')}
+              {[affiliationText(me?.affiliations, me?.deptName), ...(me?.roles ?? []).map((r) => ROLE_LABEL[r] ?? r)].filter(Boolean).join(' · ')}
             </p>
           </div>
         </div>

@@ -432,6 +432,12 @@ export interface SetRolesRequest {
   reason: string;
 }
 
+export interface AffiliationResponse {
+  company?: string;
+  deptName?: string;
+  rankName?: string;
+}
+
 export interface AdminUserResponse {
   userId?: number;
   username?: string;
@@ -439,6 +445,8 @@ export interface AdminUserResponse {
   deptName?: string;
   employmentStatus?: string;
   roles?: string[];
+  email?: string;
+  affiliations?: AffiliationResponse[];
 }
 
 export interface CreateProjectRequest {
@@ -547,6 +555,7 @@ export interface MemberResponse {
   joinedAt?: string;
   leftAt?: string;
   active?: boolean;
+  affiliations?: AffiliationResponse[];
 }
 
 export interface IssueCreateRequest {
@@ -895,6 +904,20 @@ export interface NotificationRetryResult {
   requeued?: number;
 }
 
+export interface NotificationTestMailRequest {
+  /**
+     * @minLength 0
+     * @maxLength 320
+     */
+  to?: string;
+}
+
+export interface NotificationTestMailResult {
+  sent?: boolean;
+  mode?: string;
+  error?: string;
+}
+
 export interface EhrSyncRunResponse {
   runId?: number;
   startedAt?: string;
@@ -1030,6 +1053,7 @@ export interface UserSummary {
   displayName?: string;
   deptName?: string;
   rankName?: string;
+  affiliations?: AffiliationResponse[];
 }
 
 export interface ArchiveInfo {
@@ -1338,6 +1362,8 @@ export interface MeResponse {
   deptHead?: boolean;
   employmentStatus?: string;
   roles?: string[];
+  email?: string;
+  affiliations?: AffiliationResponse[];
 }
 
 export interface MentionItem {

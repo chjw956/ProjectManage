@@ -1,6 +1,6 @@
 # 6b 알림 채널 (메일·메신저) 설계
 
-- 상태: **확정 (2026-12-13, §J 추천안 전부 채택) — 6b 구현 완료 (V19), 실제 발송은 6c**
+- 상태: **확정 (2026-12-13, §J 추천안 전부 채택) — 6b 구현 완료 (V19), 메일 실제 발송(SMTP) 구현 (2026-12-14, §K, V22). 메신저 실제 발송은 IT 회신 뒤**
 - 근거: `slice-integration.md` 6b 행(채널 인터페이스 + 가짜 발송 + 사용자별 수신 설정), 결정 I-1(6b는 가짜 발송까지)
 - 실제 SMTP·메신저 연결은 6c(IT 회신 뒤, `slice-integration.md` §H-2). 이번 단계는 **새 의존성 없음**
 
@@ -105,6 +105,18 @@ notification_preference (
 | 6b-5 | 문서(api.md 알림 절, features.md, design.md 4.15, backend CLAUDE.md 알림 규칙), 커밋 |
 
 예상 변경: 백엔드 새 파일 10여 개 + 기존 `NotificationService`·`AuditRecorder`(액션 추가)·설정, 프론트 새 화면 1개 + 헤더·관리자 탭, 문서 5개. **호출처 12곳은 바꾸지 않는다**(`send` 안에서 처리).
+
+## K. 메일 실제 발송: 사내 SMTP (2026-12-14)
+
+- 의존성 `spring-boot-starter-mail`(Boot BOM). 모드 `notify.channels.mail.mode: smtp` → `SmtpMailChannel`(UTF-8 일반 텍스트, 보내는 사람 이름 `ProjTrack`). 제목·본문은 §E 그대로.
+- 설정 `notify.mail.*`: `host`, `port`(기본 25), `username`·`password`(있으면 인증), `from`(필수), `from-name`, `starttls`(기본 true: 서버가 지원하면 암호화), `starttls-required`(기본 false), `ssl-trust`, `timeout`(기본 10초, 연결·읽기·쓰기), `allowed-recipients`, `require-allowlist`.
+  - 접속 정보는 환경 변수(`SMTP_*`, `NOTIFY_MAIL_FROM`) 또는 `application-local.yml`. 커밋하지 않는다.
+  - `smtp`인데 `host`·`from`이 비었거나 형식이 틀리면 **시작 거부**. 모르는 모드도 시작 거부(전에는 경고 후 끔).
+- **포트 25에서 계정·비밀번호를 쓰면** STARTTLS가 안 되는 서버에서는 비밀번호가 평문으로 간다. 서버가 STARTTLS를 지원하면 `starttls-required: true`로 바꾼다(IT 확인).
+- **받는 사람 허용 목록** `allowed-recipients`(주소 또는 `@도메인`, 대소문자 무시): 값이 있으면 목록 밖 주소는 메일 발송 행을 만들지 않는다(앱 내 알림·메신저는 그대로, INFO 로그에 건수만). local 프로필은 `require-allowlist: true`라 목록 없이 `smtp`를 켤 수 없다. 개발 DB에는 e-HR에서 받은 실제 직원 메일이 있기 때문이다.
+- **커밋 뒤 발송은 `notifyExecutor`**(2스레드, 대기열 1000)에서 한다. SMTP가 느려도 요청 응답을 잡지 않는다. 대기열이 차면 대기(PENDING)로 두고 5분 재시도 배치가 보낸다. `notify.dispatch.async=false`면 커밋한 스레드에서 보낸다(테스트).
+- **테스트 메일** `POST /api/v1/admin/notification-channels/MAIL/test` `{ to? }`(SYS_ADMIN): 대기열을 거치지 않고 1통을 바로 보내 결과(`sent`, `error`)를 돌려준다. 허용 목록을 따른다. 감사 로그 `NOTIFY_TEST`(V22, 주소 없이 본인 여부·결과). 화면: 관리자 콘솔 "연동" 탭 알림 채널 아래.
+- 운영 켜는 순서: 환경 변수 → `NOTIFY_MAIL_MODE=smtp` → 재시작 → 테스트 메일 → 채널 상태의 대기·실패 확인.
 
 ## J. 확인할 결정 (추천안)
 

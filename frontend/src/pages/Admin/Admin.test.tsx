@@ -174,4 +174,13 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: '실패 다시 보내기' }))
     expect(await screen.findByText('메일 실패 2건을 다시 보냈습니다.')).toBeInTheDocument()
   })
+
+  it('연동 탭: 테스트 메일 보내기', async () => {
+    asRoles(['SYS_ADMIN'])
+    const user = userEvent.setup()
+    renderPage('/admin?tab=integration')
+    await user.type(await screen.findByLabelText('테스트 메일'), 'me@example.internal')
+    await user.click(screen.getByRole('button', { name: '보내기' }))
+    expect(await screen.findByText('보냈습니다. 받은편지함을 확인하세요.')).toBeInTheDocument()
+  })
 })

@@ -198,6 +198,7 @@ SELECT <직책 컬럼>, COUNT(*) FROM <사원 테이블> GROUP BY 1;
 | E-5 | 스테이징 보관 회차 | 7회차. 개인정보 보관 기준 확정 시 조정 |
 | E-6 | 매핑에 없는 재직 코드 처리 | 회차 전체 중단 (잘못 회수하는 것보다 하루 늦는 것이 안전) |
 | E-7 | 기존 수동 PMO·FINANCE 지정자 | 그대로 유지 (자동 부여가 없으므로 충돌 없음) |
+| E-14 | 같은 이메일로 2행(본사 A·자회사 PA 사번 겸직)인 사람을 어떻게 볼지 | ✅ **이메일 = 한 사람, 사번마다 소속** (2026-12-14 결정). 이메일 없는 사람·시스템 계정은 가져오지 않는다. 상세 [`../decisions/E-14-email-identity.md`](../decisions/E-14-email-identity.md), 구현은 §10 2-2 |
 | E-13 | 로컬에 계정이 없는 퇴직자(`retire_flag=Y`, 2012년부터 2,436명)를 만들지 | ✅ **만들지 않는다** (2026-12-13 결정). 로그인·권한에 쓰이지 않는 개인정보만 늘어난다. 이미 있는 계정이 퇴직으로 바뀌면 지금처럼 회수한다. 건너뛴 퇴직자는 생성 건수·미매칭에 넣지 않는다. 구현은 §10 2-1 |
 
 조사 결과로 추가된 결정 E-8~E-12(팀장 직책 코드, 휴직, username 중복, 코드표 누락, 부서 데이터 정리)는 [`ehr-schema-notes.md`](ehr-schema-notes.md) §6.
@@ -214,6 +215,7 @@ IT에 추가로 받을 것 (조사 노트 §5): 읽기 전용 계정, 접속 호
 | 1 ✅ | 의존성(E-1), `EhrProperties.db/mapping`, `StatusCodeMapper`, `JdbcEhrClient` + 테스트 | `JdbcEhrClientTest` 통과 |
 | 2 ✅ | V9(스테이징·dry_run), 동기화에 스테이징·코드 검증·dry-run·보관 정리, 관리자 API `?dryRun=true` | `EhrSyncServiceTest` 확장 통과 |
 | 2-1 ✅ | E-13: `applyEmployee`에서 매칭 계정이 없고 `RETIRED`면 건너뜀(dry-run 예정 건수도 같은 규칙), E-10: 재직자끼리 `login_id`가 겹치면 그 사람들만 건너뛰고 메시지에 건수 | `EhrSyncServiceTest`에 퇴직자 미생성·기존 계정 퇴직 회수·`login_id` 중복 케이스 추가 |
+| 2-2 ✅ | E-14: V21(`app_user_affiliation`, 이메일 유일 인덱스), 동기화를 이메일로 묶은 사람(`EhrPerson`) 단위로, 소관 팀장은 소속 전체, 응답에 `affiliations` | `EhrPersonTest`, `EhrSyncServiceTest` 겸직 7건, `AccessPolicyTest` |
 | 3 ✅ | `docs/api.md`(관리자 API `dryRun`), `features.md` 8장, `design.md` 8장, `backend/CLAUDE.md`(e-HR 설정) | 문서 갱신, 전체 테스트·lint·typecheck |
 | 4 | 운영 전환 절차(§6) | dry-run 결과 확인 후 반영 |
 
