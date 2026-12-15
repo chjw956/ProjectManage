@@ -10,13 +10,50 @@
 
 ## [Unreleased]
 
-로드맵 1단계 "협업 기반"(관리자 역할 분리, 기밀 열람 권한, 감사 로그, 참여자 관리, 내 업무, 알림 화면)과 2단계 2a "업무 카드·칸반·댓글". (설계: `docs/plans/slice-collab-base.md`, `docs/plans/slice-collab-work.md`, 결정: `docs/plans/roadmap-collab-review.md`)
+## [0.6.0] - 2026-12-16
+
+파일럿 준비 버전. 로드맵 1~5단계 전체, 6단계 중 연동 API·온보딩 브리핑·알림 채널(메일 SMTP), 로그 보강, e-HR DB 동기화, 사내 AD 로그인, 운영 배포 구성. (PR #3~#25, 로드맵: `docs/plans/roadmap-collab.md`, 파일럿: `docs/plans/pilot-prep.md`)
+
+> **업그레이드 시 필요한 작업**
+> - DB 마이그레이션 **V6~V22**가 적용된다. V7(업무 상태 `DELAYED` → 진행중), V10·V11·V12·V13·V14는 저장하던 계산 값 컬럼을 지운다(`payment.status`·`timing_type`, `budget_line.spent`·`evidence_status`, `obligation.status`, `project.status` → 보관으로 이관). V17부터 `audit_log`는 UPDATE·DELETE가 거부된다.
+> - 역할 이름이 바뀌었다: `ADMIN` → `SYS_ADMIN`(사업 내용 안 봄), `GOV_MANAGER` → `PMO`. 첫 `SYS_ADMIN`은 DB에서 직접 지정한다 (`docs/ops/deploy.md` §2-7).
+> - local 외 프로필은 로그인(`auth.mode`)이 필요하다. 기본 `none`이면 로그인이 503이다. 운영 설정은 `application-prod.yaml` + 환경 변수(`deploy/projtrack.env.example`: DB 소유자·앱 계정 분리, `AUTH_*`, `EHR_*`, `NOTIFY_*`·`SMTP_*`, `LOG_*`).
+> - 쓰기 요청에 CSRF 헤더(`X-XSRF-TOKEN`)가 필요하다. 화면은 자동으로 붙인다.
+> - 화면 테스트 도구가 vitest 5로 바뀌었다. `npm ci`를 다시 실행한다 (Node 24 LTS 권장).
 
 ### 추가
+- **증적 챗봇 설계 확정** (문서만, `docs/plans/slice-evidence-qa.md`, 결정 Q-1~Q-12): 규칙 응답 + 사업 폴더 본문 검색, LLM 없음. 구현은 다음 단계
 - **알림 메일 실제 발송** (`docs/plans/slice-notify.md` §K): 메일 채널 `smtp` 모드(사내 SMTP, UTF-8 텍스트, STARTTLS 기본 켬, 시간 제한 10초), 커밋 뒤 발송을 별도 스레드로, 받는 사람 허용 목록(`notify.mail.allowed-recipients`, local은 필수), 관리자 콘솔 "테스트 메일"(`POST /api/v1/admin/notification-channels/MAIL/test`, SYS_ADMIN). 의존성 `spring-boot-starter-mail`. 알 수 없는 채널 모드는 이제 시작을 거부한다
 - **DB 마이그레이션 V22** (`V22__notify_test_audit.sql`): 감사 로그 action `NOTIFY_TEST`
 - **본사·자회사 겸직 = 한 사람** (결정 E-14, `docs/decisions/E-14-email-identity.md`): e-HR 동기화가 같은 이메일의 행을 한 사용자로 묶고 사번마다 소속(본사 `HQ`·자회사 `SUB`)을 둔다. 재직상태는 소속 하나라도 재직이면 재직, 소관 팀장은 재직 중인 소속 전체로 판정. `/me`·참여자·사용자 검색·관리자 사용자 응답에 `affiliations`, 화면은 겸직이면 "본사 · 부서 / 자회사 · 부서". 이메일 없는 사람과 시스템·테스트 계정은 가져오지 않는다. 사용자 검색에 이메일 추가
 - **DB 마이그레이션 V21** (`V21__user_affiliation.sql`): `app_user_affiliation`(기존 사번·부서를 옮김), `app_user` 이메일 유일 인덱스(소문자, 빈 값 제외)
+- **배포 구성 D-2**: 운영 프로필(값은 모두 환경 변수, 127.0.0.1 바인드, 쿠키 Secure, API 문서·시드 끔), DB 실행 계정과 Flyway 소유자 계정 분리, `deploy/`(systemd·nginx·환경 변수·DB 계정 SQL), 배포 묶음 `scripts/build-release.sh`(테스트·lint·typecheck 포함), 운영 안내 `docs/ops/deploy.md`(설치·배포·롤백·백업), IT 요청서 `docs/ops/it-request.md`
+- **사내 AD 로그인 D-1** (`docs/plans/pilot-auth-deploy.md`): `POST /api/auth/login`·`logout`, `GET /api/auth/config`. AD(LDAPS 전용) 바인드, 비밀번호 미저장, 같은 계정 10분 5회 실패 → 15분 잠금, 세션 쿠키(유휴 60분) + CSRF, 로그인 화면 `/login`, 사이드바 로그아웃. `auth.mode` = `none`·`ldap`·`fake`(prod 거부)
+- **DB 마이그레이션 V20** (`V20__login_audit.sql`): 감사 로그 `LOGIN`·`LOGIN_FAILED`·`LOGOUT`
+- **알림 채널 6b** (`docs/plans/slice-notify.md`): 유형별 메일·메신저 수신 설정 `/my/notifications`(`GET·PUT /api/v1/me/notification-settings`, 의무 일정·PM 공백 메일은 잠금), 발송 대기 테이블(커밋 뒤 발송, 5·30·120분 재시도, 90일 정리), 기밀 사업은 사업명·내용 없이 링크만, 관리자 채널 상태·실패 다시 보내기(감사 로그 `NOTIFY_RETRY`). 채널 모드 `off`·`log`(가짜 발송)
+- **DB 마이그레이션 V19** (`V19__notification_channels.sql`): `notification_delivery`, 수신 설정
+- **로그 보강 7a·7b** (`docs/plans/logging-review.md`): 요청 로그(요청 ID `X-Request-Id`·사용자, 본문·쿼리 없음), 파일 로그(`LOG_FILE`, 90일), 권한 거부 감사 로그 `DENIED`, 관리자 e-HR 수동 실행 `EHR_SYNC_RUN`, 감사 로그 추가만(트리거). 타임라인 `PROJECT_CREATED`·`FOLDER_CHANGED`·`DOCUMENT_LINKED`·`UNLINKED`·`FILE_SAVED`(OnlyOffice 편집자), 비참여자·기밀 사업 파일 내려받기 `DOWNLOAD`, 열람 권한 만료 `ACCESS_EXPIRED`(매일 01:00)
+- **DB 마이그레이션 V17·V18** (`V17__audit_denied_protect.sql`, `V18__logging_records.sql`)
+- **연동 API·온보딩 브리핑 6a** (`docs/plans/slice-integration.md`): `/api/integration/v1`(클라이언트 토큰 + `X-Integration-User`, scope `read`·`write-events`·`write-weekly`, 기밀 사업·예산 금액 제외). 조회(사업·타임라인·결정·이슈·의무 일정·집행률·브리핑), 등록(회의록 `MEETING`, 결재 완료 `APPROVAL_DONE`, 주간 업데이트, `externalId`로 재전송 안전). 온보딩 브리핑 `/projects/{id}/briefing`(규칙 기반, AI 없음, 활성 PM이 검수본 고정 `BRIEFING_PINNED`), 관리자 콘솔 "연동" 탭
+- **DB 마이그레이션 V16** (`V16__briefing_integration.sql`): `project_briefing`, `timeline_event.external_ref`
+- **사업 템플릿 5b** (`docs/plans/slice-admin.md` §E): 정부과제 유형별 표준 공정·Task·마일스톤·의무 일정(+추가 증빙)·비목, 협약 시작·종료일 기준 오프셋. PMO가 관리·복제·기존 사업에서 초안 만들기, 새 사업 등록 때 선택(`templateId`, `TEMPLATE_APPLIED`). 감사 로그 `TEMPLATE_CHANGED`
+- **DB 마이그레이션 V15** (`V15__project_template.sql`)
+- **관리자 콘솔 5a** `/admin`: PMO 탭(전체 사업 표·PM 지정·보관, 증빙 유형, 내 기밀 열람 요청), SYS_ADMIN 탭(사용자·역할, e-HR 동기화, 감사 로그 조회 — 조회도 `AUDIT_VIEWED`로 기록)
+- **사업 보관(종료)**: 보관은 PM·PMO(기밀 제외), 해제는 PMO만, 사유 필수. 보관 사업은 모두에게 읽기 전용이고 대시보드(기본)·내 업무·캘린더·주간 보고서·알림에서 빠진다
+- **사업 정보 수정** `PUT /api/v1/projects/{id}`: 기간·보안등급·주관 부서는 사유 필수, 보안등급 변경은 감사 로그 `SECURITY_CHANGED`
+- **DB 마이그레이션 V14** (`V14__project_archive.sql`): `project.archived_*`, `project.status` 삭제
+- **증빙 체크리스트 4b** (`docs/plans/slice-evidence.md`): 증빙 유형 코드표(PMO, `EVIDENCE_TYPE_CHANGED`), 집행 항목·의무 일정별 체크리스트(등록 때 기본 유형 자동, 파일은 링크만, 붙이면 제출), 확인완료(PM·PMO, `EVIDENCE_CONFIRMED`), 누락 계산·비목별 누락·대시보드 배지, 정산용 CSV(예산 금액 권한, 감사 로그 `EXPORT`, 수식 방지)
+- **DB 마이그레이션 V13** (`V13__evidence.sql`)
+- **정부사업 의무 일정 4a**: 등록·수정·완료·완료 취소·삭제(활성 PM, 기한 변경·취소·삭제는 사유 필수, `OBLIGATION_DONE`·`OBLIGATION_CHANGED`·`OBLIGATION_DELETED`), 상태·D-day 계산, 전체 캘린더 `GET /api/v1/obligations`, 기한 초과 → 상태 신호 위험, 대시보드 다음 의무 일정 배지, 마감 알림 D-30·14·7(매일 08:00, `OBLIGATION_DUE`). 정부사업 화면(의무 일정·협약·비목·증빙 탭)
+- **DB 마이그레이션 V12** (`V12__obligations.sql`)
+- **정부사업 협약·비목 3b**: `GET·PUT /grant`(관리 권한, 기간·금액 변경은 사유 필수 `GRANT_CHANGED`), 비목 등록·수정·삭제(활성 PM, 예산 변경·삭제 사유 필수 `BUDGET_CHANGED`), 비목별 집행액·잔액·집행률 계산, 총사업비 불일치 경고, 집행 항목의 비목 연결
+- **DB 마이그레이션 V11** (`V11__gov_grant_budget_lines.sql`)
+- **예산 집행 현황 3a** `/projects/{id}/budget` (`docs/plans/slice-budget.md`): 기준 이벤트(미정 허용, 예정일 변경 사유 필수 `BASE_EVENT_CHANGED`), 집행 항목 등록·수정·삭제(활성 PM, 실집행 `PAYMENT_EXECUTED`, 계획·실집행 변경 사유 필수 `PAYMENT_CHANGED`), 상태·시기 분류·요약·월별 소계·누계 계산, 입력 점검 배너, 일정·목록 보기, 그룹웨어 결재 문서 번호·링크. 금액은 `BudgetAmountMasker`, 타임라인 요약에 금액 없음
+- **DB 마이그레이션 V10** (`V10__budget_payments.sql`)
+- **e-HR DB 연동** (`docs/plans/slice-ehr-db.md`): 사내 e-HR(MariaDB) 조회 전용 클라이언트(`ehr.client=db`, 의존성 `mariadb-java-client`), 재직상태 코드 매핑, 스테이징 → 검증 → 안전장치 → 반영, 미리 보기 `POST /api/v1/admin/ehr-sync?dryRun=true`. 계정 없는 퇴직자는 만들지 않음(E-13), 로그인 계정 중복 처리(E-10)
+- **DB 마이그레이션 V9** (`V9__ehr_staging.sql`): `ehr_stg_employee`·`ehr_stg_dept`, `ehr_sync_run.dry_run`
+- **로드맵 2b 기록 화면** (`docs/plans/slice-collab-work.md` §D~G): 이슈 등록·수정·해결(해결 내용 필수, 다시 열기·담당 변경 사유 필수, `ISSUE_ASSIGNED`), 결정 로그(활성 PM만 등록·변경·폐기, 선택 이유 필수, 후속 결정 연결), 타임라인 화면(기간·유형·검색·주요만, 변경 전·후), 주간 업데이트(사업·주차당 1건, `WEEKLY`), 팀 주간 보고서 초안, 금요일 15:00 미작성 알림
+- **DB 마이그레이션 V8** (`V8__collab_work_records.sql`)
 - **칸반 보드** `/projects/{id}/board` (2a): 예정·진행중·검토·완료 열, 드래그·"상태 바꾸기"로 이동, 되돌림 사유 창, 담당·마감·우선순위·공정 필터(URL), 완료는 최근 14일. API `GET /api/v1/projects/{id}/board`
 - **업무 카드** (2a): 상태 `REVIEW`(검토) 추가, 우선순위(`priority`), 카드 상세(관찰·첨부·댓글), WBS Task 상세에도 같은 댓글·첨부
 - **공통 댓글·멘션·관찰자·첨부** (2a): Task·이슈·결정 대상. 조회 권한이면 댓글, `@계정` 멘션 알림(볼 수 없는 사람은 알리지 않고 작성자에게 안내), 삭제 흔적, 관찰자 새 댓글 알림, NAS(사업 폴더 아래)·URL 링크 첨부. 알림 유형 `MENTIONED`, `COMMENT_ADDED`
@@ -43,6 +80,25 @@
 - **업무 상태 변경**: 정방향(예정→진행중→검토→완료)은 사유 없이, 되돌림만 사유 필수 (결정 D-5). 완료를 되돌리면 실제 종료일을 비움
 - **지연은 저장 상태가 아님**: 기존 `DELAYED` 업무는 진행중으로 옮기고 지연은 계산만 (`DELAYED`로 저장하면 400)
 - **타임라인 중요도**: 0 잦은 진행(카드 정방향 이동) / 1 일반 변경(기본) / 2 주요 사건. 사업 홈 최근 동향은 1 이상만, 미갱신 판정은 모든 활동 기준
+- **저장하던 계산 값을 계산으로**: 집행 상태·시기(V10), 비목 집행액(V11)·증빙 상태(V13), 의무 일정 기한 초과(V12), 사업 상태(V14 삭제, 종료는 보관으로)
+- 상태 신호에 예산 집행 지연과 정부사업 의무 기한 초과(위험) 반영
+- e-HR 동기화의 사용자 단위가 사번에서 이메일(사람)로 바뀜 (E-14). 사번·부서는 `app_user_affiliation`으로
+- 커밋 뒤 알림 발송을 별도 스레드(`notifyExecutor`)로
+- 화면 테스트: vitest 4.1 → 5.1, 쓰지 않던 ESLint·`@vitest/ui` 제거 (lint는 oxlint)
+
+### 수정
+- 마일스톤 D-day 부호가 공통 규칙(음수 = 남은 일수)과 반대여서 남은 일정이 기한 초과처럼 보이던 문제
+- 경로 변수 형식 오류 같은 요청 오류가 500으로 나가던 문제 → 400 등 원래 상태
+- 보안 필터의 403(CSRF 등)이 401로 바뀌던 문제
+- 타임라인 필터가 세로로 쌓이던 배치, 착수(`START`) 이벤트 라벨
+- `npm ci`가 의존성 peer 충돌로 실패하던 문제
+
+### 보안
+- 임시 httpBasic 제거, 로그인 필요 API는 세션 없으면 401. 쓰기 요청 CSRF 검사
+- 감사 로그는 DB 트리거로 UPDATE·DELETE 거부(V17), 앱 DB 계정은 DDL·TRUNCATE 불가(운영 계정 분리)
+- 권한 거부 시도를 감사 로그 `DENIED`로 남김
+- 연동 API는 기밀 사업과 예산 금액을 내보내지 않음
+- 알림 메일·메신저: 기밀 사업은 사업명·내용 없이 링크만. local은 받는 사람 허용 목록 없이 SMTP를 켤 수 없음
 
 ## [0.5.0] - 2026-12-01
 
@@ -214,7 +270,8 @@ WBS·간트 화면에서 공정·Task·마일스톤 일정 관리, 담당자 변
 - **API 문서**: springdoc-openapi Swagger UI (`/swagger-ui.html`)
 - **문서**: 설계서 `docs/design.md`, 슬라이스 계획 `docs/plans/slice-01-project-wbs.md`, 화면 참고 이미지 `docs/screens/`
 
-[Unreleased]: https://github.com/chjw956/ProjectManage/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/chjw956/ProjectManage/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/chjw956/ProjectManage/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/chjw956/ProjectManage/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/chjw956/ProjectManage/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/chjw956/ProjectManage/compare/v0.4.0...v0.4.1
