@@ -1,6 +1,6 @@
 # 개발 인수인계: 현재 상태와 다음 할 일
 
-- 작성: 2026-12-14 (다른 컴퓨터로 개발 환경을 옮기기 위해 정리)
+- 작성: 2026-12-14 (다른 컴퓨터로 개발 환경을 옮기기 위해 정리), 갱신: 2026-12-16 (PR #25 머지, 0.6.0)
 - 이 문서는 시점 기록이다. 기능·규칙의 기준은 `CLAUDE.md`, `docs/features.md`, `docs/design.md`, `docs/plans/`에 있다.
 
 ---
@@ -14,7 +14,7 @@
 | JDK | **21** (지금 PC: OpenJDK 21.0.7) | `java -version` |
 | Docker Desktop | 29 이상 (Testcontainers 2.x는 Docker API 1.44 이상 필요) | `docker --version` |
 | Node.js | **24 LTS** 권장 (vitest 5 지원: 22.12 이상의 22, 24, 26 이상. 25는 경고) | `node -v` |
-| Git, GitHub CLI | gh는 PR 작업용 | `git --version`, `gh auth status` |
+| Git, GitHub CLI | gh는 PR 작업용 (없으면 PR은 웹에서 만든다) | `git --version`, `gh auth status` |
 | Claude Code | | `claude --version` |
 
 Maven은 설치하지 않는다 (`backend/mvnw` 사용). macOS Homebrew면 `brew install node@24 && brew link --force node@24`.
@@ -23,9 +23,9 @@ Maven은 설치하지 않는다 (`backend/mvnw` 사용). macOS Homebrew면 `brew
 
 ```bash
 # 1) 받기 — main에 모든 작업이 있다 (§2)
-git clone git@github.com:chjw956/ProjectManage.git
+git clone https://github.com/chjw956/ProjectManage.git   # SSH 키가 있으면 git@github.com:chjw956/ProjectManage.git
 cd ProjectManage
-git log --oneline -5                      # 최근 머지(PR #22 이후)가 보이면 된다
+git log --oneline -5                      # 최근 머지(PR #25 이후)가 보이면 된다
 
 # 2) 로컬 전용 설정 (커밋되지 않는 파일, §4)
 cd backend
@@ -37,7 +37,7 @@ mkdir -p /tmp/nas-mock/erp/contract /tmp/nas-mock/erp/report /tmp/nas-mock/ai-rn
 # 3) DB·문서 서버
 docker compose up -d                      # postgres(5432) + onlyoffice(8081)
 
-# 4) 백엔드 (첫 실행 때 V1~V20 마이그레이션 + 가상 시드)
+# 4) 백엔드 (첫 실행 때 V1~V22 마이그레이션 + 가상 시드)
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 #    다른 터미널에서 확인:  curl -s localhost:8080/actuator/health   → {"status":"UP"}
 
@@ -50,8 +50,8 @@ npm run dev                               # http://localhost:5173
 ### 0-3. 옮긴 환경이 맞는지 확인
 
 ```bash
-cd backend && ./mvnw test                 # 520개 통과 (Docker 필요, 수 분)
-cd ../frontend && npm test && npm run lint && npm run typecheck    # 208개 통과
+cd backend && ./mvnw test                 # 544개 통과 (Docker 필요, 수 분)
+cd ../frontend && npm test && npm run lint && npm run typecheck    # 211개 통과
 ```
 
 화면 확인: 대시보드에 가상 사업들이 보이고, 사이드바 아래 사용자 "김민준"(kminj). 로그인 화면은 local 모드에서는 나오지 않는다 (§6-3).
@@ -69,17 +69,19 @@ cd ../frontend && npm test && npm run lint && npm run typecheck    # 208개 통�
 | 3 비용 | 예산 집행 현황, 협약·비목 | 완료 | V10~V11 |
 | 4 증적·일정 | 의무 일정·캘린더·마감 알림, 증빙 체크리스트·CSV | 완료 | V12~V13 |
 | 5 관리자 콘솔 | 전체 사업·보관·감사 로그 조회, 사업 템플릿 | 완료 | V14~V15 |
-| 6 사내 연동 | 6a 연동 API·온보딩 브리핑, 6b 메일·메신저 수신 설정(가짜 발송) | 6a·6b 완료, **6c 실제 발송은 IT 회신 대기** | V16, V19 |
+| 6 사내 연동 | 6a 연동 API·온보딩 브리핑, 6b 메일·메신저 수신 설정(가짜 발송), 메일 SMTP 실제 발송 | 6a·6b·SMTP 완료(**사내 SMTP 정보·메신저는 IT 회신 대기**). 그룹웨어 SSO는 계획(`plans/slice-sso.md`) | V16, V19, V22 |
 | 로그 보강 | 7a 요청 로그·거부 기록·감사 로그 보호, 7b 업무 기록·파일 추적 | 완료 | V17~V18 |
 | 파일럿 D-1 | 사내 AD 로그인(LDAPS), 세션·CSRF·잠금·로그인 감사 | 완료 (가짜 AD로 검증, **실제 AD는 IT 회신 대기**) | V20 |
 | 파일럿 D-2 | 운영 프로필, systemd·nginx·DB 계정 예시, 배포 묶음 스크립트, 운영 문서 | 완료 (로컬에서 prod 프로필 기동 확인, **실제 서버는 IT 회신 대기**) | — |
+| e-HR 사람 단위 | 이메일 기준 한 사람, 본사·자회사 겸직 소속 (결정 E-14) | 완료 | V21 |
 
-- 테스트: 백엔드 520개, 프론트 208개. lint(oxlint)·typecheck 통과.
+- 테스트: 백엔드 544개, 프론트 211개. lint(oxlint)·typecheck 통과.
+- 버전: **0.6.0** (`CHANGELOG.md`). 태그 `v0.6.0`은 머지 뒤 붙인다.
 - 화면·권한 전체: `docs/features.md`. API: `docs/api.md`.
 
 ## 2. Git·PR 상태
 
-**`main`이 최신이다 (2026-12-14, V20까지).** 열린 PR은 없다.
+**`main`이 최신이다 (2026-12-16, V22까지).** PR #23(인수인계 문서)·#25(e-HR 이메일 기준·SMTP·증적 챗봇 설계)까지 머지했다. `docs/sso-plan`(그룹웨어 SSO 계획)은 별도 PR.
 
 - 경위: #11~#19를 위로 쌓아(stack) 만들면서 `main`이 아니라 바로 아래 브랜치로 머지했다. #20의 base를 `main`으로 바꿔(`main`에만 있던 PR #9 문서와의 충돌은 해결) #11~#20을 한 번에 넣고, #21(테스트 의존성)·#22(IT 요청서·인수인계 문서)를 머지했다.
 - 옛 기능 브랜치(`feat/*`, `docs/*`, `chore/*`)는 모두 `main`에 들어 있다. 새 작업에 쓰지 않는다.
@@ -104,10 +106,10 @@ git checkout -b feat/<작업 이름>          # 새 작업
 
 | # | 할 일 | 비고 |
 |------|------|------|
-| N-1 | `docs/plans/pilot-prep.md` 상태 갱신 | §4 표가 아직 로그인·배포를 "막는 문제"로 적고 있다 → 구현됨, IT 회신 대기 |
+| ~~N-1~~ | `docs/plans/pilot-prep.md` 상태 갱신 | **완료 (2026-12-16)**: §4 로그인·배포 구현됨, IT 회신 대기 |
 | N-2 | **파일럿 지표 SQL** (pilot-prep D-4) | 주간 업데이트 작성률, 사업당 결정·이슈 수, 업무 카드 사용률 등 §7 지표. 조회만 |
 | N-3 | **역할별 1장 안내서** (pilot-prep D-5) | PM / 참여자 / 팀장·PMO. `docs/features.md`에서 발췌, `docs/guide/` |
-| N-4 | `CHANGELOG.md` 갱신 | `Unreleased`가 2a까지만 적혀 있다. 2b~D-2(V8~V20) 추가, 파일럿 전에 버전(0.6.0) 붙이기 |
+| ~~N-4~~ | `CHANGELOG.md` 갱신 | **완료 (2026-12-16)**: 0.6.0 (V6~V22), pom·package.json 버전 0.6.0 |
 | N-5 | **증적 챗봇 Q-a** (색인·본문 검색) → Q-b (규칙 응답·화면) | 설계 확정(2026-12-15): `docs/plans/slice-evidence-qa.md`. N-1~N-4 뒤, LLM 없음. Tika·hwplib 추가 승인됨. 본문 색인은 정보보안 확인(L-5) 중 |
 
 ### 3-3. IT 회신 뒤
@@ -115,7 +117,7 @@ git checkout -b feat/<작업 이름>          # 새 작업
 1. 개발 서버 설치 (`docs/ops/deploy.md` §2): 실제 AD 로그인 확인(`AUTH_LDAP_MATCH` 결정), e-HR dry-run → 첫 동기화 → 첫 SYS_ADMIN 지정.
 2. 파일럿 1주 전 리허설: 가상 사업으로 전 기능, 백업·복구 리허설, 30분 시연.
 3. 파일럿 6주 운영: 주 1회 배포, 피드백(버그 즉시 / 불편 다음 배포 / 기능 요청 파일럿 뒤).
-4. 게이트(주간 업데이트 작성률 80%, 사업당 결정·이슈 3건) 통과 뒤: 6c 메일·메신저 실제 발송, 사내 SSO, 법인카드·그룹웨어 연동, 자연어 질의.
+4. 게이트(주간 업데이트 작성률 80%, 사업당 결정·이슈 3건) 통과 뒤: 메일 발송 켜기·메신저 연결, 그룹웨어 SSO(`plans/slice-sso.md`, 암호화 세부 회신 뒤), 법인카드·그룹웨어 연동.
 
 ## 4. 커밋되지 않는 로컬 파일
 
