@@ -33,7 +33,7 @@ public record DocQaProperties(
 ) {
 
     /**
-     * @param cron              새벽 전체 훑기 (기본 03:00)
+     * @param cron              새벽 전체 훑기 (기본 04:00, DB 백업 뒤)
      * @param pollDelay         대기열 확인 간격 (R-3)
      * @param workers           동시에 추출하는 파일 수
      * @param maxFileMb         이보다 큰 파일은 SKIPPED(TOO_LARGE)

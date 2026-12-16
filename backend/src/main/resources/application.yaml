@@ -42,7 +42,7 @@ docqa:
   enabled: ${DOCQA_ENABLED:false}
   async: true                        # 계기 처리를 색인 작업 스레드에서 (테스트는 false)
   index:
-    cron: ${DOCQA_INDEX_CRON:0 0 3 * * *}   # 새벽 전체 훑기
+    cron: ${DOCQA_INDEX_CRON:0 0 4 * * *}   # 새벽 전체 훑기 (03:30 DB 백업 뒤, 결정 X-2)
     poll-delay: 30s                  # 대기열 확인 간격
     workers: ${DOCQA_INDEX_WORKERS:2}
     max-file-mb: 50                  # 넘으면 색인 안 함(TOO_LARGE)

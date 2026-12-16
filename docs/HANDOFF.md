@@ -1,6 +1,6 @@
 # 개발 인수인계: 현재 상태와 다음 할 일
 
-- 작성: 2026-12-14 (다른 컴퓨터로 개발 환경을 옮기기 위해 정리), 갱신: 2026-12-16 (PR #25 머지, 0.6.0)
+- 작성: 2026-12-14 (다른 컴퓨터로 개발 환경을 옮기기 위해 정리), 갱신: 2026-12-16 (PR #34 증적 챗봇 머지, 0.7.0)
 - 이 문서는 시점 기록이다. 기능·규칙의 기준은 `CLAUDE.md`, `docs/features.md`, `docs/design.md`, `docs/plans/`에 있다.
 
 ---
@@ -33,11 +33,12 @@ printf 'ONLYOFFICE_JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
 cp src/main/resources/application-local.yml.template src/main/resources/application-local.yml
 #    → application-local.yml 의 onlyoffice.jwt-secret 을 .env 의 값과 똑같이 바꾼다
 mkdir -p /tmp/nas-mock/erp/contract /tmp/nas-mock/erp/report /tmp/nas-mock/ai-rnd/kickoff
+#    증적 챗봇 시연 파일까지: scripts/nas-mock-docqa.sh (Windows Git Bash는 NAS_MOCK_ROOT=C:/tmp/nas-mock)
 
 # 3) DB·문서 서버
 docker compose up -d                      # postgres(5432) + onlyoffice(8081)
 
-# 4) 백엔드 (첫 실행 때 V1~V22 마이그레이션 + 가상 시드)
+# 4) 백엔드 (첫 실행 때 V1~V23 마이그레이션 + 가상 시드)
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 #    다른 터미널에서 확인:  curl -s localhost:8080/actuator/health   → {"status":"UP"}
 
@@ -50,8 +51,8 @@ npm run dev                               # http://localhost:5173
 ### 0-3. 옮긴 환경이 맞는지 확인
 
 ```bash
-cd backend && ./mvnw test                 # 544개 통과 (Docker 필요, 수 분)
-cd ../frontend && npm test && npm run lint && npm run typecheck    # 211개 통과
+cd backend && ./mvnw test                 # 683개 통과 (Docker 필요, 수 분)
+cd ../frontend && npm test && npm run lint && npm run typecheck    # 227개 통과
 ```
 
 화면 확인: 대시보드에 가상 사업들이 보이고, 사이드바 아래 사용자 "김민준"(kminj). 로그인 화면은 local 모드에서는 나오지 않는다 (§6-3).
@@ -74,14 +75,15 @@ cd ../frontend && npm test && npm run lint && npm run typecheck    # 211개 통�
 | 파일럿 D-1 | 사내 AD 로그인(LDAPS), 세션·CSRF·잠금·로그인 감사 | 완료 (가짜 AD로 검증, **실제 AD는 IT 회신 대기**) | V20 |
 | 파일럿 D-2 | 운영 프로필, systemd·nginx·DB 계정 예시, 배포 묶음 스크립트, 운영 문서 | 완료 (로컬에서 prod 프로필 기동 확인, **실제 서버는 IT 회신 대기**) | — |
 | e-HR 사람 단위 | 이메일 기준 한 사람, 본사·자회사 겸직 소속 (결정 E-14) | 완료 | V21 |
+| 증적 챗봇 (N-5) | 본문 색인·본문 검색·규칙 응답·화면, LLM 없음 (`plans/slice-evidence-qa.md`) | 완료, **기본 꺼짐**. 켜기는 정보보안 회신(L-5) 뒤 `ops/deploy.md` §9 | V23 |
 
-- 테스트: 백엔드 544개, 프론트 211개. lint(oxlint)·typecheck 통과.
-- 버전: **0.6.0** (`CHANGELOG.md`). 태그 `v0.6.0`은 머지 뒤 붙인다.
+- 테스트: 백엔드 683개, 프론트 227개. lint(oxlint)·typecheck 통과.
+- 버전: **0.7.0** (`CHANGELOG.md`). 태그 `v0.7.0`은 머지 뒤 붙인다.
 - 화면·권한 전체: `docs/features.md`. API: `docs/api.md`.
 
 ## 2. Git·PR 상태
 
-**`main`이 최신이다 (2026-12-16, V22까지).** PR #23(인수인계 문서)·#25(e-HR 이메일 기준·SMTP·증적 챗봇 설계)까지 머지했다. `docs/sso-plan`(그룹웨어 SSO 계획)은 별도 PR.
+**`main`이 최신이다 (2026-12-16, V23까지).** PR #34(증적 챗봇 화면)까지 머지했다. `docs/sso-plan`(그룹웨어 SSO 계획)은 별도 PR.
 
 - 경위: #11~#19를 위로 쌓아(stack) 만들면서 `main`이 아니라 바로 아래 브랜치로 머지했다. #20의 base를 `main`으로 바꿔(`main`에만 있던 PR #9 문서와의 충돌은 해결) #11~#20을 한 번에 넣고, #21(테스트 의존성)·#22(IT 요청서·인수인계 문서)를 머지했다.
 - 옛 기능 브랜치(`feat/*`, `docs/*`, `chore/*`)는 모두 `main`에 들어 있다. 새 작업에 쓰지 않는다.
@@ -110,7 +112,8 @@ git checkout -b feat/<작업 이름>          # 새 작업
 | ~~N-2~~ | 파일럿 지표 SQL (pilot-prep D-4) | **완료 (2026-12-16)**: `docs/plans/pilot-metrics.sql`, 조회 전용 계정 예시 `deploy/db/roles.sql.example` |
 | ~~N-3~~ | 역할별 1장 안내서 (pilot-prep D-5) | **완료 (2026-12-16)**: `docs/guide/` (README·pm·member·lead-pmo). 문의처 칸은 U-2 뒤 채운다 |
 | ~~N-4~~ | `CHANGELOG.md` 갱신 | **완료 (2026-12-16)**: 0.6.0 (V6~V22), pom·package.json 버전 0.6.0 |
-| N-5 | **증적 챗봇 Q-a** (색인·본문 검색) → Q-b (규칙 응답·화면) | 설계 확정(2026-12-15): `docs/plans/slice-evidence-qa.md`. **증적 챗봇 Q-a1~Q-b2 구현 완료(2026-12-16, V23, 기본 꺼짐)**: 색인·본문 검색·규칙 응답·화면. 켜기 전 정보보안 확인(it-request L-5)과 첫 색인 미리보기(관리 → 연동)가 남았다. LLM 없음. 본문 색인은 정보보안 확인(L-5) 중 |
+| ~~N-5~~ | 증적 챗봇 Q-a·Q-b | **완료 (2026-12-16)**: `docs/plans/slice-evidence-qa.md`, V23, 기본 꺼짐 |
+| ~~N-6~~ | 챗봇 운영 준비·0.7.0 정리 | **완료 (2026-12-16)**: 환경 변수·켜는 순서(`ops/deploy.md` §9)·백업에서 색인 제외(X-1)·새벽 색인 04:00(X-2)·시연 파일 스크립트(X-3) |
 
 ### 3-3. IT 회신 뒤
 
