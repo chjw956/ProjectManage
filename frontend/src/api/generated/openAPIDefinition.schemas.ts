@@ -310,6 +310,7 @@ export interface ProjectFolderResponse {
   nasPath?: string;
   description?: string;
   sortOrder?: number;
+  amountSensitive?: boolean;
 }
 
 export interface BaseEventRequest {
@@ -630,6 +631,59 @@ export interface EvidenceDefaultsResponse {
   added?: number;
 }
 
+export interface AskRequest {
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  question: string;
+}
+
+export interface Action {
+  intent?: string;
+  q?: string;
+  targetType?: string;
+  targetId?: number;
+  evidenceTypeId?: number;
+}
+
+export interface AskItem {
+  kind?: string;
+  label?: string;
+  fileKey?: string;
+  path?: string;
+  sub?: string;
+}
+
+export interface MatchRange {
+  start?: number;
+  length?: number;
+}
+
+export interface Passage {
+  fileName?: string;
+  path?: string;
+  fileKey?: string;
+  locator?: string;
+  text?: string;
+  matches?: MatchRange[];
+}
+
+export interface Choice {
+  label?: string;
+  action?: Action;
+}
+
+export interface AskResponse {
+  intent?: string;
+  message?: string;
+  items?: AskItem[];
+  passages?: Passage[];
+  choices?: Choice[];
+  followUps?: Choice[];
+  excludedSensitive?: number;
+}
+
 export interface DecisionCreateRequest {
   decisionDate?: string;
   /** @minLength 1 */
@@ -933,6 +987,25 @@ export interface EhrSyncRunResponse {
   message?: string;
 }
 
+export type EstimateByExtension = {[key: string]: number};
+
+export interface ProjectEstimate {
+  projectId?: number;
+  files?: number;
+  supported?: number;
+  unsupported?: number;
+  tooLarge?: number;
+  overLimit?: number;
+  supportedBytes?: number;
+}
+
+export interface Estimate {
+  projects?: ProjectEstimate[];
+  byExtension?: EstimateByExtension;
+  totalBytes?: number;
+  supportedBytes?: number;
+}
+
 export interface IntegrationMeetingRequest {
   externalId?: string;
   date?: string;
@@ -1012,6 +1085,15 @@ export interface IssueStatusRequest {
      */
   status: string;
   resolution?: string;
+  reason?: string;
+}
+
+export interface AmountSensitiveRequest {
+  amountSensitive: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 1000
+     */
   reason?: string;
 }
 
@@ -1221,6 +1303,28 @@ export interface EvidenceOverview {
   canWrite?: boolean;
   canConfirm?: boolean;
   canExport?: boolean;
+}
+
+export interface StatusResponse {
+  enabled?: boolean;
+  indexed?: number;
+  pending?: number;
+  failed?: number;
+  skipped?: number;
+  lastIndexedAt?: string;
+  reasonDisabled?: string;
+  canReindex?: boolean;
+}
+
+export interface FileResponse {
+  fileId?: number;
+  fileName?: string;
+  path?: string;
+  status?: string;
+  skipReason?: string;
+  error?: string;
+  sizeBytes?: number;
+  modifiedAt?: string;
 }
 
 export interface BudgetInputCheck {
@@ -1447,6 +1551,22 @@ export interface IntegrationClientInfo {
   tokenConfigured?: boolean;
 }
 
+export interface AdminProject {
+  projectId?: number;
+  indexed?: number;
+  pending?: number;
+  failed?: number;
+  skipped?: number;
+  chunks?: number;
+}
+
+export interface AdminStatus {
+  enabled?: boolean;
+  queueLength?: number;
+  failedTotal?: number;
+  projects?: AdminProject[];
+}
+
 export interface AuditLogRow {
   auditId?: number;
   occurredAt?: string;
@@ -1646,6 +1766,10 @@ export type ListTimelineParams = {
   major?: boolean;
   page?: number;
   size?: number;
+};
+
+export type FilesParams = {
+  status?: string;
 };
 
 export type GetBudgetParams = {

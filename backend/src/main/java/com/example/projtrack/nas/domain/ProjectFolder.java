@@ -34,4 +34,8 @@ public class ProjectFolder extends AuditableEntity {
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder = 0;
+
+    /** 예산 자료 폴더: 아래 파일의 본문 문단은 예산 금액 권한자만 검색된다 (slice-evidence-qa.md Q-5) */
+    @Column(name = "amount_sensitive", nullable = false)
+    private boolean amountSensitive = false;
 }

@@ -1202,6 +1202,83 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 
 ---
 
+## 증적 챗봇 (DocQa)
+
+설계: `docs/plans/slice-evidence-qa.md` (결정 Q-1~Q-12, T-1~T-6). **LLM 없이** 플랫폼이 사업 폴더 파일 본문을 색인하고 찾아 준다. 지금(Q-a2)은 **본문 검색만** 한다. 질문 해석·규칙 응답(증빙 누락·기한 등)·화면은 Q-b.
+
+| 공통 | 규칙 |
+|------|------|
+| 권한 | 사업 **조회 권한**(참여자, 소관 팀장, PMO(일반 사업)). PMO 비참여 조회는 감사 로그 `READ`에 `detail.via = "DOCQA"` |
+| 기밀 사업 | 모든 `docqa` API가 **`403`** + `reason: "SECRET"` (참여자 포함, 색인도 없다) |
+| 꺼짐 | `docqa.enabled=false`(기본)면 묻기·다시 색인 **`409`** + `reason: "OFF"`. 현황은 `200` + `reasonDisabled: "OFF"` |
+| 금액 민감 문단 | 예산 금액 권한자(PM·승인권자·재무·PMO, 기밀 제외)만 검색된다. 그 외에는 SQL에서 빼고 `excludedSensitive`에 수만 |
+| 질문 | 1~300자. **저장하지 않고 서버 로그에도 남기지 않는다** (결과 건수·시간만) |
+| 제한 | 사용자당 분당 20회(`docqa.rate-limit`), 넘으면 **`429`** + `reason: "RATE_LIMIT"` |
+| 보관 사업 | 묻기·현황은 된다. 다시 색인은 `403` |
+
+### POST /api/v1/projects/{projectId}/docqa/ask
+`{ "question": "검수조서 납품일 어디 있어?" }`
+
+```json
+{
+  "intent": "FILE_SEARCH",
+  "message": "파일 본문에서 관련 문단 1개를 찾았습니다. 판단은 원본을 확인하세요.",
+  "items": [],
+  "passages": [
+    { "fileName": "가상 검수조서.pdf", "path": "/mnt/nas/…/가상 검수조서.pdf", "fileKey": "df2a…", "locator": "p.2",
+      "text": "가상 장비 검수조서. 납품일은 2026-05-10이며 …", "matches": [ { "start": 6, "length": 4 }, { "start": 12, "length": 3 } ] }
+  ],
+  "choices": [],
+  "followUps": [],
+  "excludedSensitive": 0
+}
+```
+
+| 필드 | 설명 |
+|------|------|
+| `intent` | 지금은 항상 `FILE_SEARCH` (Q-b에서 규칙 응답 의도가 추가된다) |
+| `message` | 고정 틀 문장. 결과 없음·폴더 없음·색인 없음·금액 제외·검색어 없음(꼬리말과 1글자뿐)을 구분해 안내 |
+| `passages[]` | 상위 5개, **한 파일에서 최대 2개**. `text`는 문단(최대 500자), `locator`는 위치(`p.3`·`시트 집행내역`·`슬라이드 2`, 없으면 null), `matches`는 `text` 안의 강조 위치. `fileKey`로 기존 파일 열기(`/api/files/stream`, OnlyOffice — 권한 재검사) |
+| `items[]`·`choices[]`·`followUps[]` | Q-b용 (지금은 빈 배열). `{ kind, label, fileKey, path, sub }` / `{ label, action: { intent, q, targetType, targetId, evidenceTypeId } }` |
+| `excludedSensitive` | 금액 권한이 없어 뺀 문단 수 |
+
+- 검색: 질문에서 꼬리말(`docqa.stopwords`)을 빼고 색인과 같은 2글자 토큰을 만들어 하나라도 맞는 문단을 찾는다. 점수 = DB 순위(`ts_rank_cd`) + 질문 단어가 띄어쓰기 무시하고 그대로 있으면 가산 + 파일명 일치 가산.
+
+**`400`**: 질문 없음·300자 초과 · **`403`**: 조회 권한 없음, 기밀 · **`409`**: 꺼짐 · **`429`**: 질문 수 초과
+
+### GET …/docqa/status
+조회 권한. `{ enabled, indexed, pending, failed, skipped, lastIndexedAt, reasonDisabled, canReindex }`
+
+- `reasonDisabled`: `OFF`(꺼짐) / `NO_FOLDER`(등록 폴더 없음) / null
+- `canReindex`: 다시 색인·실패 목록 버튼 (활성 PM, 보관 아님)
+
+### GET …/docqa/files?status=FAILED|SKIPPED
+**활성 PM만.** 색인되지 않은 파일 `[{ fileId, fileName, path, status, skipReason, error, sizeBytes, modifiedAt }]` (경로순, 최대 1,000건). 기본 `FAILED`, 그 외 값은 `400`.
+
+| `skipReason` | 뜻 |
+|------|------|
+| `UNSUPPORTED` | 지원하지 않는 형식 (지원: PDF, DOCX·DOC, XLSX·XLS, PPTX·PPT, HWP, HWPX, TXT·CSV·MD) |
+| `TOO_LARGE` | 크기 상한(`docqa.index.max-file-mb`, 기본 50MB) 초과 |
+| `NO_TEXT` | 본문 없음 (스캔 PDF·빈 문서) |
+| `FILE_LIMIT` | 사업당 파일 수 상한(기본 5,000개) 초과 |
+
+`error`는 실패 요약(오류 종류 + 메시지 앞부분, 본문 없음) 또는 메모(본문이 글자 수 상한에서 잘림).
+
+### POST …/docqa/reindex
+**활성 PM만**, 보관 사업 `403`, 꺼짐 `409`. 사업 전체를 다시 추출하도록 표시하고 **`202`**. 커밋 뒤 색인 작업이 그 사업을 훑는다.
+
+### PATCH /api/v1/projects/{projectId}/folders/{folderId}/amount-sensitive
+`{ "amountSensitive": true, "reason"? }` → `200` 폴더 (`ProjectFolderResponse`). **활성 PM만**, 보관 사업 `403`.
+"예산 자료 폴더"로 표시하면 그 아래 파일의 문단은 예산 금액 권한자만 검색된다 (Q-5). 타임라인 `FOLDER_CHANGED` (`NAS 폴더 예산 자료 표시 켬: 이름`, 사유 선택). 폴더 목록 응답에 `amountSensitive`가 있다.
+
+### 관리자 (SYS_ADMIN, 사업 내용 없음)
+| API | 내용 |
+|------|------|
+| `GET /api/v1/admin/docqa` | `{ enabled, queueLength, failedTotal, projects: [{ projectId, indexed, pending, failed, skipped, chunks }] }` — 사업 ID와 건수만 |
+| `POST /api/v1/admin/docqa/estimate` | 첫 색인 전 미리보기: `{ projects: [{ projectId, files, supported, unsupported, tooLarge, overLimit, supportedBytes }], byExtension: { "pdf": 12 }, totalBytes, supportedBytes }`. 색인 대상 사업(기밀·보관 제외)의 폴더를 훑어 **세기만** 한다(본문을 읽지 않고, 파일명을 내보내지 않음). 꺼져 있어도 된다 |
+
+---
+
 ## 연동 API (Integration)
 
 설계: `docs/plans/slice-integration.md` §A·§B·§D (결정 I-2·I-5·I-6·I-7). Base URL `/api/integration/v1`. 사내 LLM 허브·회의록 파이프라인·그룹웨어 전용.

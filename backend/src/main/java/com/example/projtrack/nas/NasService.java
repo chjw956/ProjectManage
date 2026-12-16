@@ -109,6 +109,26 @@ public class NasService {
         folderRepo.delete(folder);
     }
 
+    /**
+     * 예산 자료 폴더 표시 (slice-evidence-qa.md §D·Q-5, 결정 T-3). 활성 PM만, 사유 선택.
+     * 누가 어떤 본문 문단을 검색할 수 있는지가 바뀌므로 타임라인 FOLDER_CHANGED에 남기고, 색인의 민감 표시를 다시 매긴다.
+     */
+    @Transactional
+    public ProjectFolderResponse setAmountSensitive(Long projectId, Long folderId, boolean sensitive, String reason) {
+        accessChecker.checkActivePm(projectId);
+        accessChecker.requireNotArchived(projectId);
+        ProjectFolder folder = folderRepo.findByFolderIdAndProjectProjectId(folderId, projectId)
+            .orElseThrow(() -> new NoSuchElementException("Folder not found: " + folderId));
+        if (folder.isAmountSensitive() == sensitive) return toResponse(folder);
+        folder.setAmountSensitive(sensitive);
+        history.record(projectId, "FOLDER_CHANGED",
+            "NAS 폴더 예산 자료 표시 " + (sensitive ? "켬" : "끔") + ": " + folder.getLabel(),
+            java.util.Map.of("amountSensitive", !sensitive), java.util.Map.of("amountSensitive", sensitive),
+            reason == null || reason.isBlank() ? null : reason.strip(), "FOLDER", folderId);
+        events.publishEvent(new DocSourceChangedEvent(projectId));
+        return toResponse(folderRepo.save(folder));
+    }
+
     /** 폴더 변경 이력용 상태 (logging-review.md L-E). 정렬 순서는 넣지 않는다 */
     private static java.util.Map<String, Object> folderState(ProjectFolder f) {
         java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
@@ -233,7 +253,8 @@ public class NasService {
             f.getLabel(),
             f.getNasPath(),
             f.getDescription(),
-            f.getSortOrder()
+            f.getSortOrder(),
+            f.isAmountSensitive()
         );
     }
 
