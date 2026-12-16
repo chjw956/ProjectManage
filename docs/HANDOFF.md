@@ -107,7 +107,7 @@ git checkout -b feat/<작업 이름>          # 새 작업
 | # | 할 일 | 비고 |
 |------|------|------|
 | ~~N-1~~ | `docs/plans/pilot-prep.md` 상태 갱신 | **완료 (2026-12-16)**: §4 로그인·배포 구현됨, IT 회신 대기 |
-| N-2 | **파일럿 지표 SQL** (pilot-prep D-4) | 주간 업데이트 작성률, 사업당 결정·이슈 수, 업무 카드 사용률 등 §7 지표. 조회만 |
+| ~~N-2~~ | 파일럿 지표 SQL (pilot-prep D-4) | **완료 (2026-12-16)**: `docs/plans/pilot-metrics.sql`, 조회 전용 계정 예시 `deploy/db/roles.sql.example` |
 | N-3 | **역할별 1장 안내서** (pilot-prep D-5) | PM / 참여자 / 팀장·PMO. `docs/features.md`에서 발췌, `docs/guide/` |
 | ~~N-4~~ | `CHANGELOG.md` 갱신 | **완료 (2026-12-16)**: 0.6.0 (V6~V22), pom·package.json 버전 0.6.0 |
 | N-5 | **증적 챗봇 Q-a** (색인·본문 검색) → Q-b (규칙 응답·화면) | 설계 확정(2026-12-15): `docs/plans/slice-evidence-qa.md`. N-1~N-4 뒤, LLM 없음. Tika·hwplib 추가 승인됨. 본문 색인은 정보보안 확인(L-5) 중 |

@@ -51,6 +51,7 @@ psql -U postgres -v owner_pw="'<소유자 비밀번호>'" -v app_pw="'<앱 비�
 - `projtrack_owner`: 테이블 소유, Flyway 마이그레이션만.
 - `projtrack_app`: 앱 연결. 읽기·쓰기만 하고 소유자가 아니라 감사 로그 보호 트리거를 끌 수 없다.
 - **첫 기동 뒤** 파일 아래쪽의 `REVOKE … ON audit_log`와 확인 쿼리 두 개(0행)를 실행한다.
+- 파일럿 지표를 집계할 때만 맨 아래 `projtrack_readonly`(지표 SQL이 읽는 10개 테이블 SELECT만, 읽기 전용 트랜잭션 기본) 블록을 실행한다. 감사 로그는 볼 수 없다. 파일럿이 끝나면 `DROP ROLE`. 지표 SQL: `docs/plans/pilot-metrics.sql`.
 
 ### 2-4. 환경 변수
 
