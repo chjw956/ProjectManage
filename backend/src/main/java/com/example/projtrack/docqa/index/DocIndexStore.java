@@ -234,6 +234,95 @@ public class DocIndexStore {
         jdbc.update("DELETE FROM doc_index_file WHERE file_id = ?", fileId);
     }
 
+    // ---------------------------------------------------------------- 검색·현황 (Q-a2)
+
+    /** 검색 후보 문단. {@code nasPath}는 원본 열기 키를 만들 때 쓴다 */
+    public record Hit(long chunkId, long fileId, String fileName, String nasPath, String locator, String content, double rank) {}
+
+    /**
+     * 토큰 중 하나라도 맞는 문단을 순위 순으로 (slice-evidence-qa.md §B). 사업 조건과 금액 민감 거르기를 SQL에서 한다
+     * (조회 뒤 거르기 아님, §D). {@code tsquery}는 {@link #orQuery} 리터럴
+     */
+    public List<Hit> search(long projectId, String tsquery, boolean includeSensitive, int limit) {
+        return jdbc.query("""
+            SELECT c.chunk_id, c.file_id, f.file_name, f.nas_path, c.locator, c.content,
+                   ts_rank_cd(c.tokens, q.q) AS rank
+            FROM doc_index_chunk c
+            JOIN doc_index_file f ON f.file_id = c.file_id
+            CROSS JOIN (SELECT ?::tsquery AS q) q
+            WHERE c.project_id = ? AND f.project_id = c.project_id AND f.status = 'INDEXED'
+              AND c.tokens @@ q.q
+              AND (? OR NOT (c.amount_sensitive OR f.amount_sensitive))
+            ORDER BY rank DESC, c.chunk_id
+            LIMIT ?""",
+            (rs, i) -> new Hit(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                rs.getString(6), rs.getDouble(7)),
+            tsquery, projectId, includeSensitive, limit);
+    }
+
+    /** 금액 권한이 없어 뺀 문단 수 (Q-5 안내) */
+    public int countSensitiveHits(long projectId, String tsquery) {
+        Integer n = jdbc.queryForObject("""
+            SELECT count(*) FROM doc_index_chunk c JOIN doc_index_file f ON f.file_id = c.file_id
+            WHERE c.project_id = ? AND f.status = 'INDEXED' AND c.tokens @@ ?::tsquery
+              AND (c.amount_sensitive OR f.amount_sensitive)""", Integer.class, projectId, tsquery);
+        return n == null ? 0 : n;
+    }
+
+    /** 토큰 OR 검색식 리터럴 ({@code 'a' | 'b'}). 토큰은 한글·영문 소문자·숫자만이라 이스케이프가 필요 없다 */
+    public static String orQuery(List<String> tokens) {
+        return String.join(" | ", tokens.stream().map(t -> "'" + t + "'").toList());
+    }
+
+    public record Counts(int indexed, int pending, int failed, int skipped, OffsetDateTime lastIndexedAt) {}
+
+    public Counts counts(long projectId) {
+        return jdbc.queryForObject("""
+            SELECT count(*) FILTER (WHERE status = 'INDEXED'), count(*) FILTER (WHERE status = 'PENDING'),
+                   count(*) FILTER (WHERE status = 'FAILED'), count(*) FILTER (WHERE status = 'SKIPPED'),
+                   max(indexed_at)
+            FROM doc_index_file WHERE project_id = ?""",
+            (rs, i) -> new Counts(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
+                rs.getObject(5, OffsetDateTime.class)), projectId);
+    }
+
+    public int folderCount(long projectId) {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM project_folder WHERE project_id = ?", Integer.class, projectId);
+        return n == null ? 0 : n;
+    }
+
+    public record ProblemFile(long fileId, String fileName, String nasPath, String status, String skipReason,
+                              String error, long sizeBytes, OffsetDateTime modifiedAt) {}
+
+    /** 색인되지 않은 파일 (FAILED·SKIPPED) */
+    public List<ProblemFile> problemFiles(long projectId, String status) {
+        return jdbc.query("""
+            SELECT file_id, file_name, nas_path, status, skip_reason, error, size_bytes, modified_at
+            FROM doc_index_file WHERE project_id = ? AND status = ? ORDER BY nas_path LIMIT 1000""",
+            (rs, i) -> new ProblemFile(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                rs.getString(5), rs.getString(6), rs.getLong(7), rs.getObject(8, OffsetDateTime.class)),
+            projectId, status);
+    }
+
+    /** 다시 색인: 색인기 버전을 0으로 낮춰 다음 훑기에서 모든 파일을 다시 추출하게 한다 */
+    public int resetVersion(long projectId) {
+        return jdbc.update("UPDATE doc_index_file SET indexer_version = 0, sha256 = NULL, updated_by = ?, updated_at = now() WHERE project_id = ?",
+            SYSTEM, projectId);
+    }
+
+    public record ProjectCounts(long projectId, int indexed, int pending, int failed, int skipped, long chunks) {}
+
+    /** 관리자 현황: 사업 ID별 건수만 (사업 내용·파일명 없음) */
+    public List<ProjectCounts> countsByProject() {
+        return jdbc.query("""
+            SELECT f.project_id,
+                   count(*) FILTER (WHERE f.status = 'INDEXED'), count(*) FILTER (WHERE f.status = 'PENDING'),
+                   count(*) FILTER (WHERE f.status = 'FAILED'), count(*) FILTER (WHERE f.status = 'SKIPPED'),
+                   coalesce(sum(f.chunk_count), 0)
+            FROM doc_index_file f GROUP BY f.project_id ORDER BY f.project_id""",
+            (rs, i) -> new ProjectCounts(rs.getLong(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getLong(6)));
+    }
+
     private static Timestamp ts(OffsetDateTime t) {
         return Timestamp.from(t.withOffsetSameInstant(ZoneOffset.UTC).toInstant());
     }

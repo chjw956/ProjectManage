@@ -6,5 +6,7 @@ public record ProjectFolderResponse(
     String label,
     String nasPath,
     String description,
-    int sortOrder
+    int sortOrder,
+    /** 예산 자료 폴더 (증적 챗봇 금액 민감) */
+    boolean amountSensitive
 ) {}

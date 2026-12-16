@@ -95,15 +95,28 @@ public class AuditRecorder {
         repo.save(log);
     }
 
+    /** 요청 속성: 감사 로그 detail.via (연동 API 밖에서 어느 기능을 거쳤는지, 예: {@code DOCQA}) */
+    public static final String VIA_ATTR = "projtrack.audit.via";
+
     /**
-     * 연동 API를 거친 요청이면 detail에 {@code via: 클라이언트 ID}를 붙인다 (slice-integration.md §A).
-     * detail이 JSON 객체가 아니면 {@code {via, detail}}로 감싼다.
+     * 지금 요청이 어느 기능을 거쳤는지 표시한다. 이후 이 요청에서 남기는 감사 로그 detail에 {@code via}가 붙는다.
+     * 요청 밖(스케줄러 등)에서는 아무것도 하지 않는다.
+     */
+    public static void markVia(String via) {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            attrs.getRequest().setAttribute(VIA_ATTR, via);
+        }
+    }
+
+    /**
+     * 연동 API를 거친 요청이면 detail에 {@code via: 클라이언트 ID}를, {@link #markVia}로 표시한 요청이면 그 값을 붙인다
+     * (slice-integration.md §A, slice-evidence-qa.md §D). detail이 JSON 객체가 아니면 {@code {via, detail}}로 감싼다.
      */
     private String withVia(Object detail) {
         String via = null;
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
-                && attrs.getRequest().getAttribute(IntegrationAuthFilter.CLIENT_ATTR) instanceof String id) {
-            via = id;
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            if (attrs.getRequest().getAttribute(IntegrationAuthFilter.CLIENT_ATTR) instanceof String id) via = id;
+            else if (attrs.getRequest().getAttribute(VIA_ATTR) instanceof String v) via = v;
         }
         if (via == null) return detail == null ? null : objectMapper.writeValueAsString(detail);
         Map<String, Object> out = new LinkedHashMap<>();

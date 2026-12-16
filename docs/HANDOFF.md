@@ -110,7 +110,7 @@ git checkout -b feat/<작업 이름>          # 새 작업
 | ~~N-2~~ | 파일럿 지표 SQL (pilot-prep D-4) | **완료 (2026-12-16)**: `docs/plans/pilot-metrics.sql`, 조회 전용 계정 예시 `deploy/db/roles.sql.example` |
 | ~~N-3~~ | 역할별 1장 안내서 (pilot-prep D-5) | **완료 (2026-12-16)**: `docs/guide/` (README·pm·member·lead-pmo). 문의처 칸은 U-2 뒤 채운다 |
 | ~~N-4~~ | `CHANGELOG.md` 갱신 | **완료 (2026-12-16)**: 0.6.0 (V6~V22), pom·package.json 버전 0.6.0 |
-| N-5 | **증적 챗봇 Q-a** (색인·본문 검색) → Q-b (규칙 응답·화면) | 설계 확정(2026-12-15): `docs/plans/slice-evidence-qa.md`. **Q-a1 색인 파이프라인 구현(2026-12-16, V23, 기본 꺼짐)** → 다음은 Q-a2 본문 검색 API. LLM 없음. 본문 색인은 정보보안 확인(L-5) 중 |
+| N-5 | **증적 챗봇 Q-a** (색인·본문 검색) → Q-b (규칙 응답·화면) | 설계 확정(2026-12-15): `docs/plans/slice-evidence-qa.md`. **Q-a1 색인 파이프라인·Q-a2 본문 검색 API 구현(2026-12-16, V23, 기본 꺼짐)** → 다음은 Q-b 질문 해석·규칙 응답·챗봇 화면. LLM 없음. 본문 색인은 정보보안 확인(L-5) 중 |
 
 ### 3-3. IT 회신 뒤
 

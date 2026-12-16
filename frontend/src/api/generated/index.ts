@@ -9,6 +9,7 @@ export * from './briefing/briefing';
 export * from './budget/budget';
 export * from './collab/collab';
 export * from './decision/decision';
+export * from './doc-qa/doc-qa';
 export * from './evidence/evidence';
 export * from './gantt/gantt';
 export * from './gov-grant/gov-grant';

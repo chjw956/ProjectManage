@@ -164,6 +164,45 @@ public class DocIndexService {
         return new ScanResult(found.size(), added, pending, skipped, removed);
     }
 
+    /** 사업 하나의 미리보기 집계 */
+    public record ProjectEstimate(long projectId, int files, int supported, int unsupported, int tooLarge,
+                                  int overLimit, long supportedBytes) {}
+
+    /** 전체 미리보기 (slice-evidence-qa.md §H). 형식별 건수는 확장자(소문자)별 파일 수 */
+    public record Estimate(List<ProjectEstimate> projects, Map<String, Integer> byExtension, long totalBytes,
+                           long supportedBytes) {}
+
+    /**
+     * 첫 색인 전 미리보기: 색인 대상 사업의 폴더를 훑어 파일 수·형식·크기만 센다.
+     * 본문을 읽지 않고, 색인 테이블에 쓰지 않으며, 파일명을 내보내지 않는다. 색인이 꺼져 있어도 된다.
+     */
+    public Estimate estimate() {
+        List<ProjectEstimate> projects = new ArrayList<>();
+        Map<String, Integer> byExt = new java.util.TreeMap<>();
+        long total = 0, supportedTotal = 0;
+        for (Long id : store.indexableProjectIds()) {
+            Map<String, Found> found = collect(store.folders(id));
+            int i = 0, supported = 0, unsupported = 0, tooLarge = 0, over = 0;
+            long bytes = 0;
+            for (Found f : found.values().stream().sorted(java.util.Comparator.comparing(Found::path)).toList()) {
+                byExt.merge(TextExtraction.extension(f.name()).isEmpty() ? "(없음)" : TextExtraction.extension(f.name()), 1, Integer::sum);
+                total += f.size();
+                if (i++ >= props.index().maxFilesPerProject()) over++;
+                else if (!extraction.supports(f.name())) unsupported++;
+                else if (f.size() > props.maxFileBytes()) tooLarge++;
+                else {
+                    supported++;
+                    bytes += f.size();
+                }
+            }
+            supportedTotal += bytes;
+            projects.add(new ProjectEstimate(id, found.size(), supported, unsupported, tooLarge, over, bytes));
+        }
+        log.info("문서 색인 미리보기: 사업 {}건, 파일 {}건", projects.size(),
+            projects.stream().mapToInt(ProjectEstimate::files).sum());
+        return new Estimate(projects, byExt, total, supportedTotal);
+    }
+
     private record Found(long folderId, String path, String name, long size, OffsetDateTime modified) {}
 
     /** 폴더를 하위까지 돈다. 링크는 따라가지 않고, 숨김·임시 파일(`.`·`~$`로 시작)은 조용히 뺀다 */
