@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useListIntegrationClients } from '@/api/generated/admin/admin'
+import { DocIndexSection } from './DocIndexSection'
 import {
   getListNotificationChannelsQueryKey,
   useListNotificationChannels,
@@ -337,6 +338,7 @@ export function IntegrationTab() {
         </table>
       )}
       <NotificationChannelsSection />
+      <DocIndexSection />
     </div>
   )
 }

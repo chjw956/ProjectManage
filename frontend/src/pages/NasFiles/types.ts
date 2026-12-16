@@ -5,6 +5,8 @@ export interface ProjectFolderResponse {
   nasPath: string
   description: string | null
   sortOrder: number
+  /** 예산 자료 폴더: 아래 파일 문단은 예산 금액 권한자만 챗봇 검색 (Q-5) */
+  amountSensitive?: boolean
 }
 
 /** NAS 파일 정보 (백엔드 NasFileInfo). path = NAS 전체 경로 */
