@@ -34,4 +34,8 @@ public class EvidenceType extends AuditableEntity {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    /** 챗봇 동의어 (쉼표 구분, 예: "세계,계산서"). PMO가 관리한다 (slice-evidence-qa.md Q-12) */
+    @Column(length = 500)
+    private String aliases;
 }

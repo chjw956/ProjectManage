@@ -416,6 +416,11 @@ export interface EvidenceTypeRequest {
   defaultTarget?: string;
   sortOrder?: number;
   active?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 500
+     */
+  aliases?: string;
 }
 
 export interface EvidenceTypeResponse {
@@ -425,6 +430,7 @@ export interface EvidenceTypeResponse {
   defaultTarget?: string;
   sortOrder?: number;
   active?: boolean;
+  aliases?: string[];
 }
 
 export interface SetRolesRequest {
@@ -631,28 +637,44 @@ export interface EvidenceDefaultsResponse {
   added?: number;
 }
 
+export interface Action {
+  /**
+     * @minLength 0
+     * @maxLength 40
+     */
+  intent?: string;
+  /**
+     * @minLength 0
+     * @maxLength 300
+     */
+  q?: string;
+  /**
+     * @minLength 0
+     * @maxLength 20
+     */
+  targetType?: string;
+  targetId?: number;
+  evidenceTypeId?: number;
+}
+
 export interface AskRequest {
   /**
      * @minLength 0
      * @maxLength 300
      */
   question: string;
-}
-
-export interface Action {
-  intent?: string;
-  q?: string;
-  targetType?: string;
-  targetId?: number;
-  evidenceTypeId?: number;
+  action?: Action;
 }
 
 export interface AskItem {
   kind?: string;
+  refId?: number;
   label?: string;
+  sub?: string;
+  status?: string;
   fileKey?: string;
   path?: string;
-  sub?: string;
+  url?: string;
 }
 
 export interface MatchRange {
@@ -1314,6 +1336,7 @@ export interface StatusResponse {
   lastIndexedAt?: string;
   reasonDisabled?: string;
   canReindex?: boolean;
+  suggestions?: string[];
 }
 
 export interface FileResponse {
@@ -1560,11 +1583,21 @@ export interface AdminProject {
   chunks?: number;
 }
 
+export type QuestionStatsByIntent = {[key: string]: number};
+
+export interface QuestionStats {
+  since?: string;
+  total?: number;
+  unrecognized?: number;
+  byIntent?: QuestionStatsByIntent;
+}
+
 export interface AdminStatus {
   enabled?: boolean;
   queueLength?: number;
   failedTotal?: number;
   projects?: AdminProject[];
+  questions?: QuestionStats;
 }
 
 export interface AuditLogRow {

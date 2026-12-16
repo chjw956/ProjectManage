@@ -888,13 +888,14 @@ Base URL: `/api/v1`
 
 | API | 권한 | 내용 |
 |------|------|------|
-| `GET /api/v1/evidence-types?includeInactive=false` | 재직 사용자 | `[{ evidenceTypeId, code, name, defaultTarget, sortOrder, active }]` |
-| `POST /api/v1/evidence-types` `{ code, name, defaultTarget?, sortOrder?, active? }` → `201` | **PMO** | 코드는 영문 대문자·숫자·`_`, 중복 `400` |
+| `GET /api/v1/evidence-types?includeInactive=false` | 재직 사용자 | `[{ evidenceTypeId, code, name, defaultTarget, sortOrder, active, aliases }]` |
+| `POST /api/v1/evidence-types` `{ code, name, defaultTarget?, sortOrder?, active?, aliases? }` → `201` | **PMO** | 코드는 영문 대문자·숫자·`_`, 중복 `400` |
 | `PUT /api/v1/evidence-types/{typeId}` (같은 본문, 코드는 바뀌지 않음) | **PMO** | 지우지 않고 `active: false`로 끈다 |
 
 - `defaultTarget`: `PAYMENT`·`OBLIGATION`이면 그 대상을 등록할 때 자동으로 들어간다. 없으면 수동으로만.
 - 등록·수정은 감사 로그 `EVIDENCE_TYPE_CHANGED` (전·후 값).
 - 기본 코드(V13): 세금계산서·거래명세서·검수조서(집행), 결과보고서·회의록(의무 일정), 견적서·계약서(수동).
+- `aliases`: 증적 챗봇이 질문에서 이 유형을 알아보는 다른 이름 (예: 세금계산서 = `세계, 계산서, 전자세금계산서`). 요청은 쉼표 구분 문자열(합쳐 500자), 응답은 배열. 앞뒤 공백·중복은 빼고, 보내지 않으면 유지, 빈 문자열이면 비운다. 바꾸면 다음 질문부터 바로 쓴다.
 
 ---
 
@@ -1204,7 +1205,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 
 ## 증적 챗봇 (DocQa)
 
-설계: `docs/plans/slice-evidence-qa.md` (결정 Q-1~Q-12, T-1~T-6). **LLM 없이** 플랫폼이 사업 폴더 파일 본문을 색인하고 찾아 준다. 지금(Q-a2)은 **본문 검색만** 한다. 질문 해석·규칙 응답(증빙 누락·기한 등)·화면은 Q-b.
+설계: `docs/plans/slice-evidence-qa.md` (결정 Q-1~Q-12, T-1~T-6, U-1~U-6). **LLM 없이** 질문을 규칙으로 해석해 기존 데이터(증빙·의무 일정·비목·집행)로 답하거나(규칙 응답), 사업 폴더 파일 본문에서 문단을 찾아 준다(본문 검색). 문장은 고정 틀이고 지어내지 않는다. 화면은 Q-b2.
 
 | 공통 | 규칙 |
 |------|------|
@@ -1212,12 +1213,54 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 | 기밀 사업 | 모든 `docqa` API가 **`403`** + `reason: "SECRET"` (참여자 포함, 색인도 없다) |
 | 꺼짐 | `docqa.enabled=false`(기본)면 묻기·다시 색인 **`409`** + `reason: "OFF"`. 현황은 `200` + `reasonDisabled: "OFF"` |
 | 금액 민감 문단 | 예산 금액 권한자(PM·승인권자·재무·PMO, 기밀 제외)만 검색된다. 그 외에는 SQL에서 빼고 `excludedSensitive`에 수만 |
-| 질문 | 1~300자. **저장하지 않고 서버 로그에도 남기지 않는다** (결과 건수·시간만) |
+| 질문 | 1~300자. **저장하지 않고 서버 로그에도 남기지 않는다** (의도·결과 건수·시간만) |
+| 금액 (규칙 응답) | 비목·집행 금액은 기존 화면과 같이 `BudgetAmountMasker`를 거친다. 권한이 없으면 문장·목록에서 금액이 빠지고 집행률·상태만 |
 | 제한 | 사용자당 분당 20회(`docqa.rate-limit`), 넘으면 **`429`** + `reason: "RATE_LIMIT"` |
 | 보관 사업 | 묻기·현황은 된다. 다시 색인은 `403` |
 
 ### POST /api/v1/projects/{projectId}/docqa/ask
-`{ "question": "검수조서 납품일 어디 있어?" }`
+`{ "question": "검수조서 납품일 어디 있어?", "action"?: { intent, q, targetType, targetId, evidenceTypeId } }`
+
+- `action`은 응답의 `choices[]`·`followUps[]` 버튼을 누를 때 그 버튼의 `action`을 그대로 보낸다(질문 해석을 건너뛴다). `question`에는 버튼 이름을 넣는다.
+  - `intent`가 null: `q`를 새 질문으로 해석한다 (추천 질문)
+  - `FILE_SEARCH`: `q`로 본문 검색 ("본문에서도 찾기")
+  - 규칙 의도: `targetType`(`PAYMENT`·`OBLIGATION`·`BUDGET_LINE`)·`targetId`·`evidenceTypeId`로 범위를 정한다. 그 사업에 없는 대상은 `404`, 모르는 의도·대상 종류는 `400`
+
+**질문 해석** (설계 §C): 동의어(`docqa.synonyms`) 치환 → 그 사업의 이름 사전(증빙 유형 이름·별칭, 집행 항목, 의무 일정, 비목)에서 대상 찾기(긴 이름 우선, 없으면 이름 일부) → 시기(이번 주·이번 달·다음 달·n월·올해) → 단서 단어(`docqa.intents`, 비우면 코드 기본값)로 의도. 해석하지 못하면 본문 검색.
+
+| `intent` | 단서 예 | 답 (`items[].kind`) |
+|------|------|------|
+| `EVIDENCE_MISSING` | 누락, 빠진, 미제출 | 누락 증빙 (`EVIDENCE`), 범위가 없으면 비목별 건수. 이어 묻기 "확인 대기 증빙 보기" |
+| `EVIDENCE_UNCONFIRMED` | 확인 안 된, 확인 대기 | 제출됐지만 확인완료가 아닌 증빙 (`EVIDENCE`) |
+| `EVIDENCE_FIND` | 증빙 유형 이름, 또는 집행·의무 일정 + "증빙" | 증빙 상태 (`EVIDENCE`)와 연결 파일 (`FILE`: NAS는 `fileKey`, URL은 `url`). 증빙 유형 없이 대상이 여럿이면 **되묻기**(`choices[]`, 최대 5개) |
+| `OBLIGATION_NEXT` | 기한, 보고, 정산 | 미완료 의무 일정 (`OBLIGATION`), 기한 초과 먼저, D-day·남은 증빙. 이어 묻기 "증빙 누락 보기" |
+| `BUDGET_LINE_STATUS` | 집행률, 남은 예산, 비목 이름 | 비목 집행률·건수 (`BUDGET_LINE`), 금액은 권한자만 |
+| `PAYMENT_STATUS` | 집행, 지급, 지연, 선금·중도금·잔금, 집행 항목 이름 | 상태·계획일·실집행일 (`PAYMENT`), 1건이면 증빙 누락 수(정부사업), 금액은 권한자만 |
+| `HELP` | 도움말, 뭘 물어 | 추천 질문 버튼 (`choices[]`) |
+| `FILE_SEARCH` | 내용, 적힌, "회의록에서 …", 그 외 | 본문 검색 (`passages[]`) |
+
+- 증빙·의무 일정·비목 의도는 **정부사업만**. 사내 사업에서는 `intent: FILE_SEARCH` + "정부사업에서만 물어볼 수 있습니다…" 안내와 본문 검색 결과.
+- 증빙 유형 이름이 있어도 대상이 아닌 단어가 남으면("검수조서 **납품일**"), 또는 "회의록**에서**"처럼 문서를 가리키면 본문 검색.
+- 규칙 응답 뒤 `followUps[]`에 **"본문에서도 찾기"**(`FILE_SEARCH`, 원래 질문)가 붙는다. 목록은 앞 10건만, 문장에 전체 건수를 쓴다.
+
+**규칙 응답 예** (`items[]`는 `{ kind, refId, label, sub, status, fileKey, path, url }`, `refId`는 증빙 항목·의무 일정·집행 항목·비목·문서 링크 ID)
+```json
+{
+  "intent": "EVIDENCE_FIND",
+  "message": "가상 서버 도입 선금의 세금계산서는 제출되어 확인을 기다리고 있습니다. 연결된 파일 1개를 아래에 붙였습니다.",
+  "items": [
+    { "kind": "EVIDENCE", "refId": 31, "label": "가상 서버 도입 선금 · 세금계산서", "sub": "집행 항목 · 2026-11-26 · 가상 연구장비비",
+      "status": "SUBMITTED", "fileKey": null, "path": null, "url": null },
+    { "kind": "FILE", "refId": 9, "label": "가상 세금계산서", "sub": "https://gw.example.internal/fake/tax", "status": null,
+      "fileKey": null, "path": null, "url": "https://gw.example.internal/fake/tax" }
+  ],
+  "passages": [], "choices": [],
+  "followUps": [ { "label": "본문에서도 찾기", "action": { "intent": "FILE_SEARCH", "q": "가상 서버 도입 세금계산서 어디 있어?", "targetType": null, "targetId": null, "evidenceTypeId": null } } ],
+  "excludedSensitive": 0
+}
+```
+
+**본문 검색 예**
 
 ```json
 {
@@ -1236,21 +1279,24 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 
 | 필드 | 설명 |
 |------|------|
-| `intent` | 지금은 항상 `FILE_SEARCH` (Q-b에서 규칙 응답 의도가 추가된다) |
+| `intent` | 위 표의 의도. 본문 검색이면 `FILE_SEARCH` |
 | `message` | 고정 틀 문장. 결과 없음·폴더 없음·색인 없음·금액 제외·검색어 없음(꼬리말과 1글자뿐)을 구분해 안내 |
 | `passages[]` | 상위 5개, **한 파일에서 최대 2개**. `text`는 문단(최대 500자), `locator`는 위치(`p.3`·`시트 집행내역`·`슬라이드 2`, 없으면 null), `matches`는 `text` 안의 강조 위치. `fileKey`로 기존 파일 열기(`/api/files/stream`, OnlyOffice — 권한 재검사) |
-| `items[]`·`choices[]`·`followUps[]` | Q-b용 (지금은 빈 배열). `{ kind, label, fileKey, path, sub }` / `{ label, action: { intent, q, targetType, targetId, evidenceTypeId } }` |
+| `items[]` | 규칙 응답 목록 (본문 검색이면 빈 배열) |
+| `choices[]` | 되묻기·추천 질문 버튼 `{ label, action }`. 있으면 답 대신 고르게 한다 |
+| `followUps[]` | 이어 묻기 버튼 `{ label, action }` |
 | `excludedSensitive` | 금액 권한이 없어 뺀 문단 수 |
 
 - 검색: 질문에서 꼬리말(`docqa.stopwords`)을 빼고 색인과 같은 2글자 토큰을 만들어 하나라도 맞는 문단을 찾는다. 점수 = DB 순위(`ts_rank_cd`) + 질문 단어가 띄어쓰기 무시하고 그대로 있으면 가산 + 파일명 일치 가산.
 
-**`400`**: 질문 없음·300자 초과 · **`403`**: 조회 권한 없음, 기밀 · **`409`**: 꺼짐 · **`429`**: 질문 수 초과
+**`400`**: 질문 없음·300자 초과, 모르는 `action.intent`·`targetType` · **`403`**: 조회 권한 없음, 기밀 · **`404`**: 그 사업에 없는 `action` 대상 · **`409`**: 꺼짐 · **`429`**: 질문 수 초과
 
 ### GET …/docqa/status
-조회 권한. `{ enabled, indexed, pending, failed, skipped, lastIndexedAt, reasonDisabled, canReindex }`
+조회 권한. `{ enabled, indexed, pending, failed, skipped, lastIndexedAt, reasonDisabled, canReindex, suggestions }`
 
 - `reasonDisabled`: `OFF`(꺼짐) / `NO_FOLDER`(등록 폴더 없음) / null
 - `canReindex`: 다시 색인·실패 목록 버튼 (활성 PM, 보관 아님)
+- `suggestions`: 첫 화면 추천 질문 (정부사업·사내 사업이 다르다)
 
 ### GET …/docqa/files?status=FAILED|SKIPPED
 **활성 PM만.** 색인되지 않은 파일 `[{ fileId, fileName, path, status, skipReason, error, sizeBytes, modifiedAt }]` (경로순, 최대 1,000건). 기본 `FAILED`, 그 외 값은 `400`.
@@ -1274,7 +1320,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 ### 관리자 (SYS_ADMIN, 사업 내용 없음)
 | API | 내용 |
 |------|------|
-| `GET /api/v1/admin/docqa` | `{ enabled, queueLength, failedTotal, projects: [{ projectId, indexed, pending, failed, skipped, chunks }] }` — 사업 ID와 건수만 |
+| `GET /api/v1/admin/docqa` | `{ enabled, queueLength, failedTotal, projects: [{ projectId, indexed, pending, failed, skipped, chunks }], questions: { since, total, unrecognized, byIntent } }` — 사업 ID와 건수만. `questions`는 서버 메모리 통계(재시작하면 0, 결정 U-3), `unrecognized` = 규칙으로 해석하지 못해 본문 검색으로 간 질문 수(버튼 제외) |
 | `POST /api/v1/admin/docqa/estimate` | 첫 색인 전 미리보기: `{ projects: [{ projectId, files, supported, unsupported, tooLarge, overLimit, supportedBytes }], byExtension: { "pdf": 12 }, totalBytes, supportedBytes }`. 색인 대상 사업(기밀·보관 제외)의 폴더를 훑어 **세기만** 한다(본문을 읽지 않고, 파일명을 내보내지 않음). 꺼져 있어도 된다 |
 
 ---

@@ -4,6 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 증적 챗봇 설정 (slice-evidence-qa.md §H). 기본은 꺼져 있다({@code enabled=false}): 새벽 배치·대기열 작업자·
@@ -15,6 +16,9 @@ import java.util.List;
  * @param stopwords      질문 꼬리말 (Q-a2·Q-b)
  * @param amountKeywords 파일명에 있으면 금액 민감 (Q-5 3)
  * @param rateLimit      사용자당 분당 질문 수 (Q-a2)
+ * @param synonyms       일반 동의어 {@code "기한=마감,데드라인"} (오른쪽을 왼쪽으로 바꾼다, Q-12·U-4)
+ * @param intents        의도 단서 단어 덮어쓰기 {@code docqa.intents.EVIDENCE_MISSING: [누락, …]}. 비우면 코드 기본값
+ *                       ({@code QuestionInterpreter.DEFAULT_KEYWORDS})
  */
 @ConfigurationProperties(prefix = "docqa")
 public record DocQaProperties(
@@ -23,7 +27,9 @@ public record DocQaProperties(
     Index index,
     List<String> stopwords,
     List<String> amountKeywords,
-    int rateLimit
+    int rateLimit,
+    List<String> synonyms,
+    Map<String, List<String>> intents
 ) {
 
     /**

@@ -121,7 +121,7 @@ export const useReindex = <TError = unknown,
       return useMutation(getReindexMutationOptions(options), queryClient);
     }
     /**
- * @summary 증적 챗봇에 묻기 (Q-a2: 파일 본문 검색)
+ * @summary 증적 챗봇에 묻기 (규칙 응답 또는 파일 본문 검색)
  */
 export const ask = (
     projectId: number,
@@ -175,7 +175,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AskMutationError = unknown
     export type AskMutationVariables = {projectId: number;data: AskRequest}
 
-    /** @summary 증적 챗봇에 묻기 (Q-a2: 파일 본문 검색) */
+    /** @summary 증적 챗봇에 묻기 (규칙 응답 또는 파일 본문 검색) */
 export const useAsk = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ask>>, TError,AskMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient): UseMutationResult<

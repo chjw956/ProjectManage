@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /** 증적 챗봇 API (slice-evidence-qa.md §F, docs/api.md "증적 챗봇") */
-@Tag(name = "DocQa", description = "증적 챗봇: 본문 검색·색인 현황")
+@Tag(name = "DocQa", description = "증적 챗봇: 규칙 응답·본문 검색·색인 현황")
 @RestController
 @RequiredArgsConstructor
 public class DocQaController {
@@ -28,10 +28,10 @@ public class DocQaController {
     private final DocQaService service;
     private final NasService nasService;
 
-    @Operation(summary = "증적 챗봇에 묻기 (Q-a2: 파일 본문 검색)")
+    @Operation(summary = "증적 챗봇에 묻기 (규칙 응답 또는 파일 본문 검색)")
     @PostMapping("/api/v1/projects/{projectId}/docqa/ask")
     public AskResponse ask(@PathVariable Long projectId, @RequestBody @Valid AskRequest req) {
-        return service.ask(projectId, req.question());
+        return service.ask(projectId, req.question(), req.action());
     }
 
     @Operation(summary = "색인 현황")
