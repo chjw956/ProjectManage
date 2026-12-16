@@ -69,6 +69,18 @@ public class EvidenceTypeService {
         t.setDefaultTarget(req.defaultTarget() == null || req.defaultTarget().isBlank() ? null : req.defaultTarget());
         if (req.sortOrder() != null) t.setSortOrder(req.sortOrder());
         if (req.active() != null) t.setActive(req.active());
+        if (req.aliases() != null) {
+            String joined = String.join(",", splitAliases(req.aliases()));
+            if (joined.length() > 500) throw new IllegalArgumentException("별칭은 합쳐 500자까지입니다.");
+            t.setAliases(joined.isEmpty() ? null : joined);
+        }
+    }
+
+    /** 쉼표로 나누고 앞뒤 공백·빈 값·중복을 뺀다 */
+    public static List<String> splitAliases(String aliases) {
+        if (aliases == null) return List.of();
+        return java.util.Arrays.stream(aliases.split(","))
+            .map(String::strip).filter(s -> !s.isEmpty()).distinct().toList();
     }
 
     private static Map<String, Object> snapshot(EvidenceType t) {
@@ -78,11 +90,12 @@ public class EvidenceTypeService {
         m.put("defaultTarget", t.getDefaultTarget());
         m.put("sortOrder", t.getSortOrder());
         m.put("active", t.isActive());
+        m.put("aliases", t.getAliases());
         return m;
     }
 
     private static EvidenceDtos.Type toResponse(EvidenceType t) {
         return new EvidenceDtos.Type(t.getEvidenceTypeId(), t.getCode(), t.getName(), t.getDefaultTarget(),
-            t.getSortOrder(), t.isActive());
+            t.getSortOrder(), t.isActive(), splitAliases(t.getAliases()));
     }
 }

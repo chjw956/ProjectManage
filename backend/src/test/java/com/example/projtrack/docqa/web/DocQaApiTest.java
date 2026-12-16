@@ -141,7 +141,7 @@ class DocQaApiTest {
             .andExpect(jsonPath("$.choices", hasSize(0)));
 
         // 파일명(세금계산서)·문단 금액 형식(…원) → 금액 권한 없는 참여자는 못 본다
-        ask(member, p, "선금")
+        ask(member, p, "선금 내용")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.passages", hasSize(0)))
             .andExpect(jsonPath("$.excludedSensitive").value(2))
@@ -152,7 +152,7 @@ class DocQaApiTest {
     @DisplayName("PM(예산 금액 권한)은 금액 민감 문단도 받는다")
     void pmSeesSensitive() throws Exception {
         seed();
-        ask(pm, p, "선금")
+        ask(pm, p, "선금 내용")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.passages", hasSize(2)))
             .andExpect(jsonPath("$.excludedSensitive").value(0));

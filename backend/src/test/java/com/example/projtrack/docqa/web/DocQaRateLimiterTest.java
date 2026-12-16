@@ -24,7 +24,7 @@ class DocQaRateLimiterTest {
     }
 
     private static DocQaProperties props(int limit) {
-        return new DocQaProperties(true, false, null, List.of(), List.of(), limit);
+        return new DocQaProperties(true, false, null, List.of(), List.of(), limit, List.of(), null);
     }
 
     @Test

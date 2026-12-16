@@ -44,8 +44,15 @@ public final class EvidenceDtos {
         @NotBlank @Size(max = 100) String name,
         @Pattern(regexp = "PAYMENT|OBLIGATION") String defaultTarget,
         Integer sortOrder,
-        Boolean active
-    ) {}
+        Boolean active,
+        /** 챗봇 동의어 (쉼표 구분, 합쳐 500자). null이면 유지, 빈 문자열이면 비운다 */
+        @Size(max = 500) String aliases
+    ) {
+        /** 별칭 없이 (기존 호출용) */
+        public TypeRequest(String code, String name, String defaultTarget, Integer sortOrder, Boolean active) {
+            this(code, name, defaultTarget, sortOrder, active, null);
+        }
+    }
 
     // ---- 응답 ----
 
@@ -80,7 +87,8 @@ public final class EvidenceDtos {
     ) {}
 
     @Schema(name = "EvidenceTypeResponse")
-    public record Type(Long evidenceTypeId, String code, String name, String defaultTarget, int sortOrder, boolean active) {}
+    public record Type(Long evidenceTypeId, String code, String name, String defaultTarget, int sortOrder, boolean active,
+                       List<String> aliases) {}
 
     @Schema(name = "EvidenceDefaultsResponse")
     public record DefaultsResult(int added) {}

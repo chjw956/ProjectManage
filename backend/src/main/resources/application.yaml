@@ -56,6 +56,15 @@ docqa:
   # 파일명에 있으면 파일 전체를 금액 민감으로 본다 (Q-5)
   amount-keywords: [세금계산서, 거래명세, 견적, 계약, 정산, 집행]
   rate-limit: 20                     # 사용자당 분당 질문 수 (Q-a2)
+  # 일반 동의어 (Q-12·U-4): "표준=변형,변형". 질문의 변형 단어를 표준 단어로 바꾼 뒤 해석한다. 파일럿 사례를 보고 늘린다
+  synonyms:
+    - 정산=결산
+    - 기한=마감일,마감,데드라인
+    - 집행=지출
+    - 증빙=증거자료,증빙서류
+  # 의도 단서 단어를 바꾸려면 (비우면 코드 기본값 QuestionInterpreter.DEFAULT_KEYWORDS)
+  # intents:
+  #   EVIDENCE_MISSING: [누락, 빠진, 미제출]
 
 # local 프로필 개발 사용자 (X-Dev-User 헤더로 전환, local 외 프로필에서는 쓰이지 않음)
 local:
