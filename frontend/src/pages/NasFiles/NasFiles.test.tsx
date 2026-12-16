@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HttpResponse, http } from 'msw'
 import { server } from '@/test/setup'
+import { docqaStatusOn } from '@/test/handlers/docqaHandlers'
 import { NasFilesPage } from './index'
 
 function renderNasFiles(projectId = '1') {
@@ -144,5 +145,39 @@ describe('NasFiles', () => {
     await waitFor(() => {
       expect(screen.getByText('파일 목록을 불러오지 못했습니다')).toBeInTheDocument()
     })
+  })
+
+  it('예산 자료 폴더: 배지는 모두에게, 표시 토글은 PM(canReindex)에게만. 사유와 함께 보낸다', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.get('/api/v1/projects/:projectId/folders', () => HttpResponse.json([
+        { folderId: 1, projectId: 1, label: '계약 증적', nasPath: '/mnt/nas/가상/계약', description: null, sortOrder: 1, amountSensitive: false },
+        { folderId: 2, projectId: 1, label: '가상 정산 자료', nasPath: '/mnt/nas/가상/정산', description: null, sortOrder: 2, amountSensitive: true },
+      ])),
+      http.get('/api/v1/projects/:projectId/docqa/status', () => HttpResponse.json({ ...docqaStatusOn, canReindex: true })),
+      http.patch('/api/v1/projects/1/folders/1/amount-sensitive', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ folderId: 1, projectId: 1, label: '계약 증적', nasPath: '/mnt/nas/가상/계약', amountSensitive: true })
+      }),
+    )
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('가상 정산 근거')
+    renderNasFiles()
+    const badge = await screen.findByText('예산 자료')
+    expect(badge.closest('button')).toHaveTextContent('가상 정산 자료')
+    expect(screen.getByRole('link', { name: '챗봇에 묻기' })).toHaveAttribute('href', '/projects/1/docqa')
+
+    fireEvent.click(screen.getByText('계약 증적'))
+    fireEvent.click(await screen.findByRole('button', { name: '예산 자료로 표시' }))
+    await waitFor(() => expect(sent).toEqual([{ amountSensitive: true, reason: '가상 정산 근거' }]))
+    expect(await screen.findByRole('button', { name: '예산 자료 표시 끄기' })).toBeInTheDocument()
+    prompt.mockRestore()
+  })
+
+  it('PM이 아니거나 챗봇이 꺼져 있으면 토글·바로가기가 없다', async () => {
+    renderNasFiles()
+    fireEvent.click(await screen.findByText('계약 증적'))
+    await screen.findByRole('button', { name: /새 파일 만들기/ })
+    expect(screen.queryByRole('button', { name: '예산 자료로 표시' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '챗봇에 묻기' })).not.toBeInTheDocument()
   })
 })

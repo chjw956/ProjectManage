@@ -18,6 +18,8 @@ import { GovPage } from '@/pages/Gov'
 import { ObligationsPage } from '@/pages/Obligations'
 import { AdminPage } from '@/pages/Admin'
 import { BriefingPage } from '@/pages/Briefing'
+import { DocQaPage } from '@/pages/DocQa'
+import { useDocQaStatus } from '@/features/docqa/docqa'
 import { LoginPage } from '@/pages/Login'
 import { LogoutButton } from '@/features/auth/LogoutButton'
 import { useGetHome } from '@/api/generated/project/project'
@@ -105,6 +107,10 @@ function Sidebar() {
   const isObligations = pathname === '/obligations'
   const isAdmin = pathname === '/admin'
   const { data: home } = useGetHome(Number(projectId), { query: { enabled: isProjectContext, retry: false } })
+  const isDocQa = isProjectContext && pathname.includes('/docqa')
+  // 증적 챗봇 메뉴: 기밀 사업이거나 꺼져 있으면 숨긴다 (결정 U-6)
+  const { data: docqa } = useDocQaStatus(Number(projectId), {
+    secret: home?.securityLevel === 'SECRET', enabled: isProjectContext && !!home })
 
   return (
     <aside className="fixed inset-y-0 left-0 w-56 bg-slate-900 text-slate-100 flex flex-col z-40">
@@ -188,6 +194,15 @@ function Sidebar() {
               </svg>
               증적 파일
             </Link>
+
+            {docqa?.enabled && (
+              <Link to={`/projects/${projectId}/docqa`} className={navClass(isDocQa)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+                  <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" strokeLinejoin="round" /><path d="M5.5 7h.1M8 7h.1M10.5 7h.1" strokeLinecap="round" strokeWidth="1.8" />
+                </svg>
+                증적 챗봇
+              </Link>
+            )}
 
             <Link to={`/projects/${projectId}/board`} className={navClass(isBoard)}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
@@ -396,6 +411,14 @@ export default function App() {
             element={
               <Layout>
                 <DecisionsPage />
+              </Layout>
+            }
+          />
+          <Route
+            path="/projects/:projectId/docqa"
+            element={
+              <Layout>
+                <DocQaPage />
               </Layout>
             }
           />

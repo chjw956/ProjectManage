@@ -1,5 +1,10 @@
 import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useParams, Link } from 'react-router-dom'
+import { amountSensitive } from '@/api/generated/doc-qa/doc-qa'
+import { DocQaShortcut } from '@/features/docqa/DocQaShortcut'
+import { useDocQaStatus } from '@/features/docqa/docqa'
+import { toErrorMessage } from '@/lib/api-error'
 import { useListFolders, useListFiles, useCreateFile, useDeleteFolder, useCreateFolder } from './api'
 import { FileViewer } from './FileViewer'
 import { NewFileModal } from './NewFileModal'
@@ -36,6 +41,28 @@ export function NasFilesPage() {
   } = useListFiles(pid, selectedFolder?.folderId ?? null)
 
   const createFile = useCreateFile(pid, selectedFolder?.folderId ?? null)
+  const qc = useQueryClient()
+  // 예산 자료 폴더 표시는 활성 PM(보관 아님)만 = 챗봇 현황의 canReindex와 같은 조건
+  const { data: docqa } = useDocQaStatus(pid)
+  const [sensitiveError, setSensitiveError] = useState<string | null>(null)
+  const toggleSensitive = useMutation({
+    mutationFn: (v: { folder: ProjectFolderResponse; on: boolean; reason?: string }) =>
+      amountSensitive(pid, v.folder.folderId, { amountSensitive: v.on, reason: v.reason }),
+    onSuccess: (f) => {
+      setSensitiveError(null)
+      setSelectedFolder((cur) => (cur && cur.folderId === f.folderId ? { ...cur, amountSensitive: f.amountSensitive } : cur))
+      void qc.invalidateQueries({ queryKey: ['folders', pid] })
+    },
+    onError: (e) => setSensitiveError(toErrorMessage(e)),
+  })
+  const askSensitive = (folder: ProjectFolderResponse) => {
+    const on = !folder.amountSensitive
+    const reason = window.prompt(on
+      ? `"${folder.label}"을 예산 자료 폴더로 표시합니다. 아래 파일 내용은 예산 금액 권한자만 챗봇에서 찾을 수 있습니다. 사유(선택):`
+      : `"${folder.label}"의 예산 자료 표시를 끕니다. 사유(선택):`, '')
+    if (reason === null) return
+    toggleSensitive.mutate({ folder, on, reason: reason.trim() || undefined })
+  }
   const deleteFolder = useDeleteFolder(pid)
   const createFolder = useCreateFolder(pid)
 
@@ -91,6 +118,7 @@ export function NasFilesPage() {
         <span className="text-slate-300">/</span>
         <h1 className="text-lg font-semibold text-slate-900">증적 파일</h1>
         <span className="text-xs text-slate-500 mt-0.5">사업 #{projectId}</span>
+        <div className="ml-auto"><DocQaShortcut projectId={pid} /></div>
       </header>
 
       <div className="flex flex-1 overflow-hidden">
@@ -127,6 +155,9 @@ export function NasFilesPage() {
                 >
                   <span>📁</span>
                   <span className="truncate">{folder.label}</span>
+                  {folder.amountSensitive && (
+                    <span className="ml-auto shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800" title="예산 금액 권한자만 챗봇에서 내용을 찾을 수 있습니다">예산 자료</span>
+                  )}
                 </button>
               ))}
           </nav>
@@ -191,6 +222,13 @@ export function NasFilesPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-2">
+                  {sensitiveError && <span role="alert" className="text-xs text-red-600">{sensitiveError}</span>}
+                  {docqa?.canReindex && (
+                    <button type="button" disabled={toggleSensitive.isPending} onClick={() => askSensitive(selectedFolder)}
+                      className="text-xs text-amber-700 hover:text-amber-900 px-2 py-1.5 rounded hover:bg-amber-50 disabled:opacity-50">
+                      {selectedFolder.amountSensitive ? '예산 자료 표시 끄기' : '예산 자료로 표시'}
+                    </button>
+                  )}
                   <button
                     onClick={() => setShowNewFileModal(true)}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"

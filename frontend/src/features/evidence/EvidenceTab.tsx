@@ -5,6 +5,7 @@ import { Modal, ServerError, secondaryButtonClass } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
 import { EVIDENCE_STATUS_LABEL, EVIDENCE_TARGET_LABEL } from '@/lib/constants'
 import { formatDate } from '@/lib/date'
+import { DocQaShortcut } from '@/features/docqa/DocQaShortcut'
 import { EvidenceItemPanel } from './EvidenceItemPanel'
 import { EvidenceStatusBadge } from './EvidenceStatusBadge'
 import { useEvidenceRefresh } from './useEvidenceRefresh'
@@ -44,6 +45,7 @@ export function EvidenceTab({ projectId, params, setParam }: {
         <p className="mr-auto text-xs text-slate-500">
           누락 = 미제출인데 집행이 끝났거나(실집행 있음), 의무 일정이 완료·기한 초과된 증빙. 파일 링크를 붙이면 제출이 됩니다.
         </p>
+        <DocQaShortcut projectId={projectId} q="증빙 누락 보여줘" />
         {me?.roles?.includes('PMO') && (
           <Link to="/admin?tab=evidence-types" className={secondaryButtonClass}>유형 관리</Link>
         )}

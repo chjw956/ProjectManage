@@ -183,4 +183,46 @@ describe('AdminPage', () => {
     await user.click(screen.getByRole('button', { name: '보내기' }))
     expect(await screen.findByText('보냈습니다. 받은편지함을 확인하세요.')).toBeInTheDocument()
   })
+
+  it('증빙 유형(PMO): 챗봇 별칭을 보여 주고, 수정하면 쉼표 문자열로 보낸다', async () => {
+    asRoles(['PMO'])
+    const sent: unknown[] = []
+    server.use(
+      http.get('/api/v1/evidence-types', () => HttpResponse.json([
+        { evidenceTypeId: 1, code: 'TAX_INVOICE', name: '세금계산서', defaultTarget: 'PAYMENT', sortOrder: 10, active: true, aliases: ['세계', '계산서'] },
+      ])),
+      http.put('/api/v1/evidence-types/1', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ evidenceTypeId: 1, code: 'TAX_INVOICE', name: '세금계산서', active: true, aliases: ['세계'] })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage('/admin?tab=evidence-types')
+    const row = (await screen.findByText('세금계산서')).closest('tr')!
+    expect(within(row).getByText('세계, 계산서')).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: '수정' }))
+    const input = screen.getByLabelText(/챗봇 별칭/)
+    expect(input).toHaveValue('세계, 계산서')
+    await user.clear(input)
+    await user.type(input, '세계')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ code: 'TAX_INVOICE', name: '세금계산서', aliases: '세계' })
+  })
+
+  it('연동 탭: 문서 색인 현황(사업 ID·건수·질문 통계)과 첫 색인 미리보기', async () => {
+    asRoles(['SYS_ADMIN'])
+    const user = userEvent.setup()
+    renderPage('/admin?tab=integration')
+    const section = await screen.findByRole('region', { name: '문서 색인' })
+    expect(await within(section).findByText('켜짐')).toBeInTheDocument()
+    expect(within(section).getByText('대기 1건 · 실패 2건')).toBeInTheDocument()
+    expect(within(section).getByText('#2')).toBeInTheDocument()
+    expect(within(section).getByLabelText('질문 통계')).toHaveTextContent('질문 7건 (규칙으로 해석 못 해 본문 검색 2건)')
+    expect(within(section).getByText('증빙 누락 4 · 본문 검색 3')).toBeInTheDocument()
+    await user.click(within(section).getByRole('button', { name: '첫 색인 미리보기' }))
+    const result = await within(section).findByLabelText('미리보기 결과')
+    expect(result).toHaveTextContent('사업 1개 · 전체 10.0MB · 색인 대상 5.0MB')
+    expect(result).toHaveTextContent('pdf 10 · hwp 5 · zip 3')
+  })
 })
