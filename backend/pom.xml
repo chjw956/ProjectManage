@@ -30,7 +30,38 @@
 		<java.version>21</java.version>
 		<springdoc.version>3.2.0</springdoc.version>
 		<testcontainers.version>2.0.5</testcontainers.version>
+		<!-- 증적 챗봇 본문 추출 (slice-evidence-qa.md Q-8, R-1: 필요한 파서 모듈만) -->
+		<tika.version>4.3.0</tika.version>
+		<hwplib.version>1.1.11</hwplib.version>
+		<!-- Tika가 가져오는 POI를 한 버전으로 맞춘다 (OOXML 스키마 poi-ooxml-full과 같아야 한다) -->
+		<poi.version>6.0.1</poi.version>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.apache.tika</groupId>
+				<artifactId>tika-bom</artifactId>
+				<version>${tika.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.poi</groupId>
+				<artifactId>poi</artifactId>
+				<version>${poi.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.poi</groupId>
+				<artifactId>poi-ooxml</artifactId>
+				<version>${poi.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.poi</groupId>
+				<artifactId>poi-scratchpad</artifactId>
+				<version>${poi.version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -143,6 +174,34 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
+		</dependency>
+		<!-- 문서 본문 추출: PDF·Office(DOCX·XLSX·PPTX)·텍스트(TXT·CSV). HWP 5.0은 hwplib, HWPX는 직접 읽는다 -->
+		<dependency>
+			<groupId>org.apache.tika</groupId>
+			<artifactId>tika-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.tika</groupId>
+			<artifactId>tika-parser-pdf-module</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.tika</groupId>
+			<artifactId>tika-parser-microsoft-module</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.tika</groupId>
+			<artifactId>tika-parser-text-module</artifactId>
+		</dependency>
+		<!-- Tika는 OOXML 스키마(poi-ooxml-lite)를 빼 두므로 전체 스키마를 넣는다 (DOCX·XLSX·PPTX) -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml-full</artifactId>
+			<version>${poi.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>kr.dogfoot</groupId>
+			<artifactId>hwplib</artifactId>
+			<version>${hwplib.version}</version>
 		</dependency>
 	</dependencies>
 

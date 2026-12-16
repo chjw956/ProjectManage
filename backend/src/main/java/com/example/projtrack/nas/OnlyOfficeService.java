@@ -43,6 +43,7 @@ public class OnlyOfficeService {
     private final DocumentDownloader downloader;
     private final DocumentSessions sessions;
     private final CurrentUserProvider currentUser;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     static final String LANG = "ko";
     static final String REGION = "ko-KR";
@@ -252,6 +253,8 @@ public class OnlyOfficeService {
             String editors = editors(claims);
             log.info("OnlyOffice 저장 완료: {} ({} bytes, 편집자 {})", entry.path(), bytes.length, editors);
             recordSaved(entry, editors);
+            // 증적 색인 갱신 (slice-evidence-qa.md §A). 색인이 꺼져 있으면 아무것도 하지 않는다
+            events.publishEvent(new com.example.projtrack.docqa.event.DocSourceChangedEvent(entry.projectId()));
             return true;
         } catch (IOException e) {
             log.error("OnlyOffice 저장본 쓰기 실패: {}", entry.path(), e);

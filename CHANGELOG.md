@@ -14,6 +14,9 @@
 - 파일럿 지표 SQL `docs/plans/pilot-metrics.sql` (pilot-prep D-4): 게이트 요약, 주간 업데이트 작성률, 미갱신, 결정·이슈 수, 업무 카드 사용률, 일정 변경 사유 표본, 정부사업 기한 누락. 조회만
 - 조회 전용 DB 계정 예시 `projtrack_readonly` (`deploy/db/roles.sql.example`, 지표 테이블 SELECT만)
 - 역할별 1장 안내서 `docs/guide/` (pilot-prep D-5): 공통·PM·참여자·팀장·PMO·재무
+- 증적 챗봇 본문 색인 파이프라인 (N-5 Q-a1, `docs/plans/slice-evidence-qa.md`): 사업 NAS 폴더(하위 포함) 파일의 본문을 약 500자 문단으로 나눠 한글 2글자 토큰(`tsvector`)으로 색인. 새벽 훑기 + DB 대기열, 폴더·저장·첨부 계기, 금액 민감 표시, 기밀 전환 시 즉시 삭제. **기본 꺼짐** (`docqa.enabled`). 검색 API·화면은 다음 단계 (V23)
+  - 형식: PDF, DOCX·DOC, XLSX·XLS, PPTX·PPT, HWP, HWPX, TXT·CSV·MD. 스캔 PDF는 건너뜀
+  - 새 의존성: Apache Tika 4.3.0(PDF·Microsoft·텍스트 파서 모듈만), hwplib 1.1.11, POI 6.0.1(`poi-ooxml-full`). 모두 Apache-2.0
 
 ### 변경
 - `docs/features.md` 머리말의 반영 기준을 지금 구현 범위로 고치고 안내서 링크 추가

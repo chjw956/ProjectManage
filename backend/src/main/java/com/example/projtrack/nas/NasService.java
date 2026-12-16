@@ -1,6 +1,7 @@
 package com.example.projtrack.nas;
 
 import com.example.projtrack.auth.ProjectAccessChecker;
+import com.example.projtrack.docqa.event.DocSourceChangedEvent;
 import com.example.projtrack.nas.domain.ProjectFolder;
 import com.example.projtrack.nas.dto.*;
 import com.example.projtrack.nas.repository.ProjectFolderRepository;
@@ -31,6 +32,7 @@ public class NasService {
     private final NasProperties nasProps;
     private final NasFileRegistry registry;
     private final com.example.projtrack.history.HistoryRecorder history;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     private static final DateTimeFormatter ISO_FORMATTER =
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
@@ -68,6 +70,7 @@ public class NasService {
         ProjectFolder saved = folderRepo.save(folder);
         history.record(projectId, "FOLDER_CHANGED", "NAS 폴더 추가: " + label,
             null, folderState(saved), null, "FOLDER", saved.getFolderId());
+        events.publishEvent(new DocSourceChangedEvent(projectId));
         return toResponse(saved);
     }
 
@@ -90,6 +93,9 @@ public class NasService {
         // 순서만 바뀌면 전·후가 같아 기록하지 않는다
         history.record(projectId, "FOLDER_CHANGED", "NAS 폴더 변경: " + label,
             before, folderState(saved), null, "FOLDER", saved.getFolderId());
+        if (!before.get("path").equals(nasPath)) {
+            events.publishEvent(new DocSourceChangedEvent(projectId));
+        }
         return toResponse(saved);
     }
 
@@ -180,6 +186,7 @@ public class NasService {
             throw new RuntimeException("Failed to create file: " + target, e);
         }
 
+        events.publishEvent(new DocSourceChangedEvent(projectId));
         return new CreatedFileResponse(registry.register(projectId, target), target.toString());
     }
 
