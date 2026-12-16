@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### 추가
+- 파일럿 지표 SQL `docs/plans/pilot-metrics.sql` (pilot-prep D-4): 게이트 요약, 주간 업데이트 작성률, 미갱신, 결정·이슈 수, 업무 카드 사용률, 일정 변경 사유 표본, 정부사업 기한 누락. 조회만
+- 조회 전용 DB 계정 예시 `projtrack_readonly` (`deploy/db/roles.sql.example`, 지표 테이블 SELECT만)
+
 ## [0.6.0] - 2026-12-16
 
 파일럿 준비 버전. 로드맵 1~5단계 전체, 6단계 중 연동 API·온보딩 브리핑·알림 채널(메일 SMTP), 로그 보강, e-HR DB 동기화, 사내 AD 로그인, 운영 배포 구성. (PR #3~#25, 로드맵: `docs/plans/roadmap-collab.md`, 파일럿: `docs/plans/pilot-prep.md`)

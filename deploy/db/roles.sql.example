@@ -35,3 +35,16 @@ ALTER DEFAULT PRIVILEGES FOR ROLE projtrack_owner IN SCHEMA public
 -- SELECT table_name, privilege_type FROM information_schema.role_table_grants
 --  WHERE grantee = 'projtrack_app' AND privilege_type IN ('TRUNCATE', 'REFERENCES', 'TRIGGER');
 -- SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tableowner = 'projtrack_app';
+
+-- -----------------------------------------------------------------------------
+-- 파일럿 지표 조회 계정 (docs/plans/pilot-metrics.sql, pilot-prep.md §7) — 첫 기동 뒤, 필요할 때만
+--   projtrack_readonly : 지표 SQL이 읽는 테이블만 SELECT. 쓰기·감사 로그·연동·알림 발송 기록 없음
+--   비밀번호는 \password 로 넣고 이 파일에 적지 않는다. 파일럿이 끝나면 DROP ROLE 한다
+-- -----------------------------------------------------------------------------
+-- CREATE ROLE projtrack_readonly LOGIN;
+-- \password projtrack_readonly
+-- ALTER ROLE projtrack_readonly SET default_transaction_read_only = on;
+-- GRANT CONNECT ON DATABASE projtrack TO projtrack_readonly;
+-- GRANT USAGE ON SCHEMA public TO projtrack_readonly;
+-- GRANT SELECT ON project, project_member, app_user, weekly_update, timeline_event,
+--                 decision, issue, comment, gov_grant, obligation TO projtrack_readonly;
