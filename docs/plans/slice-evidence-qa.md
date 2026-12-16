@@ -2,7 +2,7 @@
 
 - 근거: [`../design.md`](../design.md) 4.9(F9 자연어 질의)·4.16(증빙 체크리스트)·7장(LLM 허브 연동)·8장(검색·RAG), [`slice-integration.md`](slice-integration.md) I-2·I-3·I-5·I-6, [`slice-evidence.md`](slice-evidence.md)
 - 적용 스킬: `feature-slice`, `db-migration`
-- 상태: **계획 확정 (2026-12-15, §J 추천안 전부 채택, Q-8 의존성 추가 승인)** — §K 문서 반영 완료. 구현(Q-a)은 아직 시작 전
+- 상태: **계획 확정 (2026-12-15, §J 추천안 전부 채택, Q-8 의존성 추가 승인)** — §K 문서 반영 완료. **Q-a1(색인 파이프라인) 구현 (2026-12-16)**, Q-a2(본문 검색 API)는 다음 PR. 구현하며 바뀐 점은 §L
 - 사용자 요청 (2026-12-15)
   1. 증적자료 파일 내용을 챗봇 형식으로 묻고 답을 받는다.
   2. 색인과 검색은 허브가 아니라 **플랫폼이 직접** 한다.
@@ -70,19 +70,24 @@ LLM이 없으므로 챗봇이 문장을 새로 지어내지 않는다. 질문을
 | 계기 | 동작 |
 | --- | --- |
 | 매일 새벽 (`docqa.index.cron`, 기본 03:00) | 대상 사업의 폴더를 훑어 새 파일·바뀐 파일·사라진 파일을 반영 |
-| NAS 첨부 등록 (공통 첨부·증빙 파일) | 그 파일만 대기열에 |
-| OnlyOffice 저장 콜백(2·6) | 그 파일만 대기열에 |
+| 폴더 등록·경로 변경, 새 파일 만들기 | 그 사업을 다시 훑는다 (커밋 뒤) |
+| 집행 항목·증빙에 NAS 파일 첨부·떼기 | 그 사업을 다시 훑는다 — 금액 민감 표시를 다시 매긴다 |
+| OnlyOffice 저장 콜백(2·6) | 그 사업을 다시 훑는다 (바뀐 파일만 대기열에) |
 | 활성 PM의 "다시 색인" | 그 사업 전체를 대기열에 |
 | 사업이 **기밀로 바뀜** | 그 사업의 색인을 **즉시 삭제**하고 이후 수집하지 않는다 (Q-4) |
-| 폴더 등록 해제·파일 삭제 | 해당 문단 삭제 |
+| 폴더 등록 해제·파일 삭제 | 해당 문단 삭제 (폴더는 FK 연쇄 삭제, 파일은 다음 훑기) |
 
+- 훑는 범위: 등록 폴더 **하위 포함**, 깊이 `docqa.index.max-depth`(기본 10), 사업당 `docqa.index.max-files-per-project`(기본 5,000)개. 넘는 파일은 경로 순서로 뒤의 것이 `SKIPPED (FILE_LIMIT)` (R-2). 링크는 따라가지 않는다. 보관 사업은 새로 훑지 않는다(있는 색인은 둔다).
+- 첨부는 이미 등록 폴더 아래 경로만 받으므로(`AttachmentService`) 폴더 훑기로 모두 잡힌다. 그래서 첨부 파일을 따로 대기열에 넣지 않는다.
 - 빼는 것: 기밀 사업 전체, 허용 루트(`nas.allowed-roots`) 밖, 크기 상한(`docqa.index.max-file-mb`, 기본 50MB) 초과, 지원하지 않는 형식, 숨김·임시 파일(`~$*`, `.*`). 뺀 파일은 `SKIPPED` + 이유로 남겨 화면에 보인다.
 
 ### 본문 추출
 
 | 형식 | 방법 | 비고 |
 | --- | --- | --- |
-| PDF(텍스트), DOCX, XLSX, PPTX, TXT, CSV | Apache Tika | 새 의존성 (Q-8) |
+| PDF(텍스트) | PDFBox (Tika PDF 모듈과 함께 들어옴) | 페이지별 위치 `p.3` |
+| XLSX·XLS, PPTX | Apache POI (Tika Microsoft 모듈과 함께 들어옴) | 시트·슬라이드별 위치 |
+| DOCX·DOC·PPT, TXT·CSV·MD | Apache Tika (필요한 파서 모듈만, R-1) | 텍스트는 인코딩 자동 판별(CP949 포함) |
 | HWPX | ZIP 안의 `Contents/section*.xml` 텍스트 직접 추출 | 의존성 없음 |
 | HWP 5.0 | hwplib (Apache-2.0) | 새 의존성 (Q-8) |
 | 스캔 PDF·이미지 | 1차는 `SKIPPED (본문 없음 — 스캔 문서)` | OCR은 Q-7 |
@@ -207,7 +212,7 @@ LLM이 없으므로 챗봇이 문장을 새로 지어내지 않는다. 질문을
 
 | 테이블 | 주요 컬럼 |
 | --- | --- |
-| `doc_index_file` | `file_id`, `project_id`, `folder_id`(null 가능), `document_id`(null 가능), `nas_path`, `file_name`, `size_bytes`, `modified_at`, `sha256`, `status`(`PENDING`·`INDEXED`·`FAILED`·`SKIPPED`), `skip_reason`, `error`, `amount_sensitive`, `chunk_count`, `indexer_version`, `indexed_at` + 감사 컬럼. `UNIQUE (project_id, nas_path)` |
+| `doc_index_file` | `file_id`, `project_id`, `folder_id`(null 가능, 폴더 삭제 시 연쇄 삭제), `nas_path`, `file_name`, `size_bytes`, `modified_at`, `sha256`, `status`(`PENDING`·`INDEXED`·`FAILED`·`SKIPPED`), `skip_reason`, `error`, `amount_sensitive`, `chunk_count`, `indexer_version`, `indexed_at`, `claimed_at`(작업자가 집은 시각) + 감사 컬럼. `UNIQUE (project_id, nas_path)` |
 | `doc_index_chunk` | `chunk_id`, `file_id`, `project_id`, `seq`, `locator`(예: `p.3`, `시트 집행내역`), `content`, `tokens tsvector`, `amount_sensitive`, `created_at`·`created_by`(`system`) |
 | `project_folder` | `amount_sensitive BOOLEAN NOT NULL DEFAULT false` 추가 |
 | `evidence_type` | `aliases VARCHAR(500)` 추가 (시드 별칭 포함) |
@@ -273,7 +278,7 @@ LLM이 없으므로 챗봇이 문장을 새로 지어내지 않는다. 질문을
 
 ## H. 운영
 
-- 설정: `docqa.enabled`(기본 `false`), `docqa.index.cron`, `docqa.index.workers`(기본 2), `docqa.index.max-file-mb`, `docqa.stopwords`, `docqa.synonyms`, `docqa.intents.*`, `docqa.amount-keywords`, `docqa.rate-limit`.
+- 설정: `docqa.enabled`(기본 `false`), `docqa.index.cron`, `docqa.index.workers`(기본 2), `docqa.index.max-file-mb`, `docqa.index.max-depth`·`max-files-per-project`·`timeout`·`max-chars`·`poll-delay`(대기열 확인 30초)·`claim-timeout`(10분), `docqa.stopwords`, `docqa.synonyms`, `docqa.intents.*`, `docqa.amount-keywords`, `docqa.rate-limit`.
 - 첫 색인 전에 미리보기 `POST /api/v1/admin/docqa/estimate`(SYS_ADMIN): 파일 수·형식별 건수·예상 용량만 계산(본문 추출 안 함).
 - 용량: 문단 텍스트 + 토큰. 원본 텍스트의 약 3~4배로 잡는다. 파일럿 사업 기준으로 estimate 뒤 확정.
 - IT 확인 (it-request.md에 추가): **L-5 문서 본문을 플랫폼 DB에 색인해도 되는지(정보보안), 색인 테이블을 백업에 넣을지** (Q-3). 그 외 서버·확장 요청 없음.
@@ -282,7 +287,8 @@ LLM이 없으므로 챗봇이 문장을 새로 지어내지 않는다. 질문을
 
 | 단계 | 내용 |
 | --- | --- |
-| Q-a | V23, 본문 추출·문단·토큰·색인 대기열, 본문 검색 API(`FILE_SEARCH`), 권한·금액 거르기 테스트 |
+| Q-a1 | V23, 의존성, 본문 추출·문단·토큰, 색인 대기열(DB `PENDING` + `FOR UPDATE SKIP LOCKED`, R-3)·새벽 훑기, 계기(폴더·저장·첨부·기밀 전환) |
+| Q-a2 | 본문 검색 API(`FILE_SEARCH`), 색인 현황·다시 색인·예산 자료 폴더 표시·estimate API, 권한·금액 거르기 테스트, 분당 질문 수 제한 |
 | Q-b | 질문 해석(사전·동의어·의도), 규칙 응답 6종, 되묻기, 챗봇 화면, 증빙 유형 별칭, 관리자 현황 |
 | (나중) 의미 검색 | 검색 품질이 부족하다는 피드백이 있으면: 플랫폼 안에서 CPU로 도는 작은 임베딩 모델(ONNX) + pgvector. 새 의존성·메모리·DB 확장 검토 필요 |
 | (나중) LLM 답변 | 사내 LLM 서버가 생기면: ②의 검색 문단을 근거로 문장 답변만 덧붙인다. 색인·권한·금액 거르기는 그대로 재사용 |
@@ -327,3 +333,16 @@ LLM이 없으므로 챗봇이 문장을 새로 지어내지 않는다. 질문을
 구현 때 반영:
 
 - `docs/api.md`, `docs/features.md`(화면·권한표 7장), `backend/CLAUDE.md`
+
+## L. 구현하며 바뀐 점 (Q-a1, 2026-12-16)
+
+| 항목 | 계획 | 구현 | 이유 |
+| --- | --- | --- | --- |
+| `doc_index_file.document_id` | 있음 | **뺐다** | 첨부는 등록 폴더 아래 경로만 받아 경로로 충분하다. 금액 민감(첨부 대상)은 훑을 때 `document_link`·`document_ref`로 계산 |
+| 첨부·저장 계기 | 그 파일만 대기열에 | 그 사업을 다시 훑는다 | 크기·수정 시각 비교라 바뀐 파일만 대기열에 들어간다. 새 파일·첨부 해제·민감 표시 변경을 한 경로로 처리 |
+| 추출 | Tika 하나로 | PDF는 PDFBox, XLSX·PPTX는 POI를 직접 | 페이지·시트·슬라이드 위치를 남기려고. 셋 다 Tika 모듈이 이미 가져오는 라이브러리라 의존성은 늘지 않음 |
+| OOXML 스키마 | — | `poi-ooxml-full` 추가, POI 6.0.1로 맞춤 | Tika Microsoft 모듈이 스키마(`poi-ooxml-lite`)를 빼 두어 DOCX·XLSX·PPTX가 열리지 않는다 |
+| 숨김·임시 파일 | `SKIPPED`로 남김 | 행을 만들지 않는다 | `~$` 잠금 파일은 편집할 때마다 생기고 사라져 현황을 어지럽힌다 |
+| 내용이 같은 파일 | — | SHA-256과 색인기 버전이 같으면 문단을 다시 만들지 않는다 | 수정 시각만 바뀌는 복사·동기화 |
+| `claimed_at` | — | 추가 | 작업자가 비정상 종료하면 10분 뒤 다시 집는다 (R-3) |
+

@@ -46,6 +46,7 @@ public class ProjectManageService {
     private final HistoryRecorder history;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public void update(Long projectId, UpdateProjectRequest req) {
         accessChecker.checkManage(projectId);
@@ -108,6 +109,8 @@ public class ProjectManageService {
             // 보안등급은 조회 범위를 바꾸므로 감사 로그에도 남긴다
             audit.event(me.userId(), me.username(), "SECURITY_CHANGED", projectId,
                 Map.of("before", p.getSecurityLevel(), "after", level, "reason", reason));
+            // 기밀 전환이면 증적 본문 색인을 같은 트랜잭션에서 지운다 (slice-evidence-qa.md Q-4)
+            events.publishEvent(new ProjectSecurityChangedEvent(projectId, p.getSecurityLevel(), level));
         }
         if (phaseChanged) {
             history.record(projectId, "PHASE_CHANGED",

@@ -35,6 +35,28 @@ onlyoffice:
   # 저장 콜백 다운로드 URL로 허용할 호스트. 비우면 server-url의 호스트만 허용
   allowed-download-hosts: []
 
+# 증적 챗봇 본문 색인 (docs/plans/slice-evidence-qa.md §A·§H, 결정 Q-2~Q-11, R-2·R-3). 기본은 꺼 둔다.
+# 켜면 사업 NAS 폴더(하위 포함) 파일 본문을 DB에 색인한다. 기밀 사업은 색인하지 않는다.
+# 본문 색인 허용·백업 포함 여부는 정보보안 확인 중 (docs/ops/it-request.md L-5)
+docqa:
+  enabled: ${DOCQA_ENABLED:false}
+  async: true                        # 계기 처리를 색인 작업 스레드에서 (테스트는 false)
+  index:
+    cron: ${DOCQA_INDEX_CRON:0 0 3 * * *}   # 새벽 전체 훑기
+    poll-delay: 30s                  # 대기열 확인 간격
+    workers: ${DOCQA_INDEX_WORKERS:2}
+    max-file-mb: 50                  # 넘으면 색인 안 함(TOO_LARGE)
+    max-depth: 10                    # 폴더 아래 탐색 깊이
+    max-files-per-project: 5000      # 넘는 파일은 색인 안 함(FILE_LIMIT)
+    timeout: 60s                     # 파일당 추출 시간
+    max-chars: 2000000               # 파일당 본문 글자 수 (넘으면 앞부분만)
+    claim-timeout: 10m               # 작업자가 집고 이만큼 지나도 안 끝나면 다시 집는다
+  # 질문 꼬리말 (Q-a2·Q-b에서 쓴다)
+  stopwords: [어디, 어디에, 있어, 있나요, 알려줘, 알려, 보여줘, 찾아줘, 뭐야, 언제, 언제야, 어떻게, 주세요]
+  # 파일명에 있으면 파일 전체를 금액 민감으로 본다 (Q-5)
+  amount-keywords: [세금계산서, 거래명세, 견적, 계약, 정산, 집행]
+  rate-limit: 20                     # 사용자당 분당 질문 수 (Q-a2)
+
 # local 프로필 개발 사용자 (X-Dev-User 헤더로 전환, local 외 프로필에서는 쓰이지 않음)
 local:
   dev-user: kminj
