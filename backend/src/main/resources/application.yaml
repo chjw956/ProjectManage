@@ -66,6 +66,22 @@ docqa:
   # intents:
   #   EVIDENCE_MISSING: [누락, 빠진, 미제출]
 
+# WA 법인카드 연동 (docs/plans/slice-wa.md). 기본 꺼짐. none | fake(local·테스트) | http(명세서 뒤 WA-d)
+wa:
+  client: ${WA_CLIENT:none}
+  holder-in-response: true          # WA 응답에 카드 소지자 사번이 오는지 (가정 A-2). false면 같은 뒤 4자리는 사업당 1장 (C-3)
+  sync:
+    enabled: ${WA_SYNC_ENABLED:false}
+    cron: ${WA_SYNC_CRON:0 0 5 * * *}   # 03:30 백업·04:00 색인 뒤
+    lookback-days: 60
+  # WA 결재 상태 코드 → PENDING(결재 전)·APPROVED(결재완료)·REJECTED(반려)·CANCELED(취소). 명세서를 받으면 고친다 (A-4)
+  status-mapping:
+    - 작성=PENDING
+    - 진행중=PENDING
+    - 결재완료=APPROVED
+    - 반려=REJECTED
+    - 취소=CANCELED
+
 # local 프로필 개발 사용자 (X-Dev-User 헤더로 전환, local 외 프로필에서는 쓰이지 않음)
 local:
   dev-user: kminj

@@ -32,6 +32,7 @@ docker-compose.yml   postgres, backend, frontend
 ## 아키텍처 규칙
 
 - 호출 방향은 frontend → backend → PostgreSQL이다. 외부 연동(LLM 허브, 회의록 파이프라인, 그룹웨어)은 backend의 `/api/integration/v1/**` 전용 API로만 들어온다.
+- backend가 사내 시스템을 부르는 것(e-HR DB 읽기, WA 카드 내역 조회·적요 저장·증적 기안)은 **인터페이스 + 설정 스위치(기본 꺼짐) + 가짜 구현**으로만 한다 (`EhrClient`, `WaClient`). 조회 화면은 동기화된 로컬 테이블만 읽고, 사내 시스템에 쓰는 호출은 사람이 확인한 뒤에만 하며 감사 로그에 남긴다. (`docs/plans/slice-wa.md` C-1)
 - 스키마 변경은 Flyway 마이그레이션으로만 한다. (db-migration 스킬)
 - 집계 값(진척률, 집행률, 월별 소계·누계, 상태 신호)은 테이블에 저장하지 않고 조회 시 계산한다. 성능 문제가 생기면 그때 캐시를 검토한다.
 - 모든 엔티티는 `created_by`, `created_at`, `updated_by`, `updated_at`을 가진다. 예외: 문서 색인 문단(`doc_index_chunk`)은 파일과 함께 생기고 지워지는 파생 행이라 `created_*`만 둔다.

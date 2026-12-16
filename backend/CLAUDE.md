@@ -30,6 +30,7 @@ com.example.projtrack
 ├─ dashboard/     포트폴리오 집계
 ├─ notify/        스케줄러, 메일·메신저 발송
 ├─ docqa/         증적 챗봇: 본문 추출(extract)·토큰·문단(text)·색인 대기열(index)·본문 검색(search)·질문 해석(interpret)·규칙 응답(answer)·API(web)
+├─ wa/            WA 법인카드 연동: WaClient(가짜·실제)·카드 등록·수집(sync)·거래(txn) (docs/plans/slice-wa.md)
 └─ integration/   LLM 허브·회의록·그룹웨어용 API (/api/integration/v1/**)
 ```
 

@@ -28,4 +28,5 @@ export * from './project/project';
 export * from './project-template/project-template';
 export * from './task/task';
 export * from './timeline/timeline';
+export * from './wa/wa';
 export * from './weekly/weekly';
