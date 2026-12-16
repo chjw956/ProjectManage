@@ -4,9 +4,11 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useGetBudget } from '@/api/generated/budget/budget'
 import { useGetGrant } from '@/api/generated/gov-grant/gov-grant'
 import { useGetHome } from '@/api/generated/project/project'
+import { useWaStatus } from '@/api/generated/wa/wa'
 import type { GetBudgetParams, PaymentResponse } from '@/api/generated/model'
 import { primaryButtonClass } from '@/components/Modal'
 import { BudgetSchedule } from '@/features/budget-schedule/BudgetSchedule'
+import { WaCardPanel } from '@/features/wa-card/WaCardPanel'
 import { paymentMeta } from '@/features/budget-schedule/payment-meta'
 import { toErrorMessage } from '@/lib/api-error'
 import {
@@ -42,7 +44,10 @@ export function BudgetPage() {
   const scale = params.get('scale') === 'week' ? 'week' : 'fit'
   const openId = params.get('payment') ? Number(params.get('payment')) : null
 
-  const { data, isLoading, isError, error } = useGetBudget(projectId, filter)
+  const { data: wa } = useWaStatus(projectId, { query: { retry: false } })
+  // 법인카드 탭은 WA 연동이 켜진 사업에서만 (기밀 사업은 403이라 data가 없다)
+  const cardTab = wa?.enabled === true && params.get('tab') === 'card'
+  const { data, isLoading, isError, error } = useGetBudget(projectId, filter, { query: { enabled: !cardTab } })
   const { data: home } = useGetHome(projectId)
   const isGov = home?.type === 'GOV'
   const { data: grant } = useGetGrant(projectId, { query: { enabled: isGov } })
@@ -81,13 +86,21 @@ export function BudgetPage() {
           <h1 className="text-xl font-bold text-slate-900">예산 집행 현황</h1>
           <p className="mt-1 text-xs text-slate-500">공정과 무관하게 선금·중도금·잔금 집행 일정과 현황을 관리합니다. 등록·수정은 PM이 합니다.</p>
         </div>
-        {data?.canEdit && <button type="button" onClick={() => setForm({})} className={primaryButtonClass}>+ 새 집행 항목</button>}
+        {!cardTab && data?.canEdit && <button type="button" onClick={() => setForm({})} className={primaryButtonClass}>+ 새 집행 항목</button>}
       </div>
 
-      {isLoading && <div className="h-60 animate-pulse rounded-xl bg-slate-100" />}
-      {isError && <p className="text-sm text-red-600">{toErrorMessage(error, '예산 집행 현황을 불러오지 못했습니다.')}</p>}
+      {wa?.enabled && (
+        <div role="tablist" className="flex w-fit gap-1 rounded-lg bg-slate-100 p-1">
+          <button type="button" role="tab" aria-selected={!cardTab} onClick={() => setParam('tab', null)} className={tab(!cardTab)}>집행 현황</button>
+          <button type="button" role="tab" aria-selected={cardTab} onClick={() => setParam('tab', 'card')} className={tab(cardTab)}>법인카드</button>
+        </div>
+      )}
+      {cardTab && wa && <WaCardPanel projectId={projectId} status={wa} />}
 
-      {data && (
+      {!cardTab && isLoading && <div className="h-60 animate-pulse rounded-xl bg-slate-100" />}
+      {!cardTab && isError && <p className="text-sm text-red-600">{toErrorMessage(error, '예산 집행 현황을 불러오지 못했습니다.')}</p>}
+
+      {!cardTab && data && (
         <>
           {isGov && (
             <p className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-2.5 text-sm text-blue-800">

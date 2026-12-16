@@ -38,7 +38,7 @@ mkdir -p /tmp/nas-mock/erp/contract /tmp/nas-mock/erp/report /tmp/nas-mock/ai-rn
 # 3) DB·문서 서버
 docker compose up -d                      # postgres(5432) + onlyoffice(8081)
 
-# 4) 백엔드 (첫 실행 때 V1~V23 마이그레이션 + 가상 시드)
+# 4) 백엔드 (첫 실행 때 V1~V24 마이그레이션 + 가상 시드)
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 #    다른 터미널에서 확인:  curl -s localhost:8080/actuator/health   → {"status":"UP"}
 
@@ -76,6 +76,7 @@ cd ../frontend && npm test && npm run lint && npm run typecheck    # 227개 통�
 | 파일럿 D-2 | 운영 프로필, systemd·nginx·DB 계정 예시, 배포 묶음 스크립트, 운영 문서 | 완료 (로컬에서 prod 프로필 기동 확인, **실제 서버는 IT 회신 대기**) | — |
 | e-HR 사람 단위 | 이메일 기준 한 사람, 본사·자회사 겸직 소속 (결정 E-14) | 완료 | V21 |
 | 증적 챗봇 (N-5) | 본문 색인·본문 검색·규칙 응답·화면, LLM 없음 (`plans/slice-evidence-qa.md`) | 완료, **기본 꺼짐**. 켜기는 정보보안 회신(L-5) 뒤 `ops/deploy.md` §9 | V23 |
+| 법인카드 WA-a | WA 카드 등록·사용 내역 수집·거래 목록, 가짜 WA (`plans/slice-wa.md`) | 수집 완료, **기본 꺼짐**. 매칭·잔액(WA-b)·증적 기안(WA-c) 다음, 실제 연결(WA-d)은 명세서(L-4) 뒤 | V24 |
 
 - 테스트: 백엔드 683개, 프론트 227개. lint(oxlint)·typecheck 통과.
 - 버전: **0.7.0** (`CHANGELOG.md`). 태그 `v0.7.0`은 머지 뒤 붙인다.
@@ -114,6 +115,7 @@ git checkout -b feat/<작업 이름>          # 새 작업
 | ~~N-4~~ | `CHANGELOG.md` 갱신 | **완료 (2026-12-16)**: 0.6.0 (V6~V22), pom·package.json 버전 0.6.0 |
 | ~~N-5~~ | 증적 챗봇 Q-a·Q-b | **완료 (2026-12-16)**: `docs/plans/slice-evidence-qa.md`, V23, 기본 꺼짐 |
 | ~~N-6~~ | 챗봇 운영 준비·0.7.0 정리 | **완료 (2026-12-16)**: 환경 변수·켜는 순서(`ops/deploy.md` §9)·백업에서 색인 제외(X-1)·새벽 색인 04:00(X-2)·시연 파일 스크립트(X-3) |
+| N-7 | WA 법인카드 연동 | **WA-a 완료 (2026-12-16)**: 설계 `plans/slice-wa.md`(C-1~C-14). 다음 WA-b(매칭·적요·잔액) → WA-c(증적 기안) |
 
 ### 3-3. IT 회신 뒤
 

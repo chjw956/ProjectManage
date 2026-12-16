@@ -1325,6 +1325,57 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 
 ---
 
+## 법인카드 (WA)
+
+설계: `docs/plans/slice-wa.md` (결정 C-1~C-14, 가정 A-1~A-12). **WA-a(수집)까지 구현.** 매칭·적요·잔액(WA-b), 증적 기안(WA-c)은 다음 단계.
+
+| 공통 | 규칙 |
+|------|------|
+| 켜기 | `wa.client` = `none`(기본) / `fake`(local·테스트). `none`이면 현황은 `enabled: false`, 나머지는 **`409`** + `reason: "OFF"`. 실제 연결(`http`)은 명세서를 받은 뒤 |
+| 기밀 사업 | 모든 WA API가 **`403`** + `reason: "SECRET"` (C-9, 참여자 포함) |
+| 보관 사업 | 조회는 된다. 등록·해제·가져오기는 `403` |
+| 카드번호 | **뒤 4자리만** 저장·표시. WA가 전체 번호를 보내도 숫자만 남겨 뒤 4자리로 자른다 (A-3) |
+| 금액 | 예산 금액 권한자(PM·승인권자·재무·PMO) 또는 **그 카드의 소지자**만 (C-13). 그 외 `amount: null`·`amountMasked: true`. 원 단위 |
+
+### GET /api/v1/projects/{projectId}/wa/status
+조회 권한. `{ enabled, canManageCards, canSync, activeCards, lastSyncedAt }`
+
+- `canManageCards`: 카드 등록·해제 버튼 (활성 PM, 보관 아님, 켜짐)
+- `canSync`: 지금 가져오기 버튼 (활성 PM 또는 이 사업 활성 카드의 소지자, 보관 아님, 켜짐)
+
+### 카드
+| API | 권한 | 내용 |
+|------|------|------|
+| `GET …/wa/cards` | 조회 | `[{ cardId, last4, holderUserId, holderName, alias, active, label }]` (활성 먼저). `label` = `1234 · 김가상 · 연구장비 구매용` |
+| `POST …/wa/cards` `{ last4, holderUserId?, holderName?, alias? }` → `201` | **활성 PM** | 소지자는 그 사업 **활성 참여자**(재직). 공용 카드는 `holderUserId` 없이 `holderName`. 타임라인 `WA_CARD_CHANGED` (`법인카드 등록: 1234 · 김가상`) |
+| `PATCH …/wa/cards/{cardId}` `{ alias?, active?, reason? }` | **활성 PM** | 별칭(기록 없음), 해제(`active: false`, **사유 필수**), 다시 사용. 해제·다시 사용은 `WA_CARD_CHANGED`. 지우지 않는다 |
+
+- **겹침 (C-3)**: 사업 안 활성 카드는 (뒤 4자리, 소지자)가 겹치지 않는다. 공용 카드는 뒤 4자리당 1장. `wa.holder-in-response=false`(WA 응답에 소지자가 없음)이면 같은 뒤 4자리는 1장만.
+- 같은 카드를 여러 사업에 등록할 수 있다. 거래는 한 번만 저장되고 등록한 모든 사업에서 보인다 (C-2).
+
+### GET …/wa/transactions?status=&cardId=
+조회 권한. `{ items: [거래], limitedView }` (최신순, 최대 500건)
+
+```json
+{ "items": [ { "txnId": 7, "usedAt": "2026-12-14T12:00:00+09:00", "last4": "0001", "cardId": 3,
+    "cardLabel": "0001 · 이서연 · 가상 장비용", "merchant": "가상 연구소모품몰", "amount": 348000, "amountMasked": false,
+    "waStatus": "PENDING", "waDocNo": "FAKE-WA-A-0102", "syncedAt": "2026-12-16T05:00:01+09:00" } ],
+  "limitedView": false }
+```
+
+- 아직 사업·비목이 정해지지 않은(미매칭) 거래라 **활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드만** 본다. 그 외 사람은 빈 목록 + `limitedView: true` (§H-1).
+- `waStatus`: `PENDING` 결재 전 / `APPROVED` 결재완료 / `REJECTED` 반려 / `CANCELED` 취소. 그 외 값은 `400`.
+
+### POST …/wa/sync
+지금 가져오기. **활성 PM**(사업 카드 전체) 또는 **카드 소지자**(자기 카드). 그 외 `403`. WA 호출 실패는 **`502`** + `reason: "WA_ERROR"`.
+→ `{ cards, fetched, created, updated, skippedHolder, unknownStatus }`
+
+- 최근 `wa.sync.lookback-days`(기본 60)일을 받는다. 거래 키(WA 거래 ID, 없으면 해시 — C-4)로 한 번만 저장하고 바뀐 것만 고친다.
+- `skippedHolder`: 뒤 4자리는 같지만 등록된 소지자의 거래가 아니어서 저장하지 않은 수. `unknownStatus`: `wa.status-mapping`에 없는 WA 상태 코드라 건너뛴 수 (서버 로그 WARN).
+- 매일 배치: `wa.sync.enabled=true`면 `wa.sync.cron`(기본 05:00)에 모든 활성 카드(기밀·보관 사업 제외)를 받는다.
+
+---
+
 ## 연동 API (Integration)
 
 설계: `docs/plans/slice-integration.md` §A·§B·§D (결정 I-2·I-5·I-6·I-7). Base URL `/api/integration/v1`. 사내 LLM 허브·회의록 파이프라인·그룹웨어 전용.

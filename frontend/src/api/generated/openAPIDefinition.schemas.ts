@@ -506,6 +506,32 @@ export interface ProjectSummaryResponse {
   masked?: boolean;
 }
 
+export interface WaSyncResult {
+  cards?: number;
+  fetched?: number;
+  created?: number;
+  updated?: number;
+  skippedHolder?: number;
+  unknownStatus?: number;
+}
+
+export interface WaCardRequest {
+  last4?: string;
+  holderUserId?: number;
+  holderName?: string;
+  alias?: string;
+}
+
+export interface WaCardResponse {
+  cardId?: number;
+  last4?: string;
+  holderUserId?: number;
+  holderName?: string;
+  alias?: string;
+  active?: boolean;
+  label?: string;
+}
+
 export interface ReasonRequest {
   reason?: string;
 }
@@ -1064,6 +1090,12 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface WaCardUpdateRequest {
+  alias?: string;
+  active?: boolean;
+  reason?: string;
+}
+
 export interface ChangeStatusRequest {
   /** @minLength 1 */
   newStatus: string;
@@ -1199,6 +1231,33 @@ export interface WeeklyOverview {
   currentWeekStart?: string;
   current?: WeeklyUpdateResponse;
   history?: WeeklyUpdateResponse[];
+}
+
+export interface WaTxnResponse {
+  txnId?: number;
+  usedAt?: string;
+  last4?: string;
+  cardId?: number;
+  cardLabel?: string;
+  merchant?: string;
+  amount?: number;
+  amountMasked?: boolean;
+  waStatus?: string;
+  waDocNo?: string;
+  syncedAt?: string;
+}
+
+export interface WaTxnListResponse {
+  items?: WaTxnResponse[];
+  limitedView?: boolean;
+}
+
+export interface WaStatusResponse {
+  enabled?: boolean;
+  canManageCards?: boolean;
+  canSync?: boolean;
+  activeCards?: number;
+  lastSyncedAt?: string;
 }
 
 export interface TimelineDoc {
@@ -1786,6 +1845,11 @@ export type SearchUsersParams = {
 export type ListWatchersParams = {
   targetType: string;
   targetId: number;
+};
+
+export type ListWaTransactionsParams = {
+  status?: string;
+  cardId?: number;
 };
 
 export type ListTimelineParams = {
