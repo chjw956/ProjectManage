@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+증적 챗봇 버전 (V23). 사업 폴더 파일 본문 색인·본문 검색·규칙 응답·화면을 넣었고 기본은 꺼져 있다. 켜기 전 정보보안 확인(it-request L-5)이 필요하다. 파일럿 지표 SQL·역할별 안내서 포함.
+
 ### 추가
 - 파일럿 지표 SQL `docs/plans/pilot-metrics.sql` (pilot-prep D-4): 게이트 요약, 주간 업데이트 작성률, 미갱신, 결정·이슈 수, 업무 카드 사용률, 일정 변경 사유 표본, 정부사업 기한 누락. 조회만
 - 조회 전용 DB 계정 예시 `projtrack_readonly` (`deploy/db/roles.sql.example`, 지표 테이블 SELECT만)
@@ -23,6 +27,10 @@
 
 ### 변경
 - `docs/features.md` 머리말의 반영 기준을 지금 구현 범위로 고치고 안내서 링크 추가
+- 증적 챗봇 운영 준비 (N-6): 환경 변수 예시 `DOCQA_*`, 켜는 순서 `docs/ops/deploy.md` §9, 파일럿 준비 T-12
+- 매일 DB 백업에서 문서 색인 데이터를 뺀다(`pg_dump --exclude-table-data='doc_index_*'`, 결정 X-1). 복원 뒤 새벽 색인이 다시 채운다
+- 새벽 색인 기본 시각 03:00 → **04:00** (03:30 백업 뒤, 결정 X-2)
+- 시연용 가상 파일 스크립트 `scripts/nas-mock-docqa.sh` (X-3)
 
 ## [0.6.0] - 2026-12-16
 
