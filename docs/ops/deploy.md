@@ -70,7 +70,7 @@ sudoedit /etc/projtrack/projtrack.env
 | `EHR_DB_*` | e-HR 조회 전용 계정. `EHR_SYNC_ENABLED`는 dry-run 확인 뒤 `true` |
 | `ONLYOFFICE_*` | 문서 서버가 없으면 비운다 (파일럿 P-6: 링크만) |
 | `DOCQA_*` | 증적 챗봇. 처음에는 `DOCQA_ENABLED=false`, 켜는 순서는 §9 |
-| `WA_*` | 법인카드(WA) 연동. 지금은 `WA_CLIENT=none`·`WA_SYNC_ENABLED=false` 그대로 (`fake`는 개발용). 실제 연결은 WA API 명세서 뒤 (`plans/slice-wa.md` WA-d) |
+| `WA_*` | 법인카드(WA) 연동. 지금은 `WA_CLIENT=none`·`WA_SYNC_ENABLED=false` 그대로 (`fake`는 개발용). 실제 연결은 IT 회신 뒤 (`plans/slice-wa.md` WA-d). 증적 기안 `WA_DRAFT_URL`(그룹웨어 기안 API, 비우면 HTML 복사 방식만)·`WA_DRAFT_ORIGIN_ID`(기본 2897)·`WA_DRAFT_TEMPLATE_DIR`(양식 교체)은 WA를 켤 때 함께 정한다. 브라우저가 그룹웨어를 직접 부르므로 그룹웨어 쪽 CORS 허용이 필요하다(it-request L-4 ⑩) |
 
 값이 없는 필수 변수(`WEB_BASE_URL`·`DB_*`·`NAS_ALLOWED_ROOTS`)가 있으면 서버가 시작하지 않고 로그에 변수 이름이 나온다.
 

@@ -1,6 +1,6 @@
 # 개발 인수인계: 현재 상태와 다음 할 일
 
-- 작성: 2026-12-14 (다른 컴퓨터로 개발 환경을 옮기기 위해 정리), 갱신: 2026-12-16 (PR #34 증적 챗봇 머지, 0.7.0)
+- 작성: 2026-12-14 (다른 컴퓨터로 개발 환경을 옮기기 위해 정리), 갱신: 2026-12-17 (PR #37 법인카드 WA-b·WA-c1 머지, 0.8.0)
 - 이 문서는 시점 기록이다. 기능·규칙의 기준은 `CLAUDE.md`, `docs/features.md`, `docs/design.md`, `docs/plans/`에 있다.
 
 ---
@@ -38,7 +38,7 @@ mkdir -p /tmp/nas-mock/erp/contract /tmp/nas-mock/erp/report /tmp/nas-mock/ai-rn
 # 3) DB·문서 서버
 docker compose up -d                      # postgres(5432) + onlyoffice(8081)
 
-# 4) 백엔드 (첫 실행 때 V1~V24 마이그레이션 + 가상 시드)
+# 4) 백엔드 (첫 실행 때 V1~V26 마이그레이션 + 가상 시드)
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 #    다른 터미널에서 확인:  curl -s localhost:8080/actuator/health   → {"status":"UP"}
 
@@ -51,8 +51,8 @@ npm run dev                               # http://localhost:5173
 ### 0-3. 옮긴 환경이 맞는지 확인
 
 ```bash
-cd backend && ./mvnw test                 # 683개 통과 (Docker 필요, 수 분)
-cd ../frontend && npm test && npm run lint && npm run typecheck    # 227개 통과
+cd backend && ./mvnw test                 # 725개 통과 (Docker 필요, 수 분)
+cd ../frontend && npm test && npm run lint && npm run typecheck    # 242개 통과
 ```
 
 화면 확인: 대시보드에 가상 사업들이 보이고, 사이드바 아래 사용자 "김민준"(kminj). 로그인 화면은 local 모드에서는 나오지 않는다 (§6-3).
@@ -76,15 +76,15 @@ cd ../frontend && npm test && npm run lint && npm run typecheck    # 227개 통�
 | 파일럿 D-2 | 운영 프로필, systemd·nginx·DB 계정 예시, 배포 묶음 스크립트, 운영 문서 | 완료 (로컬에서 prod 프로필 기동 확인, **실제 서버는 IT 회신 대기**) | — |
 | e-HR 사람 단위 | 이메일 기준 한 사람, 본사·자회사 겸직 소속 (결정 E-14) | 완료 | V21 |
 | 증적 챗봇 (N-5) | 본문 색인·본문 검색·규칙 응답·화면, LLM 없음 (`plans/slice-evidence-qa.md`) | 완료, **기본 꺼짐**. 켜기는 정보보안 회신(L-5) 뒤 `ops/deploy.md` §9 | V23 |
-| 법인카드 WA-a | WA 카드 등록·사용 내역 수집·거래 목록, 가짜 WA (`plans/slice-wa.md`) | 수집 완료, **기본 꺼짐**. 매칭·잔액(WA-b)·증적 기안(WA-c) 다음, 실제 연결(WA-d)은 명세서(L-4) 뒤 | V24 |
+| 법인카드 WA-a·b·c1 | 카드 등록·사용 내역 수집, 거래 매칭·적요·잔액·집행 항목 연동, 그룹웨어 증적 기안(브라우저 호출), 가짜 WA (`plans/slice-wa.md`) | 완료, **기본 꺼짐**. 기안 결과 동기화(WA-c2)·실제 SAP 연결(WA-d)은 IT 회신(L-4) 뒤 | V24~V26 |
 
-- 테스트: 백엔드 683개, 프론트 227개. lint(oxlint)·typecheck 통과.
-- 버전: **0.7.0** (`CHANGELOG.md`). 태그 `v0.7.0`은 머지 뒤 붙인다.
+- 테스트: 백엔드 725개, 프론트 242개. lint(oxlint)·typecheck 통과.
+- 버전: **0.8.0** (`CHANGELOG.md`). 태그 `v0.8.0`은 머지 뒤 붙인다.
 - 화면·권한 전체: `docs/features.md`. API: `docs/api.md`.
 
 ## 2. Git·PR 상태
 
-**`main`이 최신이다 (2026-12-16, V23까지).** PR #34(증적 챗봇 화면)까지 머지했다. `docs/sso-plan`(그룹웨어 SSO 계획)은 별도 PR.
+**`main`이 최신이다 (2026-12-17, V26까지).** PR #37(법인카드 WA-b·WA-c1)까지 머지했다. `docs/sso-plan`(그룹웨어 SSO 계획)은 별도 PR.
 
 - 경위: #11~#19를 위로 쌓아(stack) 만들면서 `main`이 아니라 바로 아래 브랜치로 머지했다. #20의 base를 `main`으로 바꿔(`main`에만 있던 PR #9 문서와의 충돌은 해결) #11~#20을 한 번에 넣고, #21(테스트 의존성)·#22(IT 요청서·인수인계 문서)를 머지했다.
 - 옛 기능 브랜치(`feat/*`, `docs/*`, `chore/*`)는 모두 `main`에 들어 있다. 새 작업에 쓰지 않는다.
@@ -115,7 +115,8 @@ git checkout -b feat/<작업 이름>          # 새 작업
 | ~~N-4~~ | `CHANGELOG.md` 갱신 | **완료 (2026-12-16)**: 0.6.0 (V6~V22), pom·package.json 버전 0.6.0 |
 | ~~N-5~~ | 증적 챗봇 Q-a·Q-b | **완료 (2026-12-16)**: `docs/plans/slice-evidence-qa.md`, V23, 기본 꺼짐 |
 | ~~N-6~~ | 챗봇 운영 준비·0.7.0 정리 | **완료 (2026-12-16)**: 환경 변수·켜는 순서(`ops/deploy.md` §9)·백업에서 색인 제외(X-1)·새벽 색인 04:00(X-2)·시연 파일 스크립트(X-3) |
-| N-7 | WA 법인카드 연동 | **WA-a 완료 (2026-12-16)**: 설계 `plans/slice-wa.md`(C-1~C-14). 다음 WA-b(매칭·적요·잔액) → WA-c(증적 기안) |
+| N-7 | WA 법인카드 연동 | **WA-a·b·c1 완료 (2026-12-17)**: 설계 `plans/slice-wa.md`(C-1~C-34). 남은 WA-c2(기안 결과·실제 양식)·WA-d(실제 SAP 연결)는 IT 회신(L-4) 뒤. 가정대로 WA-d를 먼저 만들 수는 있다 |
+| ~~N-8~~ | 0.8.0 정리 | **완료 (2026-12-17)**: CHANGELOG·버전·운영 문서 |
 
 ### 3-3. IT 회신 뒤
 
