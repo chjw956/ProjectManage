@@ -11,6 +11,7 @@ import type {
 import { formatDate } from '@/lib/date'
 import { FormError, Modal, inputClass, primaryButtonClass, secondaryButtonClass } from '@/components/Modal'
 import { toErrorMessage } from '@/lib/api-error'
+import { DraftBadge, DraftModal, WaDraftSection } from './WaDraftPanel'
 
 const WA_STATUS_LABEL: Record<string, string> = {
   PENDING: '결재 전', APPROVED: '결재완료', REJECTED: '반려', CANCELED: '취소',
@@ -41,13 +42,13 @@ const dateTime = (v: string | null | undefined) => {
 /**
  * 예산 화면 "법인카드" 탭 (slice-wa.md WA-a·WA-b): 카드 등록·해제(PM), 지금 가져오기(PM·소지자), 거래 목록,
  * 거래를 사업(정부사업은 비목)에 연결하고 적요·세목 입력. 미연결 거래는 PM은 전체, 소지자는 자기 카드만 보고,
- * 이 사업에 연결된 거래는 참여자 모두 본다.
+ * 이 사업에 연결된 거래는 참여자 모두 본다. 증적 기안(WA-c1): PM이 결재완료 거래를 골라 그룹웨어에 기안한다.
  */
 export function WaCardPanel({ projectId, status }: { projectId: number; status: WaStatusResponse }) {
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries({
     predicate: (q) => typeof q.queryKey[0] === 'string'
-      && ['wa/', 'timeline', 'budget', 'grant', 'payments/'].some((s) => (q.queryKey[0] as string).startsWith(`/api/v1/projects/${projectId}/${s}`)),
+      && ['wa/', 'timeline', 'budget', 'grant', 'payments/', 'evidence'].some((s) => (q.queryKey[0] as string).startsWith(`/api/v1/projects/${projectId}/${s}`)),
   })
   const cards = useListWaCards(projectId)
   const [statusFilter, setStatusFilter] = useState('')
@@ -62,6 +63,11 @@ export function WaCardPanel({ projectId, status }: { projectId: number; status: 
   const [registering, setRegistering] = useState(false)
   const [deactivating, setDeactivating] = useState<WaCardResponse | null>(null)
   const update = useUpdateWaCard({ mutation: { onSuccess: () => { refresh(); setDeactivating(null) } } })
+  const [selected, setSelected] = useState<number[]>([])
+  const [drafting, setDrafting] = useState<number[] | null>(null)
+  const selectable = status.canDraft ? txnItems.filter((t) => !t.draftBlock).map((t) => t.txnId!) : []
+  const picked = selected.filter((id) => selectable.includes(id))
+  const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
 
   return (
     <div className="flex flex-col gap-5">
@@ -109,6 +115,11 @@ export function WaCardPanel({ projectId, status }: { projectId: number; status: 
             <option value="">전체 상태</option>
             {Object.entries(WA_STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
+          {status.canDraft && (
+            <button type="button" disabled={picked.length === 0} onClick={() => setDrafting(picked)} className={secondaryButtonClass}>
+              증적 기안{picked.length > 0 ? ` (${picked.length}건)` : ''}
+            </button>
+          )}
           {status.canSync && (
             <button type="button" disabled={sync.isPending} onClick={() => sync.mutate({ projectId })} className={primaryButtonClass}>
               {sync.isPending ? '가져오는 중…' : '지금 가져오기'}
@@ -133,6 +144,7 @@ export function WaCardPanel({ projectId, status }: { projectId: number; status: 
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+                {status.canDraft && <th className="w-8 py-2"><span className="sr-only">기안 선택</span></th>}
                 <th className="py-2 font-medium">사용일</th>
                 <th className="py-2 font-medium">카드</th>
                 <th className="py-2 font-medium">가맹점</th>
@@ -145,6 +157,12 @@ export function WaCardPanel({ projectId, status }: { projectId: number; status: 
             <tbody>
               {txnItems.map((t) => (
                 <tr key={t.txnId} className="border-b border-slate-100 align-top">
+                  {status.canDraft && (
+                    <td className="py-2">
+                      <input type="checkbox" aria-label={`${t.merchant} 기안 선택`} disabled={!!t.draftBlock}
+                        title={t.draftBlock ?? '증적 기안에 넣기'} checked={picked.includes(t.txnId!)} onChange={() => toggle(t.txnId!)} />
+                    </td>
+                  )}
                   <td className="py-2 text-slate-700">{formatDate(t.usedOn)}</td>
                   <td className="py-2 text-slate-700">{t.cardLabel}</td>
                   <td className="py-2 text-slate-900">
@@ -161,6 +179,7 @@ export function WaCardPanel({ projectId, status }: { projectId: number; status: 
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STAGE_COLOR[t.stage ?? ''] ?? ''}`}>
                       {STAGE_LABEL[t.stage ?? ''] ?? t.stage}
                     </span>
+                    {t.draftStatus && <span className="ml-1"><DraftBadge status={t.draftStatus} /></span>}
                     {t.matched && (
                       <p className="mt-1 text-xs text-slate-600">
                         {t.budgetLineName ?? '사업'}{t.subItem ? ` · ${t.subItem}` : ''}{t.summary ? ` · ${t.summary}` : ''}
@@ -181,6 +200,11 @@ export function WaCardPanel({ projectId, status }: { projectId: number; status: 
         )}
       </section>
 
+      {status.enabled && <WaDraftSection projectId={projectId} onChanged={refresh} />}
+
+      {drafting && (
+        <DraftModal projectId={projectId} txnIds={drafting} onClose={() => { setDrafting(null); setSelected([]) }} onChanged={refresh} />
+      )}
       {editing && txns.data && (
         <MatchModal projectId={projectId} txn={editing} list={txns.data} onClose={() => setEditing(null)}
           onSaved={() => { refresh(); setEditing(null) }} />

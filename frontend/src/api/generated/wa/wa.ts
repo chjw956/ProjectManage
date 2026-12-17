@@ -28,6 +28,14 @@ import type {
   WaCardRequest,
   WaCardResponse,
   WaCardUpdateRequest,
+  WaDraftCancelRequest,
+  WaDraftCreateRequest,
+  WaDraftDecisionRequest,
+  WaDraftPreviewRequest,
+  WaDraftPreviewResponse,
+  WaDraftResponse,
+  WaDraftSendInfo,
+  WaDraftSentRequest,
   WaMatchRequest,
   WaStatusResponse,
   WaSyncResult,
@@ -187,6 +195,431 @@ export const useSyncWa = <TError = unknown,
         TContext
       > => {
       return useMutation(getSyncWaMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 증적 기안 목록 (최신순, 최대 100건)
+ */
+export const listWaDrafts = (
+    projectId: number,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaDraftResponse[]>(
+      {url: `/api/v1/projects/${projectId}/wa/drafts`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getListWaDraftsQueryKey = (projectId: number,) => {
+    return [
+    `/api/v1/projects/${projectId}/wa/drafts`
+    ] as const;
+    }
+
+
+export const getListWaDraftsQueryOptions = <TData = Awaited<ReturnType<typeof listWaDrafts>>, TError = unknown>(projectId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaDrafts>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWaDraftsQueryKey(projectId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWaDrafts>>> = ({ signal }) => listWaDrafts(projectId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWaDrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWaDraftsQueryResult = NonNullable<Awaited<ReturnType<typeof listWaDrafts>>>
+export type ListWaDraftsQueryError = unknown
+
+
+/** @summary 증적 기안 목록 (최신순, 최대 100건) */
+export function useListWaDrafts<TData = Awaited<ReturnType<typeof listWaDrafts>>, TError = unknown>(
+ projectId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaDrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWaDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listWaDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 증적 기안 목록 (최신순, 최대 100건) */
+export function useListWaDrafts<TData = Awaited<ReturnType<typeof listWaDrafts>>, TError = unknown>(
+ projectId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaDrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWaDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listWaDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 증적 기안 목록 (최신순, 최대 100건) */
+export function useListWaDrafts<TData = Awaited<ReturnType<typeof listWaDrafts>>, TError = unknown>(
+ projectId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaDrafts>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 증적 기안 목록 (최신순, 최대 100건) */
+export function useListWaDrafts<TData = Awaited<ReturnType<typeof listWaDrafts>>, TError = unknown>(
+ projectId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaDrafts>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWaDraftsQueryOptions(projectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary 증적 기안 예약 (활성 PM). 거래를 잠그고 브라우저가 그룹웨어 기안 API로 보낼 값을 돌려준다. 미리보기와 본문이 다르면 409
+ */
+export const createWaDraft = (
+    projectId: number,
+    waDraftCreateRequest: WaDraftCreateRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaDraftSendInfo>(
+      {url: `/api/v1/projects/${projectId}/wa/drafts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: waDraftCreateRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateWaDraftMutationKey = () => ['createWaDraft'] as const;
+
+export const getCreateWaDraftMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWaDraft>>, TError,CreateWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWaDraft>>, TError,CreateWaDraftMutationVariables, TContext> => {
+
+const mutationKey = getCreateWaDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWaDraft>>, CreateWaDraftMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  createWaDraft(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWaDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createWaDraft>>>
+    export type CreateWaDraftMutationBody = WaDraftCreateRequest
+    export type CreateWaDraftMutationError = unknown
+    export type CreateWaDraftMutationVariables = {projectId: number;data: WaDraftCreateRequest}
+
+    /** @summary 증적 기안 예약 (활성 PM). 거래를 잠그고 브라우저가 그룹웨어 기안 API로 보낼 값을 돌려준다. 미리보기와 본문이 다르면 409 */
+export const useCreateWaDraft = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWaDraft>>, TError,CreateWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createWaDraft>>,
+        TError,
+        CreateWaDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateWaDraftMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 기안이 올라감 (API·MANUAL, 문서 번호 선택). 올라간 기안에는 빈 문서 번호만 채운다
+ */
+export const markWaDraftSent = (
+    projectId: number,
+    draftId: number,
+    waDraftSentRequest: WaDraftSentRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaDraftResponse>(
+      {url: `/api/v1/projects/${projectId}/wa/drafts/${draftId}/sent`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: waDraftSentRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getMarkWaDraftSentMutationKey = () => ['markWaDraftSent'] as const;
+
+export const getMarkWaDraftSentMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markWaDraftSent>>, TError,MarkWaDraftSentMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof markWaDraftSent>>, TError,MarkWaDraftSentMutationVariables, TContext> => {
+
+const mutationKey = getMarkWaDraftSentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markWaDraftSent>>, MarkWaDraftSentMutationVariables> = (props) => {
+          const {projectId,draftId,data} = props ?? {};
+
+          return  markWaDraftSent(projectId,draftId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkWaDraftSentMutationResult = NonNullable<Awaited<ReturnType<typeof markWaDraftSent>>>
+    export type MarkWaDraftSentMutationBody = WaDraftSentRequest
+    export type MarkWaDraftSentMutationError = unknown
+    export type MarkWaDraftSentMutationVariables = {projectId: number;draftId: number;data: WaDraftSentRequest}
+
+    /** @summary 기안이 올라감 (API·MANUAL, 문서 번호 선택). 올라간 기안에는 빈 문서 번호만 채운다 */
+export const useMarkWaDraftSent = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markWaDraftSent>>, TError,MarkWaDraftSentMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markWaDraftSent>>,
+        TError,
+        MarkWaDraftSentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkWaDraftSentMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 결재 결과 표시: APPROVED / REJECTED(사유 필수, 거래 잠금 해제)
+ */
+export const decideWaDraft = (
+    projectId: number,
+    draftId: number,
+    waDraftDecisionRequest: WaDraftDecisionRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaDraftResponse>(
+      {url: `/api/v1/projects/${projectId}/wa/drafts/${draftId}/decision`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: waDraftDecisionRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getDecideWaDraftMutationKey = () => ['decideWaDraft'] as const;
+
+export const getDecideWaDraftMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideWaDraft>>, TError,DecideWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideWaDraft>>, TError,DecideWaDraftMutationVariables, TContext> => {
+
+const mutationKey = getDecideWaDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideWaDraft>>, DecideWaDraftMutationVariables> = (props) => {
+          const {projectId,draftId,data} = props ?? {};
+
+          return  decideWaDraft(projectId,draftId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideWaDraftMutationResult = NonNullable<Awaited<ReturnType<typeof decideWaDraft>>>
+    export type DecideWaDraftMutationBody = WaDraftDecisionRequest
+    export type DecideWaDraftMutationError = unknown
+    export type DecideWaDraftMutationVariables = {projectId: number;draftId: number;data: WaDraftDecisionRequest}
+
+    /** @summary 결재 결과 표시: APPROVED / REJECTED(사유 필수, 거래 잠금 해제) */
+export const useDecideWaDraft = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideWaDraft>>, TError,DecideWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideWaDraft>>,
+        TError,
+        DecideWaDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideWaDraftMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 올라가지 않은 기안 취소 (사유 필수, 거래 잠금 해제)
+ */
+export const cancelWaDraft = (
+    projectId: number,
+    draftId: number,
+    waDraftCancelRequest: WaDraftCancelRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaDraftResponse>(
+      {url: `/api/v1/projects/${projectId}/wa/drafts/${draftId}/cancel`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: waDraftCancelRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCancelWaDraftMutationKey = () => ['cancelWaDraft'] as const;
+
+export const getCancelWaDraftMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelWaDraft>>, TError,CancelWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelWaDraft>>, TError,CancelWaDraftMutationVariables, TContext> => {
+
+const mutationKey = getCancelWaDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelWaDraft>>, CancelWaDraftMutationVariables> = (props) => {
+          const {projectId,draftId,data} = props ?? {};
+
+          return  cancelWaDraft(projectId,draftId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelWaDraftMutationResult = NonNullable<Awaited<ReturnType<typeof cancelWaDraft>>>
+    export type CancelWaDraftMutationBody = WaDraftCancelRequest
+    export type CancelWaDraftMutationError = unknown
+    export type CancelWaDraftMutationVariables = {projectId: number;draftId: number;data: WaDraftCancelRequest}
+
+    /** @summary 올라가지 않은 기안 취소 (사유 필수, 거래 잠금 해제) */
+export const useCancelWaDraft = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelWaDraft>>, TError,CancelWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelWaDraft>>,
+        TError,
+        CancelWaDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelWaDraftMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 증적 기안 본문 미리보기 (활성 PM, 저장·바깥 호출 없음)
+ */
+export const previewWaDraft = (
+    projectId: number,
+    waDraftPreviewRequest: WaDraftPreviewRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaDraftPreviewResponse>(
+      {url: `/api/v1/projects/${projectId}/wa/drafts/preview`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: waDraftPreviewRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPreviewWaDraftMutationKey = () => ['previewWaDraft'] as const;
+
+export const getPreviewWaDraftMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewWaDraft>>, TError,PreviewWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewWaDraft>>, TError,PreviewWaDraftMutationVariables, TContext> => {
+
+const mutationKey = getPreviewWaDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewWaDraft>>, PreviewWaDraftMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  previewWaDraft(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewWaDraftMutationResult = NonNullable<Awaited<ReturnType<typeof previewWaDraft>>>
+    export type PreviewWaDraftMutationBody = WaDraftPreviewRequest
+    export type PreviewWaDraftMutationError = unknown
+    export type PreviewWaDraftMutationVariables = {projectId: number;data: WaDraftPreviewRequest}
+
+    /** @summary 증적 기안 본문 미리보기 (활성 PM, 저장·바깥 호출 없음) */
+export const usePreviewWaDraft = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewWaDraft>>, TError,PreviewWaDraftMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewWaDraft>>,
+        TError,
+        PreviewWaDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewWaDraftMutationOptions(options), queryClient);
     }
     /**
  * @summary 사업 법인카드 목록
@@ -594,6 +1027,105 @@ export function useWaStatus<TData = Awaited<ReturnType<typeof waStatus>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getWaStatusQueryOptions(projectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary 기안 본문·보낼 값 (다시 보내기·HTML 복사, 활성 PM)
+ */
+export const getWaDraftSendInfo = (
+    projectId: number,
+    draftId: number,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaDraftSendInfo>(
+      {url: `/api/v1/projects/${projectId}/wa/drafts/${draftId}/html`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetWaDraftSendInfoQueryKey = (projectId: number,
+    draftId: number,) => {
+    return [
+    `/api/v1/projects/${projectId}/wa/drafts/${draftId}/html`
+    ] as const;
+    }
+
+
+export const getGetWaDraftSendInfoQueryOptions = <TData = Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError = unknown>(projectId: number,
+    draftId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWaDraftSendInfoQueryKey(projectId,draftId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWaDraftSendInfo>>> = ({ signal }) => getWaDraftSendInfo(projectId,draftId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined && draftId !== null && draftId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWaDraftSendInfoQueryResult = NonNullable<Awaited<ReturnType<typeof getWaDraftSendInfo>>>
+export type GetWaDraftSendInfoQueryError = unknown
+
+
+/** @summary 기안 본문·보낼 값 (다시 보내기·HTML 복사, 활성 PM) */
+export function useGetWaDraftSendInfo<TData = Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError = unknown>(
+ projectId: number,
+    draftId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWaDraftSendInfo>>,
+          TError,
+          Awaited<ReturnType<typeof getWaDraftSendInfo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 기안 본문·보낼 값 (다시 보내기·HTML 복사, 활성 PM) */
+export function useGetWaDraftSendInfo<TData = Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError = unknown>(
+ projectId: number,
+    draftId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWaDraftSendInfo>>,
+          TError,
+          Awaited<ReturnType<typeof getWaDraftSendInfo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 기안 본문·보낼 값 (다시 보내기·HTML 복사, 활성 PM) */
+export function useGetWaDraftSendInfo<TData = Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError = unknown>(
+ projectId: number,
+    draftId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 기안 본문·보낼 값 (다시 보내기·HTML 복사, 활성 PM) */
+export function useGetWaDraftSendInfo<TData = Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError = unknown>(
+ projectId: number,
+    draftId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWaDraftSendInfo>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWaDraftSendInfoQueryOptions(projectId,draftId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

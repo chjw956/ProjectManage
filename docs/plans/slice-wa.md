@@ -1,6 +1,6 @@
 # WA 법인카드 연동 설계 (6단계 6d)
 
-작성 2026-12-16 · 상태: **확정 (C-1~C-14 추천안 2026-12-16, C-15~C-25 2026-12-17)** · **WA-a·WA-b 구현** (§L) · 관련: 설계서 4.11 예산 집행 현황, 4.16 증빙 체크리스트, `slice-budget.md`(출처 필드 `source=WA`), `slice-evidence.md`, `slice-integration.md` §H-4, `docs/ops/it-request.md` L-4
+작성 2026-12-16 · 상태: **확정 (C-1~C-14 추천안 2026-12-16, C-15~C-25 2026-12-17, C-26~C-34 2026-12-17)** · **WA-a·WA-b·WA-c1 구현** (§L) · 관련: 설계서 4.11 예산 집행 현황, 4.16 증빙 체크리스트, `slice-budget.md`(출처 필드 `source=WA`), `slice-evidence.md`, `slice-integration.md` §H-4, `docs/ops/it-request.md` L-4
 
 > **표시 규칙**: **[가정 A-n]**은 아직 확인되지 않아 가정으로 둔 것이다. 명세서·IT 회신이 오면 §J 표에서 하나씩 지운다. **[결정 C-n]**은 이번에 정할 것(§K, 추천안 포함)이다.
 
@@ -69,6 +69,19 @@ PM·카드 소지자가 WA(회사 경비 처리·전자결재 시스템)에서 �
 | A-7 | 다름 | 고정 계정 + 토큰 헤더. 사용자별 기안자 지정 불가 |
 | A-8 | 대체로 확인 | 코스트센터·계정과목은 있으나 사업 코드 없음 |
 | A-10, A-11 | 모름 | 중간 서버 인증서, 세목과 계정과목의 관계 |
+
+### B-2. 기안 API (2026-12-17, 사용자 전달)
+
+- `POST {그룹웨어 API}/lfon/approval/budget-draft` `{ "empNo": 기안자 사번, "originId": 숫자, "html": 본문 }`. 호스트는 `WA_DRAFT_URL`(`.env`·운영 `projtrack.env`)에 두고 커밋하지 않는다.
+- 인증: **사용자 PC에서 실행 중인 그룹웨어의 쿠키로 SSO**한다. 로그인 입력이 없다. 그래서 **플랫폼 서버에서는 부를 수 없고, 사용자 브라우저가 부른다**(C-26). 호출할 때 그룹웨어가 로컬에서 실행 중이라고 전제한다.
+- `originId`는 **2897 고정**(사용자 지시, C-27). 본문 HTML은 그룹웨어 양식에 맞춘다.
+- 제목 필드가 없다. 응답 형식(문서 번호·URL), 오류 형식, 같은 요청을 두 번 보냈을 때의 동작, 결재 상태 조회는 **모른다**.
+
+| ID | 결과 |
+|----|------|
+| A-6 | 일부 확인: 본문 + 기안자만 받는다(제목 없음). 문서 번호 응답·상태 조회는 모름 → C-29·C-30 |
+| A-7 | 다름: 서비스 토큰이 아니라 **사용자 그룹웨어 쿠키** → C-26 |
+| A-9, A-12 | 모름. 여러 거래를 한 본문에 넣어 한 번에 올린다(본문은 우리가 만드므로). 문서 URL은 없다 |
 
 ---
 
@@ -206,6 +219,8 @@ PM·카드 소지자가 WA(회사 경비 처리·전자결재 시스템)에서 �
 
 ### F-2. 미리보기 → 확인 → 생성
 
+> **WA-c1에서 바뀜**: 기안 API를 브라우저가 부르므로(C-26) 아래 3·4단계와 `SENDING` 정리는 §F-5 흐름으로 대신한다.
+
 ```
 POST …/wa/drafts/preview  { txnIds[] }            → { title, html, warnings[] }   (WA 호출 없음, 저장 없음)
 POST …/wa/drafts          { txnIds[], title, previewHash } → 기안 생성
@@ -237,10 +252,29 @@ POST …/wa/drafts          { txnIds[], title, previewHash } → 기안 생성
 
 ### F-4. 기안 상태 동기화
 
+> **WA-c1에서 만들지 않음**: 상태 조회 API가 없어 PM이 결과를 표시한다(C-29, §F-5).
+
 - 배치가 `DRAFTED` 기안의 상태를 WA에서 조회한다 [A-6].
   - `APPROVED`가 되면 거래들이 **증적 완료**가 되고, 타임라인 `WA_EVIDENCE_APPROVED`를 남긴다.
   - 증빙 항목은 **제출 그대로 둔다**. 확인완료는 지금처럼 PM·PMO가 누른다 [결정 C-7].
 - `REJECTED`·`WITHDRAWN`이면 거래들의 `draft_id`를 비우고(다시 기안 가능), 증빙을 미제출로 되돌리고, PM에게 알린다.
+
+### F-5. WA-c1 흐름 (C-26~C-34)
+
+```
+[PM] 거래 선택 → POST …/wa/drafts/preview { txnIds }            → { html, previewHash, warnings }  (저장·호출 없음)
+[PM] 확인     → POST …/wa/drafts { txnIds, previewHash }         → 201 { draft(PENDING), html, empNo, originId, url }
+                 (거래 잠금 + 조건 재검사 + 해시 비교(다르면 409) + 감사 로그 WA_DRAFT step=RESERVED)
+[브라우저]    url이 있으면 fetch(url, { POST, credentials: include, JSON { empNo, originId, html } })
+   ├ 성공     → POST …/wa/drafts/{id}/sent { via: API, docNo? }   → DRAFTED, 증빙 제출, 타임라인 WA_EVIDENCE_DRAFTED
+   └ 실패·없음 → 화면에 HTML 복사·문서 번호 입력·취소
+                 POST …/wa/drafts/{id}/sent { via: MANUAL, docNo? } / POST …/cancel { reason }
+[PM] 결재 뒤 → POST …/wa/drafts/{id}/decision { decision: APPROVED|REJECTED, reason? }
+```
+
+- `sent`는 `DRAFTED`이고 문서 번호가 비어 있을 때 번호만 채우는 데도 쓴다(기록 없음).
+- `PENDING`에서 다시 보내기를 누르면 같은 HTML(`GET …/drafts/{id}/html`)을 다시 보낸다. 중복 기안 위험은 화면에서 경고한다.
+- 화면 쿼리 키 밖에서 부르는 유일한 바깥 호출이라 `fetch`를 직접 쓴다(axios 인스턴스는 CSRF 헤더·기준 경로를 붙인다).
 
 ---
 
@@ -369,6 +403,20 @@ public interface WaClient {
 | C-24 | 취소 알림 | 새 알림 유형 `WA_TXN_CHANGED`(활성 PM, 메일 기본 켬·메신저 끔) |
 | C-25 | WA-a 보정 | WA-b와 같은 브랜치·PR, V25에 함께 |
 
+**기안 API 전달 뒤 추가 (2026-12-17 확정, §B-2, WA-c1)**
+
+| ID | 질문 | 결정 |
+|----|------|------|
+| C-26 | 기안 API를 누가 부르나 | **사용자 브라우저가 직접 부른다** (그룹웨어 쿠키 SSO라 서버가 부를 수 없다). C-1의 "백엔드 `WaClient`로만"에 대한 **예외**. 백엔드는 조건 검사·거래 잠금·HTML 생성·감사 로그를 맡고, 브라우저는 백엔드가 준 HTML을 그대로 보낸 뒤 결과를 백엔드에 알린다. 호출이 실패하면(CORS·그룹웨어 미실행 등) **HTML 복사 → 그룹웨어에서 직접 기안 → 문서 번호 입력**으로 넘어간다. `wa.draft.url`이 비어 있으면 복사 방식만 쓴다 |
+| C-27 | `originId` | 설정 `wa.draft.origin-id`, 기본 **2897** |
+| C-28 | 기안 상태 | `PENDING`(예약: 거래가 잠기고 올라갔는지 아직 모름) → `DRAFTED`(올라감) → `APPROVED`·`REJECTED`. `PENDING` → `CANCELED`(안 올라감). `REJECTED`·`CANCELED`는 거래 잠금을 푼다. 멱등 키가 없으므로 **자동 재시도를 하지 않는다.** 결과를 모르면 `PENDING`으로 남고 PM이 그룹웨어를 보고 정리한다 |
+| C-29 | 결재 결과 | 상태 조회 API가 없어 **PM이 결재완료·반려를 표시**한다(반려 사유 필수, C-8). 상태 동기화 배치(§F-4)는 만들지 않는다 |
+| C-30 | 성공 판정·문서 번호 | 브라우저 호출이 2xx이고 본문 `success`가 `false`가 아니면 성공. 응답에서 문서 번호를 추측하지 않는다. 번호는 PM이 입력한다(선택, 나중에도 입력 가능) |
+| C-31 | 기안자 사번 | 누른 PM의 **대표 사번**(`app_user.emp_no`, E-14 대표 소속). 없으면 `400` |
+| C-32 | 증빙 | 정부사업 WA 집행 항목에 `WA_EVIDENCE_DOC`(증적 결재 문서)를 미제출로 자동으로 넣는다(V26이 기존 항목에도). 기안되면 **파일 없이 시스템이 제출로** 바꾸고(문서 URL이 없어 첨부할 것이 없다), 반려되면 제출 → 미제출. 확인완료는 기존대로 PM·PMO |
+| C-33 | 템플릿 기본본 위치 | C-11 수정: 기본본은 `backend/src/main/resources/wa-templates/`(배포 jar 안). `wa.draft.template-dir`이 있으면 그 폴더의 같은 이름 파일을 먼저 쓴다. `docs/templates/README.md`는 규칙 안내만 |
+| C-34 | 기안된 거래 보호 | 기안이 걸린 거래(`PENDING`·`DRAFTED`·`APPROVED`)는 연결 해제·비목·적요·세목 수정이 `400`이다(올라간 본문과 어긋나지 않게). 한 기안에 최대 50건 |
+
 ---
 
 ## L. 구현 기록
@@ -408,4 +456,24 @@ public interface WaClient {
 | 결재완료 거래 금액 변경 | 없음 | 집행 항목 날짜·금액을 따라 고친다(`PAYMENT_CHANGED`, 사유 `WA 값 변경`) | SAP에서 금액이 정정될 수 있다 |
 | 매칭 거래 조회 감사 | `READ` | `checkRead`가 그대로 남긴다(PMO 비참여 조회) | 별도 작업 없음 |
 | 증빙 | — | WA 집행 항목에 기본 증빙(세금계산서 등)을 넣지 않는다 | C-7. 증적 결재 문서 증빙은 WA-c |
+
+### WA-c1 증적 기안 (2026-12-17, `feat/wa-match`)
+
+- V26: `wa_evidence_draft`(상태 `PENDING·DRAFTED·APPROVED·REJECTED·CANCELED`, 기안자 사번·`originId`·본문·SHA-256·양식 이름, 문서 번호 부분 유일), `wa_draft_txn`(기안에 넣은 거래, 반려·취소 뒤에도 남음), `wa_transaction.draft_id`(지금 거래를 잠근 기안), 증빙 유형 `WA_EVIDENCE_DOC`(기존 정부사업 WA 집행 항목에도 미제출로), 감사 로그 `WA_DRAFT`.
+- `DraftTemplate`(순수 함수, 이스케이프·검사·SHA-256), `DraftTemplates`(시작할 때 두 양식을 읽고 검사, 폴더 → jar 기본본), `DraftRules`(기안 가능 조건·상태 이동), `WaDraftService`·`WaDraftStore`.
+- 중복 차단: 거래 행을 ID 순 `FOR UPDATE`로 잠그고 `draft_id`가 빈 것만 묶는다. 동시 요청 테스트(`WaDraftConcurrencyTest`)에서 하나만 201.
+- 화면: 법인카드 탭 거래 행 선택 칸(이유 툴팁)·"증적 기안 (n건)"·증적 배지, 기안 창(미리보기 `iframe sandbox` → 기안 → 브라우저 `fetch(credentials: include)` → 결과 / 실패면 HTML 복사·문서 번호·취소), 증적 기안 목록(이어서 처리·문서 번호·결재완료·반려).
+
+**설계와 다른 점**
+
+| 항목 | 설계 | WA-c1 | 이유 |
+|------|------|------|------|
+| 기안 API 호출 (§I `WaClient.createDraft`) | 백엔드 | **브라우저** | 그룹웨어 쿠키 SSO (C-26) |
+| 제목 | 요청에 포함 | 없음 | API에 제목 필드가 없다. 필요하면 양식 본문에 |
+| `SENDING` 행 배치 정리 (§F-2) | 멱등 키로 조회 | `PENDING`으로 남기고 PM이 정리 | 멱등 키·조회 API 없음 (C-28) |
+| 기안 상태 동기화 (§F-4) | 배치 | PM 표시 | 상태 조회 API 없음 (C-29) |
+| 증빙 제출 | 첨부(URL·문서 번호)를 단다 | 파일 없이 시스템이 제출로 | 문서 URL이 없다 (C-32). 문서 번호는 기안 목록에 |
+| 템플릿 위치 (C-11) | `docs/templates/` 원본 | jar 안 `wa-templates/` | C-33 |
+| 반려 뒤 증적 결재 문서 증빙 | — | 사람이 파일을 붙여 제출한 것은 그대로 둔다 | 사람의 기록을 시스템이 되돌리지 않게 |
+| WA에서 결재완료 거래가 나중에 취소됨 | — | 기안은 그대로 두고 집행 항목만 WA-b 규칙(입력 확인)대로 | 기안 결과는 PM이 판단. 필요하면 반려 처리 |
 

@@ -275,6 +275,39 @@ public class EvidenceService {
         }
     }
 
+    /** WA 법인카드 증적 결재 문서 증빙 코드 (slice-wa.md 결정 C-7·C-32) */
+    public static final String WA_EVIDENCE_DOC = "WA_EVIDENCE_DOC";
+
+    /** 정부사업 WA 집행 항목: 증적 결재 문서 증빙을 미제출로 넣는다 (사용 중일 때만, C-32) */
+    @Transactional
+    public void addWaEvidenceFor(Long projectId, Long paymentId) {
+        if (!projectRepo.findById(projectId).map(p -> "GOV".equals(p.getType())).orElse(false)) return;
+        typeRepo.findByCode(WA_EVIDENCE_DOC).filter(EvidenceType::isActive).ifPresent(t -> {
+            if (!itemRepo.existsByTargetTypeAndTargetIdAndEvidenceTypeId("PAYMENT", paymentId, t.getEvidenceTypeId())) {
+                itemRepo.save(newItem(projectId, "PAYMENT", paymentId, t.getEvidenceTypeId()));
+            }
+        });
+    }
+
+    /**
+     * 증적 기안이 올라가면 미제출 → 제출, 반려되면 제출 → 미제출 (C-32). 파일이 없어도 시스템이 바꾼다
+     * (기안 문서 URL이 없어 붙일 파일이 없다). 확인완료·해당없음은 건드리지 않는다. 호출자가 권한을 확인한다.
+     */
+    @Transactional
+    public void setWaEvidenceSubmitted(Collection<Long> paymentIds, boolean submitted) {
+        if (paymentIds.isEmpty()) return;
+        Long typeId = typeRepo.findByCode(WA_EVIDENCE_DOC).map(EvidenceType::getEvidenceTypeId).orElse(null);
+        if (typeId == null) return;
+        String from = submitted ? "MISSING" : "SUBMITTED";
+        String to = submitted ? "SUBMITTED" : "MISSING";
+        for (EvidenceItem i : itemRepo.findByTargetTypeAndTargetIdInOrderByEvidenceItemIdAsc("PAYMENT", paymentIds)) {
+            if (!typeId.equals(i.getEvidenceTypeId()) || !from.equals(i.getStatus())) continue;
+            if (!submitted && fileCount(i) > 0) continue;   // 사람이 파일을 붙여 제출한 것은 그대로 둔다
+            i.setStatus(to);
+            itemRepo.saveAndFlush(i);   // 기안 쪽은 JDBC로 읽으므로 바로 반영
+        }
+    }
+
     /** 대상을 지우면 증빙 항목과 파일 연결도 지운다 */
     @Transactional
     public void deleteFor(String targetType, Collection<Long> targetIds) {

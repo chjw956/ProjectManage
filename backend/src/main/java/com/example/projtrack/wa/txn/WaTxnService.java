@@ -14,6 +14,8 @@ import com.example.projtrack.wa.card.CardMatch;
 import com.example.projtrack.wa.card.WaCard;
 import com.example.projtrack.wa.card.WaCardRepository;
 import com.example.projtrack.wa.client.WaClientException;
+import com.example.projtrack.wa.draft.DraftRules;
+import com.example.projtrack.wa.draft.WaDraftStore;
 import com.example.projtrack.wa.sync.WaSyncService;
 import com.example.projtrack.wa.web.WaDtos.WaLineOption;
 import com.example.projtrack.wa.web.WaDtos.WaMatchRequest;
@@ -74,6 +76,7 @@ public class WaTxnService {
     private final ProjectRepository projects;
     private final GovGrantRepository grants;
     private final BudgetLineRepository lines;
+    private final WaDraftStore drafts;
 
     @Transactional(readOnly = true)
     public WaStatusResponse status(Long projectId) {
@@ -86,7 +89,8 @@ public class WaTxnService {
         boolean writable = guard.enabled() && !s.archived();
         OffsetDateTime last = unmatched(active).stream().map(m -> m.row().syncedAt())
             .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        return new WaStatusResponse(guard.enabled(), writable && pm, writable && (pm || holder), active.size(), last);
+        return new WaStatusResponse(guard.enabled(), writable && pm, writable && (pm || holder), active.size(), last,
+            writable && pm, writable && pm ? props.draftUrl() : null);
     }
 
     @Transactional(readOnly = true)
@@ -114,13 +118,15 @@ public class WaTxnService {
         }
         if (!"MATCHED".equals(mf)) rows.addAll(unmatched(unmatchedCards));
 
+        Map<Long, String> draftStatuses = drafts.statuses(rows.stream().map(m -> m.row().draftId())
+            .filter(Objects::nonNull).collect(Collectors.toSet()));
         List<WaTxnResponse> items = rows.stream()
             .filter(m -> st == null || st.equals(m.row().wa().waStatus()))
             .filter(m -> cardId == null || (m.card() != null && cardId.equals(m.card().getWaCardId())))
             .sorted(Comparator.comparing((Matched m) -> m.row().wa().usedOn()).reversed()
                 .thenComparing(m -> m.row().txnId(), Comparator.reverseOrder()))
             .limit(LIMIT)
-            .map(m -> toResponse(m, ctx))
+            .map(m -> toResponse(m, ctx, draftStatuses))
             .toList();
         return new WaTxnListResponse(items, !ctx.pm(), ctx.gov(),
             ctx.lineNames().entrySet().stream().map(e -> new WaLineOption(e.getKey(), e.getValue())).toList(),
@@ -138,6 +144,7 @@ public class WaTxnService {
         WaTxnStore.Row r = store.lock(txnId).filter(x -> !x.matched() || projectId.equals(x.projectId()))
             .orElseThrow(() -> notFound(txnId));
         Matched m = visible(projectId, r).orElseThrow(() -> notFound(txnId));
+        requireNoDraft(r);
         if (!canEdit(m, ctx)) {
             throw new AccessDeniedException(r.matched()
                 ? "이 거래는 사업 참여자(PM·참여자)와 카드 소지자만 고칠 수 있습니다."
@@ -177,7 +184,7 @@ public class WaTxnService {
         linker.reconcile(txnId);
 
         WaTxnStore.Row saved = store.find(txnId).orElseThrow();
-        return toResponse(new Matched(saved, m.card()), ctx);
+        return toResponse(new Matched(saved, m.card()), ctx, Map.of());
     }
 
     /** 매칭 해제. 집행 항목이 있으면 사유 필수, 집행 항목을 지운다 (다른 사업으로 옮길 때도 이렇게 푼 뒤 연결) */
@@ -192,6 +199,7 @@ public class WaTxnService {
             .orElseThrow(() -> notFound(txnId));
         List<WaCard> all = cards.findByProjectIdOrderByActiveDescLast4AscWaCardIdAsc(projectId);
         Matched m = new Matched(r, cardOf(r, all).orElse(null));
+        requireNoDraft(r);
         if (!canEdit(m, ctx)) throw new AccessDeniedException("이 거래는 사업 참여자(PM·참여자)와 카드 소지자만 고칠 수 있습니다.");
         String why = reason == null || reason.isBlank() ? null : reason.strip();
         if (r.paymentId() != null && why == null) {
@@ -247,12 +255,12 @@ public class WaTxnService {
     }
 
     private static boolean canEdit(Matched m, Ctx ctx) {
-        if (!ctx.writable()) return false;
+        if (!ctx.writable() || m.row().draftId() != null) return false;
         boolean own = m.card() != null && ctx.me().equals(m.card().getHolderUserId());
         return m.row().matched() ? ctx.write() || own : ctx.pm() || own;
     }
 
-    private WaTxnResponse toResponse(Matched m, Ctx ctx) {
+    private WaTxnResponse toResponse(Matched m, Ctx ctx, Map<Long, String> draftStatuses) {
         var r = m.row();
         var wa = r.wa();
         boolean own = m.card() != null && ctx.me().equals(m.card().getHolderUserId());
@@ -262,7 +270,9 @@ public class WaTxnService {
             BudgetAmountMasker.won(wa.amount(), show), BudgetAmountMasker.won(wa.vatAmount(), show), !show, wa.waStatus(),
             wa.waDocNo(), wa.accountName(), wa.sapSummary(), r.syncedAt(), r.matched(), r.budgetLineId(),
             r.budgetLineId() == null ? null : ctx.lineNames().get(r.budgetLineId()), r.summary(), r.subItem(), r.paymentId(),
-            WaTxnStatusCalculator.stage(r.matched(), wa.waStatus()).name(), canEdit(m, ctx));
+            WaTxnStatusCalculator.stage(r.matched(), wa.waStatus()).name(), canEdit(m, ctx), r.draftId(),
+            r.draftId() == null ? null : draftStatuses.get(r.draftId()),
+            DraftRules.block(r.matched(), wa.waStatus(), ctx.gov(), r.budgetLineId(), r.summary(), r.subItem(), r.draftId()));
     }
 
     /** 이 사업에서 볼 수 있는 거래인지: 이 사업에 매칭됐거나, 미매칭이고 사업 활성 카드의 것 */
@@ -299,7 +309,14 @@ public class WaTxnService {
         return guard.empNos(cs.stream().map(WaCard::getHolderUserId).filter(Objects::nonNull).collect(Collectors.toSet()));
     }
 
-    private static String target(Ctx ctx, Long lineId) {
+    /** 기안이 걸린 거래는 올라간 본문과 어긋나지 않게 고치지 못한다 (결정 C-34) */
+    private static void requireNoDraft(WaTxnStore.Row r) {
+        if (r.draftId() != null) {
+            throw new IllegalArgumentException("증적 기안에 들어간 거래는 고치거나 연결을 풀 수 없습니다. 기안을 취소하거나 반려 처리한 뒤 고치세요.");
+        }
+    }
+
+        private static String target(Ctx ctx, Long lineId) {
         return lineId == null ? "사업" : "비목 " + ctx.lineNames().get(lineId);
     }
 

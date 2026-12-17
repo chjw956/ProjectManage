@@ -1,7 +1,16 @@
 package com.example.projtrack.wa.web;
 
 import com.example.projtrack.wa.card.WaCardService;
+import com.example.projtrack.wa.draft.WaDraftService;
 import com.example.projtrack.wa.txn.WaTxnService;
+import com.example.projtrack.wa.web.WaDtos.WaDraftCancelRequest;
+import com.example.projtrack.wa.web.WaDtos.WaDraftCreateRequest;
+import com.example.projtrack.wa.web.WaDtos.WaDraftDecisionRequest;
+import com.example.projtrack.wa.web.WaDtos.WaDraftPreviewRequest;
+import com.example.projtrack.wa.web.WaDtos.WaDraftPreviewResponse;
+import com.example.projtrack.wa.web.WaDtos.WaDraftResponse;
+import com.example.projtrack.wa.web.WaDtos.WaDraftSendInfo;
+import com.example.projtrack.wa.web.WaDtos.WaDraftSentRequest;
 import com.example.projtrack.wa.web.WaDtos.WaCardRequest;
 import com.example.projtrack.wa.web.WaDtos.WaCardResponse;
 import com.example.projtrack.wa.web.WaDtos.WaCardUpdateRequest;
@@ -29,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** WA 법인카드 연동 — 수집(WA-a)·매칭(WA-b) (docs/plans/slice-wa.md) */
+/** WA 법인카드 연동 — 수집(WA-a)·매칭(WA-b)·증적 기안(WA-c1) (docs/plans/slice-wa.md) */
 @Tag(name = "WA")
 @RestController
 @RequestMapping("/api/v1/projects/{projectId}/wa")
@@ -38,6 +47,7 @@ public class WaController {
 
     private final WaCardService cards;
     private final WaTxnService txns;
+    private final WaDraftService drafts;
 
     @Operation(operationId = "waStatus", summary = "법인카드 연동 현황 (켜짐·버튼 표시·카드 수·마지막 수집)")
     @GetMapping("/status")
@@ -92,5 +102,51 @@ public class WaController {
     @PostMapping("/sync")
     public WaSyncResult sync(@PathVariable Long projectId) {
         return txns.syncNow(projectId);
+    }
+
+    // ------------------------------------------------------------------ 증적 기안 (WA-c1, §F-5)
+
+    @Operation(operationId = "listWaDrafts", summary = "증적 기안 목록 (최신순, 최대 100건)")
+    @GetMapping("/drafts")
+    public List<WaDraftResponse> drafts(@PathVariable Long projectId) {
+        return drafts.list(projectId);
+    }
+
+    @Operation(operationId = "previewWaDraft", summary = "증적 기안 본문 미리보기 (활성 PM, 저장·바깥 호출 없음)")
+    @PostMapping("/drafts/preview")
+    public WaDraftPreviewResponse preview(@PathVariable Long projectId, @RequestBody WaDraftPreviewRequest req) {
+        return drafts.preview(projectId, req.txnIds());
+    }
+
+    @Operation(operationId = "createWaDraft",
+        summary = "증적 기안 예약 (활성 PM). 거래를 잠그고 브라우저가 그룹웨어 기안 API로 보낼 값을 돌려준다. 미리보기와 본문이 다르면 409")
+    @PostMapping("/drafts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public WaDraftSendInfo create(@PathVariable Long projectId, @RequestBody WaDraftCreateRequest req) {
+        return drafts.create(projectId, req.txnIds(), req.previewHash());
+    }
+
+    @Operation(operationId = "getWaDraftSendInfo", summary = "기안 본문·보낼 값 (다시 보내기·HTML 복사, 활성 PM)")
+    @GetMapping("/drafts/{draftId}/html")
+    public WaDraftSendInfo html(@PathVariable Long projectId, @PathVariable Long draftId) {
+        return drafts.sendInfo(projectId, draftId);
+    }
+
+    @Operation(operationId = "markWaDraftSent", summary = "기안이 올라감 (API·MANUAL, 문서 번호 선택). 올라간 기안에는 빈 문서 번호만 채운다")
+    @PostMapping("/drafts/{draftId}/sent")
+    public WaDraftResponse sent(@PathVariable Long projectId, @PathVariable Long draftId, @RequestBody WaDraftSentRequest req) {
+        return drafts.sent(projectId, draftId, req.via(), req.docNo());
+    }
+
+    @Operation(operationId = "cancelWaDraft", summary = "올라가지 않은 기안 취소 (사유 필수, 거래 잠금 해제)")
+    @PostMapping("/drafts/{draftId}/cancel")
+    public WaDraftResponse cancel(@PathVariable Long projectId, @PathVariable Long draftId, @RequestBody WaDraftCancelRequest req) {
+        return drafts.cancel(projectId, draftId, req.reason());
+    }
+
+    @Operation(operationId = "decideWaDraft", summary = "결재 결과 표시: APPROVED / REJECTED(사유 필수, 거래 잠금 해제)")
+    @PostMapping("/drafts/{draftId}/decision")
+    public WaDraftResponse decide(@PathVariable Long projectId, @PathVariable Long draftId, @RequestBody WaDraftDecisionRequest req) {
+        return drafts.decide(projectId, draftId, req.decision(), req.reason());
     }
 }

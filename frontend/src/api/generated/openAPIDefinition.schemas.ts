@@ -81,6 +81,9 @@ export interface WaTxnResponse {
   paymentId?: number;
   stage?: string;
   canEdit?: boolean;
+  draftId?: number;
+  draftStatus?: string;
+  draftBlock?: string;
 }
 
 export interface UpdateTaskRequest {
@@ -547,6 +550,67 @@ export interface WaSyncResult {
   skippedHolder?: number;
   unknownStatus?: number;
   skippedCurrency?: number;
+}
+
+export interface WaDraftCreateRequest {
+  txnIds?: number[];
+  previewHash?: string;
+}
+
+export interface WaDraftTxnItem {
+  txnId?: number;
+  usedOn?: string;
+  merchant?: string;
+  last4?: string;
+}
+
+export interface WaDraftResponse {
+  draftId?: number;
+  status?: string;
+  txnCount?: number;
+  txns?: WaDraftTxnItem[];
+  drafterName?: string;
+  waDraftNo?: string;
+  sentVia?: string;
+  createdAt?: string;
+  draftedAt?: string;
+  decidedAt?: string;
+  decidedBy?: string;
+  decidedReason?: string;
+  canAct?: boolean;
+}
+
+export interface WaDraftSendInfo {
+  draft?: WaDraftResponse;
+  html?: string;
+  empNo?: string;
+  originId?: string;
+  url?: string;
+}
+
+export interface WaDraftSentRequest {
+  via?: string;
+  docNo?: string;
+}
+
+export interface WaDraftDecisionRequest {
+  decision?: string;
+  reason?: string;
+}
+
+export interface WaDraftCancelRequest {
+  reason?: string;
+}
+
+export interface WaDraftPreviewRequest {
+  txnIds?: number[];
+}
+
+export interface WaDraftPreviewResponse {
+  html?: string;
+  previewHash?: string;
+  txnCount?: number;
+  warnings?: string[];
 }
 
 export interface WaCardRequest {
@@ -1286,6 +1350,8 @@ export interface WaStatusResponse {
   canSync?: boolean;
   activeCards?: number;
   lastSyncedAt?: string;
+  canDraft?: boolean;
+  draftUrl?: string;
 }
 
 export interface TimelineDoc {

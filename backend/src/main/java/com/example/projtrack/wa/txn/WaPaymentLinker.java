@@ -105,7 +105,8 @@ public class WaPaymentLinker {
         p.setSource("WA");
         payments.saveAndFlush(p);
         store.setPayment(r.txnId(), p.getPaymentId());
-        // 증빙: 세금계산서 등 기본 증빙은 카드 결제에 맞지 않아 넣지 않는다. 증적 결재 문서는 WA-c (결정 C-7)
+        // 증빙: 세금계산서 등 기본 증빙은 카드 결제에 맞지 않아 넣지 않고, 증적 결재 문서만 넣는다 (결정 C-7·C-32)
+        evidence.addWaEvidenceFor(r.projectId(), p.getPaymentId());
         recorder.recordAuto(r.projectId(), "PAYMENT_EXECUTED", p.getName() + " 기타 집행 (" + p.getActualDate() + ")",
             null, Map.of("actualDate", p.getActualDate().toString(), "actualAmount", plain(p.getActualAmount())),
             "법인카드 결재완료 (WA)", REF_PAYMENT, p.getPaymentId());

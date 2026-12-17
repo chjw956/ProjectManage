@@ -84,6 +84,12 @@ wa:
     - 결재완료=APPROVED
     - 반려=REJECTED
     - 취소=CANCELED
+  # 증적 기안 (slice-wa.md WA-c1, 결정 C-26~C-33). 기안 API는 사용자 브라우저가 그룹웨어 쿠키로 부른다.
+  # url이 비면 화면은 HTML 복사 → 그룹웨어에서 직접 기안 → 문서 번호 입력 방식만 쓴다. 실제 주소는 환경 변수로 (커밋하지 않는다)
+  draft:
+    url: ${WA_DRAFT_URL:}
+    origin-id: ${WA_DRAFT_ORIGIN_ID:2897}
+    template-dir: ${WA_DRAFT_TEMPLATE_DIR:}   # 비면 jar 안 기본본(wa-templates/gov.html·internal.html)
 
 # local 프로필 개발 사용자 (X-Dev-User 헤더로 전환, local 외 프로필에서는 쓰이지 않음)
 local:

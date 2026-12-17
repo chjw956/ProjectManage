@@ -1,0 +1,15 @@
+<div style="font-family: 'Malgun Gothic', sans-serif; font-size: 13px;">
+  <p><b>사업명</b>: {{사업명}}</p>
+  <p><b>기안일</b>: {{기안일}}</p>
+  <p>아래 법인카드 사용 건의 증적을 제출합니다.</p>
+  <table border="1" cellspacing="0" cellpadding="4" style="border-collapse: collapse; width: 100%;">
+    <thead>
+      <tr><th>세목</th><th>사용일</th><th>가맹점</th><th>금액</th><th>적요</th><th>원 결재번호</th></tr>
+    </thead>
+    <tbody>
+      {{#거래}}<tr><td>{{세목}}</td><td>{{거래일}}</td><td>{{가맹점}}</td><td style="text-align: right;">{{금액}}</td><td>{{적요}}</td><td>{{원결재번호}}</td></tr>
+      {{/거래}}
+    </tbody>
+  </table>
+  <p style="text-align: right;"><b>합계</b>: {{합계금액}}</p>
+</div>

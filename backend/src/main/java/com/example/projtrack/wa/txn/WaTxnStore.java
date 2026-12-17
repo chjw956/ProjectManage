@@ -41,7 +41,7 @@ public class WaTxnStore {
 
     /** 저장된 거래 한 건 (WA 값 + 매칭 값) */
     public record Row(Long txnId, Wa wa, OffsetDateTime syncedAt, Long projectId, Long budgetLineId, String summary,
-                      String subItem, Long paymentId) {
+                      String subItem, Long paymentId, Long draftId) {
 
         public boolean matched() {
             return projectId != null;
@@ -57,7 +57,7 @@ public class WaTxnStore {
 
     private static final String COLS = """
         wa_txn_id, wa_key, last4, holder_emp_no, holder_name, used_on, merchant, amount, vat_amount, wa_status, wa_doc_no,
-        account_code, account_name, sap_summary, synced_at, project_id, budget_line_id, summary, sub_item, payment_id
+        account_code, account_name, sap_summary, synced_at, project_id, budget_line_id, summary, sub_item, payment_id, draft_id
         """;
 
     public UpsertResult upsert(Wa r, OffsetDateTime now) {
@@ -140,6 +140,20 @@ public class WaTxnStore {
             .params(by, txnId).update();
     }
 
+    /** 기안 잠금: 거래 행을 ID 순으로 잠가 읽는다 (동시 기안 차단, §F-2) */
+    public List<Row> lockAll(Collection<Long> txnIds) {
+        if (txnIds.isEmpty()) return List.of();
+        return jdbc.sql("SELECT " + COLS + " FROM wa_transaction WHERE wa_txn_id IN (:ids) ORDER BY wa_txn_id FOR UPDATE")
+            .param("ids", List.copyOf(txnIds)).query(WaTxnStore::map).list();
+    }
+
+    /** 거래를 기안에 묶거나(draftId) 푼다(null) */
+    public void setDraft(Collection<Long> txnIds, Long draftId) {
+        if (txnIds.isEmpty()) return;
+        jdbc.sql("UPDATE wa_transaction SET draft_id = :d WHERE wa_txn_id IN (:ids)")
+            .param("d", draftId).param("ids", List.copyOf(txnIds)).update();
+    }
+
     public void setPayment(Long txnId, Long paymentId) {
         jdbc.sql("UPDATE wa_transaction SET payment_id = ? WHERE wa_txn_id = ?").params(paymentId, txnId).update();
     }
@@ -178,6 +192,6 @@ public class WaTxnStore {
             rs.getString("account_name"), rs.getString("sap_summary"));
         return new Row(rs.getLong("wa_txn_id"), wa, rs.getObject("synced_at", OffsetDateTime.class),
             (Long) rs.getObject("project_id"), (Long) rs.getObject("budget_line_id"), rs.getString("summary"),
-            rs.getString("sub_item"), (Long) rs.getObject("payment_id"));
+            rs.getString("sub_item"), (Long) rs.getObject("payment_id"), (Long) rs.getObject("draft_id"));
     }
 }
