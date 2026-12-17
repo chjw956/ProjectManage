@@ -74,8 +74,11 @@ wa:
     enabled: ${WA_SYNC_ENABLED:false}
     cron: ${WA_SYNC_CRON:0 0 5 * * *}   # 03:30 백업·04:00 색인 뒤
     lookback-days: 60
-  # WA 결재 상태 코드 → PENDING(결재 전)·APPROVED(결재완료)·REJECTED(반려)·CANCELED(취소). 명세서를 받으면 고친다 (A-4)
+  # WA 결재 상태 코드 → PENDING(결재 전)·APPROVED(결재완료)·REJECTED(반려)·CANCELED(취소) (A-4, 결정 C-21)
+  # SAP 법인카드 전표 결재상태 코드(appst) 기준. 지금 확인된 것은 CC(완료)뿐이고 나머지는 IT 회신 뒤 넣는다.
+  # 한글 값은 가짜 클라이언트(local·테스트)용
   status-mapping:
+    - CC=APPROVED
     - 작성=PENDING
     - 진행중=PENDING
     - 결재완료=APPROVED

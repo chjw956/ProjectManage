@@ -36,6 +36,32 @@ class GovGrantCalculatorTest {
     }
 
     @Test
+    @DisplayName("예정액(결재 전 법인카드): 잔액은 그대로, 예상 잔액 = 예산 − 집행 − 예정. 예상 잔액은 음수가 될 수 있고 없는 비목의 예정은 무시한다")
+    void pendingAndExpectedRemaining() {
+        Result r = GovGrantCalculator.compute(
+            List.of(new Line(1L, w(100)), new Line(2L, w(50))),
+            List.of(new Paid(1L, w(30), false)),
+            java.util.Map.of(1L, w(20), 2L, w(60), 99L, w(7)),
+            null, null);
+
+        assertThat(r.rows().get(0).remaining()).isEqualByComparingTo(w(70));
+        assertThat(r.rows().get(0).pending()).isEqualByComparingTo(w(20));
+        assertThat(r.rows().get(0).expectedRemaining()).isEqualByComparingTo(w(50));
+        assertThat(r.rows().get(1).expectedRemaining()).isEqualByComparingTo(w(-10));
+        assertThat(r.pendingTotal()).isEqualByComparingTo(w(80));
+        assertThat(r.expectedRemainingTotal()).isEqualByComparingTo(w(40));
+    }
+
+    @Test
+    @DisplayName("예정액이 없으면 예상 잔액 = 잔액")
+    void noPending() {
+        Result r = GovGrantCalculator.compute(List.of(new Line(1L, w(100))), List.of(new Paid(1L, w(30), false)), null, null);
+        assertThat(r.rows().get(0).pending()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(r.rows().get(0).expectedRemaining()).isEqualByComparingTo(w(70));
+        assertThat(r.expectedRemainingTotal()).isEqualByComparingTo(r.remainingTotal());
+    }
+
+    @Test
     @DisplayName("입력이 불완전한 집행 항목은 비목 집행액에서 빠진다 (예산 화면 합계와 같은 규칙)")
     void incompleteExcluded() {
         Result r = GovGrantCalculator.compute(List.of(new Line(1L, w(100))),

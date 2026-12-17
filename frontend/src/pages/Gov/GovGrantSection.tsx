@@ -91,6 +91,8 @@ export function GovGrantSection({ projectId, data, onChanged }: {
                 <tr>
                   <th className={`${th} text-left`}>비목</th><th className={`${th} text-right`}>예산</th>
                   <th className={`${th} text-right`}>집행액</th><th className={`${th} text-right`}>잔액</th>
+                  <th className={`${th} text-right`} title="법인카드 거래 중 비목에 연결됐고 아직 WA 결재 전인 금액">예정</th>
+                  <th className={`${th} text-right`} title="예산 − 집행액 − 예정">예상 잔액</th>
                   <th className={`${th} text-right`}>집행률</th><th className={`${th} text-right`}>집행 건수</th><th className={`${th} text-right`}>증빙 누락</th>
                   {data.canEditLines && <th className={th}><span className="sr-only">관리</span></th>}
                 </tr>
@@ -102,6 +104,8 @@ export function GovGrantSection({ projectId, data, onChanged }: {
                     <td className="px-4 py-3 text-right">{amount(l.budgetMillion)}</td>
                     <td className="px-4 py-3 text-right">{amount(l.executedMillion)}</td>
                     <td className={`px-4 py-3 text-right ${(l.remainingMillion ?? 0) < 0 ? 'text-red-600' : ''}`}>{amount(l.remainingMillion)}</td>
+                    <td className="px-4 py-3 text-right text-slate-600">{amount(l.pendingMillion)}</td>
+                    <td className={`px-4 py-3 text-right ${(l.expectedRemainingMillion ?? 0) < 0 ? 'text-red-600' : ''}`}>{amount(l.expectedRemainingMillion)}</td>
                     <td className="px-4 py-3 text-right"><RateBar rate={l.executionRate} /></td>
                     <td className="px-4 py-3 text-right">{l.paidCount}</td>
                     <td className={`px-4 py-3 text-right ${(l.evidenceMissing ?? 0) > 0 ? 'font-semibold text-red-600' : 'text-slate-400'}`}>{l.evidenceMissing ?? 0}</td>
@@ -118,6 +122,8 @@ export function GovGrantSection({ projectId, data, onChanged }: {
                   <td className="px-4 py-3 text-right">{amount(data.budgetMillion)}</td>
                   <td className="px-4 py-3 text-right">{amount(data.executedMillion)}</td>
                   <td className="px-4 py-3 text-right">{amount(data.remainingMillion)}</td>
+                  <td className="px-4 py-3 text-right">{amount(data.pendingMillion)}</td>
+                  <td className={`px-4 py-3 text-right ${(data.expectedRemainingMillion ?? 0) < 0 ? 'text-red-600' : ''}`}>{amount(data.expectedRemainingMillion)}</td>
                   <td className="px-4 py-3 text-right"><RateBar rate={data.executionRate} /></td>
                   <td />
                   <td className="px-4 py-3 text-right">{lines.reduce((n, l) => n + (l.evidenceMissing ?? 0), 0)}</td>

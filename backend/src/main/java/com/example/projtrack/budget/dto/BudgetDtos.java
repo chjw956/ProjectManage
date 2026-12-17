@@ -108,5 +108,18 @@ public final class BudgetDtos {
      */
     @Schema(name = "BudgetOverview")
     public record Overview(BaseEvent baseEvent, int totalCount, List<Payment> items, Summary summary,
-                           InputCheck inputCheck, List<MonthRow> monthly, boolean canEdit, boolean amountVisible) {}
+                           InputCheck inputCheck, List<MonthRow> monthly, boolean canEdit, boolean amountVisible,
+                           Balance balance) {}
+
+    /**
+     * 사업 전체 잔액 (필터와 무관, 백만원, slice-wa.md §E·결정 C-10). 금액 권한이 없으면 금액은 null, 건수만.
+     *
+     * @param remainingMillion         계획 총액 − 집행 총액 (입력 불완전 항목 제외)
+     * @param pendingMillion           법인카드 집행 예정액 (매칭된 결재 전 거래)
+     * @param pendingCount             예정 거래 수
+     * @param expectedRemainingMillion 잔액 − 예정액
+     */
+    @Schema(name = "BudgetBalance")
+    public record Balance(BigDecimal remainingMillion, BigDecimal pendingMillion, int pendingCount,
+                          BigDecimal expectedRemainingMillion) {}
 }

@@ -31,7 +31,9 @@ export function PaymentDetailModal({ projectId, paymentId, canEdit, lines, onEdi
       <Modal title={p?.name ?? '집행 항목'} subtitle={p ? `${PAY_TYPE_LABEL[p.payType ?? ''] ?? p.payType} · ${TIMING_LABEL[p.timing ?? ''] ?? ''}` : undefined}
         onClose={onClose} widthClass="max-w-2xl"
         footer={canEdit && p ? <>
-          <button type="button" onClick={() => setDeleting(true)} className={dangerButtonClass}>삭제</button>
+          {p.source === 'WA'
+            ? <span className="mr-auto text-xs text-slate-500">법인카드 항목은 법인카드 탭에서 연결을 해제합니다</span>
+            : <button type="button" onClick={() => setDeleting(true)} className={dangerButtonClass}>삭제</button>}
           <button type="button" onClick={() => onEdit(p)} className={secondaryButtonClass}>수정</button>
         </> : undefined}>
         {isLoading && <div className="m-6 h-32 animate-pulse rounded bg-slate-100" />}

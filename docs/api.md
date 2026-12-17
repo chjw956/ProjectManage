@@ -965,6 +965,7 @@ Base URL: `/api/v1`
 | `ISSUE_ASSIGNED` | 이슈 담당자로 지정됨 |
 | `WEEKLY_REMINDER` | 금요일 15:00, 이번 주 주간 업데이트 미작성 (받는 사람: 사업 활성 PM) |
 | `OBLIGATION_DUE` | 정부사업 의무 일정 D-30·D-14·D-7 (받는 사람: 사업 활성 PM) |
+| `WA_TXN_CHANGED` | 집행 항목이 생긴 법인카드 거래의 WA 결재가 취소·반려됨 (받는 사람: 사업 활성 PM, 금액 없음) |
 
 ### PATCH /api/v1/notifications/{notificationId}/read
 읽음 처리. **응답 `204`** · **`404`**: 없는 알림 또는 다른 사람의 알림
@@ -1327,7 +1328,7 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 
 ## 법인카드 (WA)
 
-설계: `docs/plans/slice-wa.md` (결정 C-1~C-14, 가정 A-1~A-12). **WA-a(수집)까지 구현.** 매칭·적요·잔액(WA-b), 증적 기안(WA-c)은 다음 단계.
+설계: `docs/plans/slice-wa.md` (결정 C-1~C-25, 가정 A-1~A-12). **WA-a(수집)·WA-b(매칭·적요·잔액)까지 구현.** 증적 기안(WA-c)은 다음 단계.
 
 | 공통 | 규칙 |
 |------|------|
@@ -1353,25 +1354,76 @@ PMO가 이름·상태만 보이는 기밀 사업을 조회하려면 그 사업 *
 - **겹침 (C-3)**: 사업 안 활성 카드는 (뒤 4자리, 소지자)가 겹치지 않는다. 공용 카드는 뒤 4자리당 1장. `wa.holder-in-response=false`(WA 응답에 소지자가 없음)이면 같은 뒤 4자리는 1장만.
 - 같은 카드를 여러 사업에 등록할 수 있다. 거래는 한 번만 저장되고 등록한 모든 사업에서 보인다 (C-2).
 
-### GET …/wa/transactions?status=&cardId=
-조회 권한. `{ items: [거래], limitedView }` (최신순, 최대 500건)
+### GET …/wa/transactions?status=&cardId=&match=
+조회 권한. `{ items: [거래], limitedView, needsBudgetLine, budgetLines, subItemSuggestions }` (최신순, 최대 500건)
 
 ```json
-{ "items": [ { "txnId": 7, "usedAt": "2026-12-14T12:00:00+09:00", "last4": "0001", "cardId": 3,
-    "cardLabel": "0001 · 이서연 · 가상 장비용", "merchant": "가상 연구소모품몰", "amount": 348000, "amountMasked": false,
-    "waStatus": "PENDING", "waDocNo": "FAKE-WA-A-0102", "syncedAt": "2026-12-16T05:00:01+09:00" } ],
-  "limitedView": false }
+{ "items": [ { "txnId": 7, "usedOn": "2026-12-14", "last4": "0001", "cardId": 3,
+    "cardLabel": "0001 · 이서연 · 가상 장비용", "merchant": "가상 연구소모품몰", "amount": 348000, "vatAmount": null,
+    "amountMasked": false, "waStatus": "PENDING", "waDocNo": "FAKE-WA-A-0102", "accountName": "가상 소모품비",
+    "sapSummary": null, "syncedAt": "2026-12-16T05:00:01+09:00", "matched": true, "budgetLineId": 4,
+    "budgetLineName": "연구재료비", "summary": "가상 시약 구매", "subItem": "시약", "paymentId": null,
+    "stage": "PLANNED", "canEdit": true } ],
+  "limitedView": false, "needsBudgetLine": true, "budgetLines": [ { "lineId": 4, "name": "연구재료비" } ],
+  "subItemSuggestions": ["시약"] }
 ```
 
-- 아직 사업·비목이 정해지지 않은(미매칭) 거래라 **활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드만** 본다. 그 외 사람은 빈 목록 + `limitedView: true` (§H-1).
-- `waStatus`: `PENDING` 결재 전 / `APPROVED` 결재완료 / `REJECTED` 반려 / `CANCELED` 취소. 그 외 값은 `400`.
+- 보이는 거래 = **이 사업에 매칭된 거래**(조회 권한자 모두) + **미매칭 거래**(활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드). 다른 사업에 매칭된 거래는 빠진다 (C-23). `limitedView: true` = 미매칭 거래 일부만 보이는 사용자.
+- `waStatus`: `PENDING` 결재 전 / `APPROVED` 결재완료 / `REJECTED` 반려 / `CANCELED` 취소. `match`: `MATCHED` / `UNMATCHED`. 그 외 값은 `400`.
+- `stage` (계산): `UNMATCHED` 미매칭 / `PLANNED` 집행 예정(매칭 + 결재 전) / `CONFIRMED` 집행 확정(매칭 + 결재완료) / `EXCLUDED` 제외(반려·취소).
+- `usedOn`은 날짜만 (SAP가 사용일만 준다, C-16). `vatAmount`는 금액과 같은 마스킹. `sapSummary`는 SAP 적요(읽기 전용), `summary`는 플랫폼 적요.
+- `canEdit`: 미매칭 거래는 활성 PM·소지자, 매칭된 거래는 쓰기 권한(PM·참여자)·소지자 (보관 사업·꺼짐이면 false).
+- `subItemSuggestions`: 이 사업에서 쓴 세목 (많이 쓴 순 50개, C-20).
+
+### PUT …/wa/transactions/{txnId}
+`{ "budgetLineId"?, "summary"?, "subItem"? }` → **`200`** 거래 (위 `items[]`와 같은 형식). 이 사업으로 매칭하고 **보낸 값으로 모두 바꾼다**(비운 값은 비움).
+
+| 검사 | 결과 |
+|------|------|
+| 정부사업인데 비목 없음·이 사업 협약의 비목 아님·협약 비목 없음 | `400` |
+| 사내 사업인데 비목 있음 | `400` |
+| 적요 200자·세목 50자 초과 | `400` |
+| 미매칭 거래를 PM·소지자가 아닌 사람이, 매칭된 거래를 참여자·소지자가 아닌 사람이 | `403` |
+| 이 사업 카드의 거래가 아님, 다른 사업에 매칭됨 | `404` |
+| 보관 사업 `403`, 기밀 `403 SECRET`, 꺼짐 `409 OFF` | |
+
+| 변경 | 사유 | 타임라인 |
+|------|------|------|
+| 첫 매칭 | 없음 | `WA_TXN_MATCHED` (`가맹점 거래를 비목 X에 연결`, 사내는 `…사업에 연결`), 중요도 0 |
+| 비목 변경 | 없음 | `WA_TXN_MATCHED` (`가맹점 거래 비목 변경: A → B`), 중요도 0. 집행 항목 비목도 바뀐다 |
+| 적요·세목 | 없음 | `WA_MEMO_SAVED` (`가맹점 거래 적요 저장`, 전·후 상태에 본문), 중요도 0 |
+
+- **결재완료 거래**는 매칭과 함께 집행 항목이 생긴다 (아래 "집행 항목 연동").
+- 적요·세목은 플랫폼에만 저장한다. WA에 쓰는 API가 없다 (C-19).
+
+### DELETE …/wa/transactions/{txnId}/match
+`{ "reason"? }` → **`204`**. 매칭 해제. 권한은 매칭된 거래 고치기와 같다. **집행 항목이 있으면 사유 필수**(`400`), 집행 항목(댓글·첨부·증빙 연결 포함)을 지우고 `PAYMENT_DELETED`. 타임라인 `WA_TXN_UNMATCHED` (중요도: 집행 항목이 있었으면 1, 없으면 0). 적요·세목은 남는다. 다른 사업으로 옮기려면 풀고 그 사업에서 다시 매칭한다.
+
+### 집행 항목 연동 (WA-b)
+
+| 경우 | 처리 | 타임라인 (출처 AUTO) |
+|------|------|------|
+| 매칭 + 결재완료, 집행 항목 없음 | 집행 항목 생성: `source=WA`, 구분 `OTHER`, 주체 `OWN`, 이름 `가맹점 (카드 1234)`, 계획일 = 실집행일 = 사용일, 계획금액 = 집행금액, 비목 = 매칭 비목, 결재 문서 번호 = 원 결재 문서 번호 | `PAYMENT_EXECUTED` (사유 `법인카드 결재완료 (WA)`) |
+| 결재완료 거래의 사용일·금액이 WA에서 바뀜 | 집행 항목 날짜·금액을 고친다 | `PAYMENT_CHANGED` (사유 `WA 값 변경`) |
+| 집행 항목이 있는데 결재완료가 아니게 됨(취소·반려·결재 전) | **지우지 않고** 입력 확인(`checkFlag`)을 켜서 합계에서 뺀다. 활성 PM에게 알림 `WA_TXN_CHANGED` (금액 없음) | `PAYMENT_CHANGED` (사유 `WA 상태 변경`) |
+
+- 수집할 때 WA 값이 바뀐 매칭 거래마다 맞춘다. 기밀·보관 사업은 건드리지 않는다.
+- **WA 집행 항목 잠금 (C-22)**: `PUT …/payments/{id}`에서 계획일·계획금액·실집행일·집행금액·비목을 바꾸면 `400`. 이름·구분·주체·결재 문서·메모·입력 확인은 기존 규칙대로. `DELETE …/payments/{id}`는 `400`(법인카드 탭에서 연결 해제).
+- 세금계산서 등 기본 증빙은 넣지 않는다. 증적 결재 문서 증빙은 WA-c (C-7).
+- 타임라인 `refType` `WA_TXN`은 금액 마스킹 대상이다.
+
+### 잔액 (예정·예상 잔액)
+- `GET …/grant`: `lines[].pendingMillion`(집행 예정액 = 그 비목에 매칭된 결재 전 거래 중 집행 항목이 없는 것의 합), `lines[].expectedRemainingMillion`(예산 − 집행 − 예정, 음수 허용), 합계 `pendingMillion`·`expectedRemainingMillion`.
+- `GET …/budget`: `balance { remainingMillion, pendingMillion, pendingCount, expectedRemainingMillion }` — **필터와 무관한 사업 전체** 기준. 잔액 = 계획 총액 − 집행 총액(입력 불완전 항목 제외), 예상 잔액 = 잔액 − 예정액 (사내 사업 C-10).
+- 금액은 `BudgetAmountMasker`를 거친다. 권한이 없으면 금액 `null`, `pendingCount`만.
 
 ### POST …/wa/sync
 지금 가져오기. **활성 PM**(사업 카드 전체) 또는 **카드 소지자**(자기 카드). 그 외 `403`. WA 호출 실패는 **`502`** + `reason: "WA_ERROR"`.
-→ `{ cards, fetched, created, updated, skippedHolder, unknownStatus }`
+→ `{ cards, fetched, created, updated, skippedHolder, unknownStatus, skippedCurrency }`
 
-- 최근 `wa.sync.lookback-days`(기본 60)일을 받는다. 거래 키(WA 거래 ID, 없으면 해시 — C-4)로 한 번만 저장하고 바뀐 것만 고친다.
-- `skippedHolder`: 뒤 4자리는 같지만 등록된 소지자의 거래가 아니어서 저장하지 않은 수. `unknownStatus`: `wa.status-mapping`에 없는 WA 상태 코드라 건너뛴 수 (서버 로그 WARN).
+- 최근 `wa.sync.lookback-days`(기본 60)일을 받는다. 거래 키(뒤 4자리 + 사용일 + 카드 승인번호, 승인번호가 없으면 해시 — C-15·C-4)로 한 번만 저장하고 바뀐 것만 고친다. 매칭 값은 수집이 건드리지 않는다.
+- `skippedHolder`: 뒤 4자리는 같지만 등록된 소지자의 거래가 아니어서 저장하지 않은 수. `unknownStatus`: `wa.status-mapping`에 없는 WA 상태 코드라 건너뛴 수 (서버 로그 WARN). `skippedCurrency`: 원화(KRW)가 아니라 건너뛴 수 (C-17).
+- 금액은 원 단위로 반올림해 저장한다 (SAP는 `4000.00`처럼 준다).
 - 매일 배치: `wa.sync.enabled=true`면 `wa.sync.cron`(기본 05:00)에 모든 활성 카드(기밀·보관 사업 제외)를 받는다.
 
 ---

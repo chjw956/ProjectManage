@@ -7,15 +7,20 @@ import com.example.projtrack.wa.web.WaDtos.WaCardResponse;
 import com.example.projtrack.wa.web.WaDtos.WaCardUpdateRequest;
 import com.example.projtrack.wa.web.WaDtos.WaStatusResponse;
 import com.example.projtrack.wa.web.WaDtos.WaSyncResult;
+import com.example.projtrack.wa.web.WaDtos.WaMatchRequest;
 import com.example.projtrack.wa.web.WaDtos.WaTxnListResponse;
+import com.example.projtrack.wa.web.WaDtos.WaTxnResponse;
+import com.example.projtrack.wa.web.WaDtos.WaUnmatchRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** WA 법인카드 연동 — 수집 (docs/plans/slice-wa.md WA-a) */
+/** WA 법인카드 연동 — 수집(WA-a)·매칭(WA-b) (docs/plans/slice-wa.md) */
 @Tag(name = "WA")
 @RestController
 @RequestMapping("/api/v1/projects/{projectId}/wa")
@@ -59,12 +64,28 @@ public class WaController {
         return cards.update(projectId, cardId, req);
     }
 
-    @Operation(operationId = "listWaTransactions", summary = "법인카드 거래 (활성 PM: 사업 카드 전체, 카드 소지자: 자기 카드)")
+    @Operation(operationId = "listWaTransactions",
+        summary = "법인카드 거래 (이 사업에 매칭된 거래 + 미매칭: 활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드)")
     @GetMapping("/transactions")
     public WaTxnListResponse transactions(@PathVariable Long projectId,
                                         @RequestParam(required = false) String status,
-                                        @RequestParam(required = false) Long cardId) {
-        return txns.list(projectId, status, cardId);
+                                        @RequestParam(required = false) Long cardId,
+                                        @RequestParam(required = false) String match) {
+        return txns.list(projectId, status, cardId, match);
+    }
+
+    @Operation(operationId = "matchWaTransaction", summary = "거래를 이 사업(정부사업은 비목)에 연결하고 적요·세목 저장")
+    @PutMapping("/transactions/{txnId}")
+    public WaTxnResponse match(@PathVariable Long projectId, @PathVariable Long txnId, @RequestBody WaMatchRequest req) {
+        return txns.match(projectId, txnId, req);
+    }
+
+    @Operation(operationId = "unmatchWaTransaction", summary = "거래 연결 해제 (집행 항목이 있으면 사유 필수, 집행 항목 삭제)")
+    @DeleteMapping("/transactions/{txnId}/match")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmatch(@PathVariable Long projectId, @PathVariable Long txnId,
+                        @RequestBody(required = false) WaUnmatchRequest req) {
+        txns.unmatch(projectId, txnId, req == null ? null : req.reason());
     }
 
     @Operation(operationId = "syncWa", summary = "지금 가져오기 (활성 PM·카드 소지자)")

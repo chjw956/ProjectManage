@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 import static com.example.projtrack.support.AuthFixture.*;
@@ -77,8 +78,8 @@ class WaApiTest {
     }
 
     private WaCardTxn txn(String key, String last4, AppUser who, String merchant, long amount, String status) {
-        return new WaCardTxn(key, last4, who == null ? null : who.getEmpNo(), who == null ? null : who.getDisplayName(),
-            OffsetDateTime.now().minusDays(2).withNano(123_456_789), merchant, BigDecimal.valueOf(amount), status, "VW-DOC-" + key);
+        return WaCardTxn.of(key, last4, who == null ? null : who.getEmpNo(), who == null ? null : who.getDisplayName(),
+            LocalDate.now().minusDays(2), merchant, BigDecimal.valueOf(amount), status, "VW-DOC-" + key);
     }
 
     private ResultActions register(AppUser as, Project project, String body) throws Exception {

@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -49,7 +48,7 @@ public class FakeWaClient implements WaClient {
         if (progress) approveOldestPending(last4);
         List<WaCardTxn> out = new ArrayList<>();
         for (WaCardTxn t : txns) {
-            LocalDate d = t.usedAt().atZoneSameInstant(SEOUL).toLocalDate();
+            LocalDate d = t.usedOn();
             if (sameCard(t, last4) && !d.isBefore(from) && !d.isAfter(to)) out.add(t);
         }
         log.info("가짜 WA 조회: 카드 {}, {}건", last4, out.size());
@@ -75,7 +74,7 @@ public class FakeWaClient implements WaClient {
     }
 
     public synchronized void setStatus(String waKey, String statusCode) {
-        txns.replaceAll(t -> waKey.equals(t.waKey()) ? withStatus(t, statusCode) : t);
+        txns.replaceAll(t -> waKey.equals(t.waKey()) ? t.withStatus(statusCode) : t);
     }
 
     /** 테스트용: 다음 조회 한 번을 실패시킨다 */
@@ -87,18 +86,19 @@ public class FakeWaClient implements WaClient {
         txns.stream()
             .filter(t -> sameCard(t, last4) && !"결재완료".equals(t.statusCode())
                 && !"반려".equals(t.statusCode()) && !"취소".equals(t.statusCode()))
-            .min(Comparator.comparing(WaCardTxn::usedAt))
+            .min(Comparator.comparing(WaCardTxn::usedOn).thenComparing(WaCardTxn::waKey))
             .ifPresent(t -> setStatus(t.waKey(), "결재완료"));
     }
 
-    private static WaCardTxn withStatus(WaCardTxn t, String code) {
-        return new WaCardTxn(t.waKey(), t.last4(), t.holderEmpNo(), t.holderName(), t.usedAt(), t.merchant(), t.amount(),
-            code, t.docNo());
+    /** 테스트용: 같은 키 거래의 금액을 바꾼다 (WA에서 금액이 고쳐진 경우) */
+    public synchronized void setAmount(String waKey, long amount) {
+        txns.replaceAll(t -> waKey.equals(t.waKey()) ? new WaCardTxn(t.waKey(), t.approvalNo(), t.last4(), t.holderEmpNo(),
+            t.holderName(), t.usedOn(), t.merchant(), BigDecimal.valueOf(amount), t.vatAmount(), t.currency(), t.statusCode(),
+            t.docNo(), t.accountCode(), t.accountName(), t.sapSummary()) : t);
     }
 
     private void seed() {
-        OffsetDateTime now = OffsetDateTime.now(clock).atZoneSameInstant(SEOUL).toOffsetDateTime().withHour(12).withMinute(0)
-            .withSecond(0).withNano(0);
+        LocalDate now = LocalDate.now(clock.withZone(SEOUL));
         txns.add(txn("FAKE-T-0001", "0001", "E0002", "이서연", now.minusDays(20), "가상 전자부품상가", 1_250_000, "결재완료", "FAKE-WA-A-0101"));
         txns.add(txn("FAKE-T-0002", "0001", "E0002", "이서연", now.minusDays(9), "가상 연구소모품몰", 348_000, "진행중", "FAKE-WA-A-0102"));
         txns.add(txn("FAKE-T-0003", "0001", "E0002", "이서연", now.minusDays(3), "가상 회의실 대여", 220_000, "작성", null));
@@ -109,9 +109,10 @@ public class FakeWaClient implements WaClient {
         txns.add(txn("FAKE-T-0007", "0002", "E0001", "김민준", now.minusDays(2), "가상 세미나 등록", 150_000, "진행중", "FAKE-WA-A-0202"));
     }
 
-    private static WaCardTxn txn(String key, String last4, String emp, String name, OffsetDateTime at, String merchant,
+    private static WaCardTxn txn(String key, String last4, String emp, String name, LocalDate on, String merchant,
                                  long amount, String status, String docNo) {
-        return new WaCardTxn(key, last4, emp, name, at, merchant, BigDecimal.valueOf(amount), status, docNo);
+        return new WaCardTxn(key, "FAKE-AP-" + key.substring(key.length() - 4), last4, emp, name, on, merchant,
+            BigDecimal.valueOf(amount), null, "KRW", status, docNo, "0000000000", "가상 소모품비", null);
     }
 
     /** 실제 WA처럼 전체 번호로 올 수도 있어 숫자만 남긴 뒤 4자리로 비교한다 */

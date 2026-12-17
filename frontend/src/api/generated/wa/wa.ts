@@ -28,9 +28,12 @@ import type {
   WaCardRequest,
   WaCardResponse,
   WaCardUpdateRequest,
+  WaMatchRequest,
   WaStatusResponse,
   WaSyncResult,
-  WaTxnListResponse
+  WaTxnListResponse,
+  WaTxnResponse,
+  WaUnmatchRequest
 } from '../openAPIDefinition.schemas';
 
 import { axiosInstance } from '../../axios-instance';
@@ -56,6 +59,73 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
+ * @summary 거래를 이 사업(정부사업은 비목)에 연결하고 적요·세목 저장
+ */
+export const matchWaTransaction = (
+    projectId: number,
+    txnId: number,
+    waMatchRequest: WaMatchRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<WaTxnResponse>(
+      {url: `/api/v1/projects/${projectId}/wa/transactions/${txnId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: waMatchRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getMatchWaTransactionMutationKey = () => ['matchWaTransaction'] as const;
+
+export const getMatchWaTransactionMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof matchWaTransaction>>, TError,MatchWaTransactionMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof matchWaTransaction>>, TError,MatchWaTransactionMutationVariables, TContext> => {
+
+const mutationKey = getMatchWaTransactionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof matchWaTransaction>>, MatchWaTransactionMutationVariables> = (props) => {
+          const {projectId,txnId,data} = props ?? {};
+
+          return  matchWaTransaction(projectId,txnId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MatchWaTransactionMutationResult = NonNullable<Awaited<ReturnType<typeof matchWaTransaction>>>
+    export type MatchWaTransactionMutationBody = WaMatchRequest
+    export type MatchWaTransactionMutationError = unknown
+    export type MatchWaTransactionMutationVariables = {projectId: number;txnId: number;data: WaMatchRequest}
+
+    /** @summary 거래를 이 사업(정부사업은 비목)에 연결하고 적요·세목 저장 */
+export const useMatchWaTransaction = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof matchWaTransaction>>, TError,MatchWaTransactionMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof matchWaTransaction>>,
+        TError,
+        MatchWaTransactionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMatchWaTransactionMutationOptions(options), queryClient);
+    }
+    /**
  * @summary 지금 가져오기 (활성 PM·카드 소지자)
  */
 export const syncWa = (
@@ -344,7 +414,7 @@ export const useUpdateWaCard = <TError = unknown,
       return useMutation(getUpdateWaCardMutationOptions(options), queryClient);
     }
     /**
- * @summary 법인카드 거래 (활성 PM: 사업 카드 전체, 카드 소지자: 자기 카드)
+ * @summary 법인카드 거래 (이 사업에 매칭된 거래 + 미매칭: 활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드)
  */
 export const listWaTransactions = (
     projectId: number,
@@ -394,7 +464,7 @@ export type ListWaTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeo
 export type ListWaTransactionsQueryError = unknown
 
 
-/** @summary 법인카드 거래 (활성 PM: 사업 카드 전체, 카드 소지자: 자기 카드) */
+/** @summary 법인카드 거래 (이 사업에 매칭된 거래 + 미매칭: 활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드) */
 export function useListWaTransactions<TData = Awaited<ReturnType<typeof listWaTransactions>>, TError = unknown>(
  projectId: number,
     params: undefined |  ListWaTransactionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaTransactions>>, TError, TData>> & Pick<
@@ -406,7 +476,7 @@ export function useListWaTransactions<TData = Awaited<ReturnType<typeof listWaTr
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 법인카드 거래 (활성 PM: 사업 카드 전체, 카드 소지자: 자기 카드) */
+/** @summary 법인카드 거래 (이 사업에 매칭된 거래 + 미매칭: 활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드) */
 export function useListWaTransactions<TData = Awaited<ReturnType<typeof listWaTransactions>>, TError = unknown>(
  projectId: number,
     params?: ListWaTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaTransactions>>, TError, TData>> & Pick<
@@ -418,13 +488,13 @@ export function useListWaTransactions<TData = Awaited<ReturnType<typeof listWaTr
       >, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 법인카드 거래 (활성 PM: 사업 카드 전체, 카드 소지자: 자기 카드) */
+/** @summary 법인카드 거래 (이 사업에 매칭된 거래 + 미매칭: 활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드) */
 export function useListWaTransactions<TData = Awaited<ReturnType<typeof listWaTransactions>>, TError = unknown>(
  projectId: number,
     params?: ListWaTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaTransactions>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 법인카드 거래 (활성 PM: 사업 카드 전체, 카드 소지자: 자기 카드) */
+/** @summary 법인카드 거래 (이 사업에 매칭된 거래 + 미매칭: 활성 PM은 사업 카드 전체, 카드 소지자는 자기 카드) */
 export function useListWaTransactions<TData = Awaited<ReturnType<typeof listWaTransactions>>, TError = unknown>(
  projectId: number,
     params?: ListWaTransactionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWaTransactions>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
@@ -535,3 +605,70 @@ export function useWaStatus<TData = Awaited<ReturnType<typeof waStatus>>, TError
 
 
 
+/**
+ * @summary 거래 연결 해제 (집행 항목이 있으면 사유 필수, 집행 항목 삭제)
+ */
+export const unmatchWaTransaction = (
+    projectId: number,
+    txnId: number,
+    waUnmatchRequest?: WaUnmatchRequest,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<void>(
+      {url: `/api/v1/projects/${projectId}/wa/transactions/${txnId}/match`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: waUnmatchRequest, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUnmatchWaTransactionMutationKey = () => ['unmatchWaTransaction'] as const;
+
+export const getUnmatchWaTransactionMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unmatchWaTransaction>>, TError,UnmatchWaTransactionMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof unmatchWaTransaction>>, TError,UnmatchWaTransactionMutationVariables, TContext> => {
+
+const mutationKey = getUnmatchWaTransactionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unmatchWaTransaction>>, UnmatchWaTransactionMutationVariables> = (props) => {
+          const {projectId,txnId,data} = props ?? {};
+
+          return  unmatchWaTransaction(projectId,txnId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnmatchWaTransactionMutationResult = NonNullable<Awaited<ReturnType<typeof unmatchWaTransaction>>>
+    export type UnmatchWaTransactionMutationBody = WaUnmatchRequest | undefined
+    export type UnmatchWaTransactionMutationError = unknown
+    export type UnmatchWaTransactionMutationVariables = {projectId: number;txnId: number;data?: WaUnmatchRequest}
+
+    /** @summary 거래 연결 해제 (집행 항목이 있으면 사유 필수, 집행 항목 삭제) */
+export const useUnmatchWaTransaction = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unmatchWaTransaction>>, TError,UnmatchWaTransactionMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unmatchWaTransaction>>,
+        TError,
+        UnmatchWaTransactionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnmatchWaTransactionMutationOptions(options), queryClient);
+    }

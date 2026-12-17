@@ -34,6 +34,7 @@ public final class NotificationRouting {
         m.put("MEMBER_DEPT_CHANGED", new Rule("참여자 부서 이동", true, false, false));
         m.put("WEEKLY_REMINDER", new Rule("주간 업데이트 미작성", false, true, false));
         m.put("COMMENT_ADDED", new Rule("관찰 중 새 댓글", false, false, false));
+        m.put("WA_TXN_CHANGED", new Rule("법인카드 결재 취소·반려", true, false, false));
         RULES = java.util.Collections.unmodifiableMap(m);
     }
 

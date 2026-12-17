@@ -50,6 +50,7 @@ public class GovGrantService {
     private final ProjectAccessChecker accessChecker;
     private final HistoryRecorder recorder;
     private final EvidenceService evidenceService;
+    private final com.example.projtrack.wa.txn.WaTxnStore waTxns;
 
     // =========================================================================
     // 조회
@@ -66,9 +67,14 @@ public class GovGrantService {
             .stream().filter(p -> p.getActualDate() != null)
             .map(p -> new GovGrantCalculator.Paid(p.getBudgetLineId(), p.getActualAmount(), incomplete(p)))
             .toList();
+        // 법인카드 집행 예정액 (매칭된 결재 전 거래, slice-wa.md §E)
+        var pending = com.example.projtrack.wa.txn.WaTxnStatusCalculator.pending(waTxns.pendingRows(projectId).stream()
+            .map(x -> new com.example.projtrack.wa.txn.WaTxnStatusCalculator.Pending(x.budgetLineId(), x.waStatus(),
+                x.hasPayment(), x.amount()))
+            .toList());
         var r = GovGrantCalculator.compute(
             lines.stream().map(l -> new GovGrantCalculator.Line(l.getLineId(), l.getBudget())).toList(),
-            paid, g == null ? null : g.getGovAmount(), g == null ? null : g.getCompanyAmount());
+            paid, pending.byLine(), g == null ? null : g.getGovAmount(), g == null ? null : g.getCompanyAmount());
 
         var evidence = evidenceService.missingSummary(projectId);
         Map<Long, Integer> missingByLine = evidence == null ? Map.of() : evidence.missingByLine();
@@ -78,12 +84,14 @@ public class GovGrantService {
             return new GovDtos.Line(l.getLineId(), l.getName(),
                 BudgetAmountMasker.won(l.getBudget(), amount), BudgetAmountMasker.million(l.getBudget(), amount),
                 BudgetAmountMasker.million(row.executed(), amount), BudgetAmountMasker.million(row.remaining(), amount),
-                row.rate(), row.paidCount(), missingByLine.getOrDefault(l.getLineId(), 0));
+                row.rate(), row.paidCount(), missingByLine.getOrDefault(l.getLineId(), 0),
+                BudgetAmountMasker.million(row.pending(), amount), BudgetAmountMasker.million(row.expectedRemaining(), amount));
         }).toList();
 
         return new GovDtos.Overview(toResponse(g, amount), lineDtos,
             BudgetAmountMasker.million(r.budgetTotal(), amount), BudgetAmountMasker.million(r.executedTotal(), amount),
             BudgetAmountMasker.million(r.remainingTotal(), amount), r.rate(),
+            BudgetAmountMasker.million(r.pendingTotal(), amount), BudgetAmountMasker.million(r.expectedRemainingTotal(), amount),
             r.unlinkedCount(), r.excludedCount(), amount ? r.mismatch() : null,
             accessChecker.canManage(projectId), accessChecker.isActivePm(projectId), amount);
     }
@@ -215,7 +223,7 @@ public class GovGrantService {
     /** 쓰기 응답: 쓰는 사람(PM·PMO)은 금액 권한이 있다 */
     private static GovDtos.Line lineResponse(BudgetLine l) {
         return new GovDtos.Line(l.getLineId(), l.getName(), l.getBudget(), BudgetAmountMasker.million(l.getBudget(), true),
-            null, null, null, 0, 0);
+            null, null, null, 0, 0, null, null);
     }
 
     private static GovDtos.Grant toResponse(GovGrant g, boolean amount) {

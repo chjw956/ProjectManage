@@ -34,7 +34,7 @@ public class TimelineService {
     /** 예산 이벤트(집행 항목·협약·비목) 전·후 상태에서 금액 권한이 없으면 지우는 키 */
     static final Set<String> AMOUNT_KEYS = Set.of("plannedAmount", "actualAmount", "govAmount", "companyAmount", "budget");
     /** 금액이 든 전·후 상태를 남기는 참조 유형 */
-    static final Set<String> AMOUNT_REF_TYPES = Set.of("PAYMENT", "GRANT", "BUDGET_LINE");
+    static final Set<String> AMOUNT_REF_TYPES = Set.of("PAYMENT", "GRANT", "BUDGET_LINE", "WA_TXN");
 
     public TimelineDtos.Page list(Long projectId, LocalDate from, LocalDate to, Collection<String> types,
                                   String q, boolean majorOnly, int page, Integer size) {

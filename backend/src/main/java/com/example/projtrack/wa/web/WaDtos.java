@@ -1,6 +1,7 @@
 package com.example.projtrack.wa.web;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -44,29 +45,62 @@ public final class WaDtos {
      * @param updated       상태·내용이 바뀐 거래
      * @param skippedHolder 뒤 4자리는 같지만 등록 소지자가 아닌 거래 (저장 안 함)
      * @param unknownStatus 매핑에 없는 WA 상태 코드라 건너뛴 거래
+     * @param skippedCurrency 원화(KRW)가 아니라 건너뛴 거래 (결정 C-17)
      */
-    public record WaSyncResult(int cards, int fetched, int created, int updated, int skippedHolder, int unknownStatus) {
+    public record WaSyncResult(int cards, int fetched, int created, int updated, int skippedHolder, int unknownStatus,
+                               int skippedCurrency) {
         public WaSyncResult plus(WaSyncResult o) {
             return new WaSyncResult(cards + o.cards, fetched + o.fetched, created + o.created, updated + o.updated,
-                skippedHolder + o.skippedHolder, unknownStatus + o.unknownStatus);
+                skippedHolder + o.skippedHolder, unknownStatus + o.unknownStatus, skippedCurrency + o.skippedCurrency);
         }
 
         public static WaSyncResult empty() {
-            return new WaSyncResult(0, 0, 0, 0, 0, 0);
+            return new WaSyncResult(0, 0, 0, 0, 0, 0, 0);
         }
     }
 
     /**
-     * @param amount       금액 (원). 금액 권한이 없고 자기 카드도 아니면 null (결정 C-13)
-     * @param waStatus     PENDING 결재 전 / APPROVED 결재완료 / REJECTED 반려 / CANCELED 취소
+     * @param usedOn         사용일 (WA는 날짜만 준다, 결정 C-16)
+     * @param amount         금액 (원). 금액 권한이 없고 자기 카드도 아니면 null (결정 C-13)
+     * @param vatAmount      부가세 (원, 금액과 같은 규칙)
+     * @param waStatus       PENDING 결재 전 / APPROVED 결재완료 / REJECTED 반려 / CANCELED 취소
+     * @param accountName    SAP 계정과목 (세목 입력 참고)
+     * @param sapSummary     SAP 적요 (읽기 전용, 결정 C-19)
+     * @param matched        이 사업에 매칭됨
+     * @param budgetLineId   매칭 비목 (정부사업)
+     * @param summary        적요 (플랫폼, 200자)
+     * @param subItem        세목 (자유 입력 50자, 결정 C-20)
+     * @param paymentId      결재완료 뒤 생긴 집행 항목
+     * @param stage          계산: UNMATCHED 미매칭 / PLANNED 집행 예정 / CONFIRMED 집행 확정 / EXCLUDED 제외(반려·취소)
+     * @param canEdit        이 사용자가 매칭·적요를 고칠 수 있는지
      */
-    public record WaTxnResponse(Long txnId, OffsetDateTime usedAt, String last4, Long cardId, String cardLabel,
-                              String merchant, BigDecimal amount, boolean amountMasked, String waStatus, String waDocNo,
-                              OffsetDateTime syncedAt) {}
+    public record WaTxnResponse(Long txnId, LocalDate usedOn, String last4, Long cardId, String cardLabel,
+                              String merchant, BigDecimal amount, BigDecimal vatAmount, boolean amountMasked, String waStatus,
+                              String waDocNo, String accountName, String sapSummary, OffsetDateTime syncedAt,
+                              boolean matched, Long budgetLineId, String budgetLineName, String summary, String subItem,
+                              Long paymentId, String stage, boolean canEdit) {}
 
     /**
-     * @param items       거래 (최신순, 최대 500건)
-     * @param limitedView true면 미매칭 거래를 볼 수 없는 사용자 (활성 PM·카드 소지자만 본다, §H-1)
+     * @param items              거래 (최신순, 최대 500건). 미매칭 + 이 사업에 매칭된 것. 다른 사업에 매칭된 거래는 빠진다 (결정 C-23)
+     * @param limitedView        true면 미매칭 거래 일부만 보이는 사용자 (미매칭은 활성 PM·카드 소지자만 본다, §H-1)
+     * @param needsBudgetLine    정부사업: 매칭할 때 비목 필수 (결정 C-10)
+     * @param budgetLines        고를 수 있는 비목 (정부사업, 협약이 없으면 빈 목록)
+     * @param subItemSuggestions 이 사업에서 쓴 세목 (많이 쓴 순, 결정 C-20)
      */
-    public record WaTxnListResponse(List<WaTxnResponse> items, boolean limitedView) {}
+    public record WaTxnListResponse(List<WaTxnResponse> items, boolean limitedView, boolean needsBudgetLine,
+                                  List<WaLineOption> budgetLines, List<String> subItemSuggestions) {}
+
+    public record WaLineOption(Long lineId, String name) {}
+
+    /**
+     * 매칭·적요·세목 저장. 이 사업으로 매칭하고 보낸 값으로 모두 바꾼다 (비운 값은 비움).
+     *
+     * @param budgetLineId 비목 (정부사업 필수, 사내 사업은 비워야 한다)
+     * @param summary      적요 (200자)
+     * @param subItem      세목 (50자)
+     */
+    public record WaMatchRequest(Long budgetLineId, String summary, String subItem) {}
+
+    /** @param reason 매칭 해제 사유 (집행 항목이 있으면 필수) */
+    public record WaUnmatchRequest(String reason) {}
 }
