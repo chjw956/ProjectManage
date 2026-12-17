@@ -19,8 +19,12 @@ public final class GovGrantCalculator {
     /** 실집행이 있는 집행 항목: 연결 비목(없으면 null), 집행금액(원), 입력 불완전 여부 */
     public record Paid(Long budgetLineId, BigDecimal actualAmount, boolean incomplete) {}
 
+    /**
+     * @param pending           집행 예정액: 매칭된 결재 전 법인카드 거래 (slice-wa.md §E, WA-b)
+     * @param expectedRemaining 예상 잔액 = 예산 − 집행 − 예정 (음수 허용)
+     */
     public record LineRow(Long lineId, BigDecimal budget, BigDecimal executed, BigDecimal remaining,
-                          BigDecimal rate, int paidCount) {}
+                          BigDecimal rate, int paidCount, BigDecimal pending, BigDecimal expectedRemaining) {}
 
     /**
      * @param unlinkedCount 비목에 연결되지 않은 집행 건수 (불완전 항목 포함)
@@ -29,9 +33,17 @@ public final class GovGrantCalculator {
      */
     public record Result(List<LineRow> rows, BigDecimal budgetTotal, BigDecimal executedTotal,
                          BigDecimal remainingTotal, BigDecimal rate, int unlinkedCount, int excludedCount,
-                         boolean mismatch) {}
+                         boolean mismatch, BigDecimal pendingTotal, BigDecimal expectedRemainingTotal) {}
 
     public static Result compute(List<Line> lines, List<Paid> paid, BigDecimal govAmount, BigDecimal companyAmount) {
+        return compute(lines, paid, Map.of(), govAmount, companyAmount);
+    }
+
+    /**
+     * @param pendingByLine 비목별 집행 예정액 ({@code WaTxnStatusCalculator.pending}). 없는 비목의 값은 무시한다
+     */
+    public static Result compute(List<Line> lines, List<Paid> paid, Map<Long, BigDecimal> pendingByLine,
+                                 BigDecimal govAmount, BigDecimal companyAmount) {
         Set<Long> ids = new HashSet<>();
         lines.forEach(l -> ids.add(l.lineId()));
         Map<Long, BigDecimal> executed = new HashMap<>();
@@ -52,19 +64,23 @@ public final class GovGrantCalculator {
         List<LineRow> rows = new ArrayList<>();
         BigDecimal budgetTotal = BigDecimal.ZERO;
         BigDecimal executedTotal = BigDecimal.ZERO;
+        BigDecimal pendingTotal = BigDecimal.ZERO;
         for (Line l : lines) {
             BigDecimal budget = l.budget() == null ? BigDecimal.ZERO : l.budget();
             BigDecimal ex = executed.getOrDefault(l.lineId(), BigDecimal.ZERO);
+            BigDecimal pend = pendingByLine.getOrDefault(l.lineId(), BigDecimal.ZERO);
             rows.add(new LineRow(l.lineId(), budget, ex, budget.subtract(ex), PaymentCalculator.rate(budget, ex),
-                counts.getOrDefault(l.lineId(), 0)));
+                counts.getOrDefault(l.lineId(), 0), pend, budget.subtract(ex).subtract(pend)));
             budgetTotal = budgetTotal.add(budget);
             executedTotal = executedTotal.add(ex);
+            pendingTotal = pendingTotal.add(pend);
         }
 
         boolean mismatch = (govAmount != null || companyAmount != null)
             && budgetTotal.compareTo(nz(govAmount).add(nz(companyAmount))) != 0;
         return new Result(rows, budgetTotal, executedTotal, budgetTotal.subtract(executedTotal),
-            PaymentCalculator.rate(budgetTotal, executedTotal), unlinked, excluded, mismatch);
+            PaymentCalculator.rate(budgetTotal, executedTotal), unlinked, excluded, mismatch,
+            pendingTotal, budgetTotal.subtract(executedTotal).subtract(pendingTotal));
     }
 
     private static BigDecimal nz(BigDecimal v) {

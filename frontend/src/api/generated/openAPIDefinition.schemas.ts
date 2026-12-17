@@ -52,6 +52,40 @@ export interface WatchRequest {
   watching?: boolean;
 }
 
+export interface WaMatchRequest {
+  budgetLineId?: number;
+  summary?: string;
+  subItem?: string;
+}
+
+export interface WaTxnResponse {
+  txnId?: number;
+  usedOn?: string;
+  last4?: string;
+  cardId?: number;
+  cardLabel?: string;
+  merchant?: string;
+  amount?: number;
+  vatAmount?: number;
+  amountMasked?: boolean;
+  waStatus?: string;
+  waDocNo?: string;
+  accountName?: string;
+  sapSummary?: string;
+  syncedAt?: string;
+  matched?: boolean;
+  budgetLineId?: number;
+  budgetLineName?: string;
+  summary?: string;
+  subItem?: string;
+  paymentId?: number;
+  stage?: string;
+  canEdit?: boolean;
+  draftId?: number;
+  draftStatus?: string;
+  draftBlock?: string;
+}
+
 export interface UpdateTaskRequest {
   name?: string;
   dept?: string;
@@ -292,6 +326,8 @@ export interface BudgetLineResponse {
   executionRate?: number;
   paidCount?: number;
   evidenceMissing?: number;
+  pendingMillion?: number;
+  expectedRemainingMillion?: number;
 }
 
 export interface UpdateFolderRequest {
@@ -513,6 +549,68 @@ export interface WaSyncResult {
   updated?: number;
   skippedHolder?: number;
   unknownStatus?: number;
+  skippedCurrency?: number;
+}
+
+export interface WaDraftCreateRequest {
+  txnIds?: number[];
+  previewHash?: string;
+}
+
+export interface WaDraftTxnItem {
+  txnId?: number;
+  usedOn?: string;
+  merchant?: string;
+  last4?: string;
+}
+
+export interface WaDraftResponse {
+  draftId?: number;
+  status?: string;
+  txnCount?: number;
+  txns?: WaDraftTxnItem[];
+  drafterName?: string;
+  waDraftNo?: string;
+  sentVia?: string;
+  createdAt?: string;
+  draftedAt?: string;
+  decidedAt?: string;
+  decidedBy?: string;
+  decidedReason?: string;
+  canAct?: boolean;
+}
+
+export interface WaDraftSendInfo {
+  draft?: WaDraftResponse;
+  html?: string;
+  empNo?: string;
+  originId?: string;
+  url?: string;
+}
+
+export interface WaDraftSentRequest {
+  via?: string;
+  docNo?: string;
+}
+
+export interface WaDraftDecisionRequest {
+  decision?: string;
+  reason?: string;
+}
+
+export interface WaDraftCancelRequest {
+  reason?: string;
+}
+
+export interface WaDraftPreviewRequest {
+  txnIds?: number[];
+}
+
+export interface WaDraftPreviewResponse {
+  html?: string;
+  previewHash?: string;
+  txnCount?: number;
+  warnings?: string[];
 }
 
 export interface WaCardRequest {
@@ -1233,23 +1331,17 @@ export interface WeeklyOverview {
   history?: WeeklyUpdateResponse[];
 }
 
-export interface WaTxnResponse {
-  txnId?: number;
-  usedAt?: string;
-  last4?: string;
-  cardId?: number;
-  cardLabel?: string;
-  merchant?: string;
-  amount?: number;
-  amountMasked?: boolean;
-  waStatus?: string;
-  waDocNo?: string;
-  syncedAt?: string;
+export interface WaLineOption {
+  lineId?: number;
+  name?: string;
 }
 
 export interface WaTxnListResponse {
   items?: WaTxnResponse[];
   limitedView?: boolean;
+  needsBudgetLine?: boolean;
+  budgetLines?: WaLineOption[];
+  subItemSuggestions?: string[];
 }
 
 export interface WaStatusResponse {
@@ -1258,6 +1350,8 @@ export interface WaStatusResponse {
   canSync?: boolean;
   activeCards?: number;
   lastSyncedAt?: string;
+  canDraft?: boolean;
+  draftUrl?: string;
 }
 
 export interface TimelineDoc {
@@ -1308,6 +1402,8 @@ export interface GrantOverview {
   executedMillion?: number;
   remainingMillion?: number;
   executionRate?: number;
+  pendingMillion?: number;
+  expectedRemainingMillion?: number;
   unlinkedCount?: number;
   excludedCount?: number;
   mismatch?: boolean;
@@ -1409,6 +1505,13 @@ export interface FileResponse {
   modifiedAt?: string;
 }
 
+export interface BudgetBalance {
+  remainingMillion?: number;
+  pendingMillion?: number;
+  pendingCount?: number;
+  expectedRemainingMillion?: number;
+}
+
 export interface BudgetInputCheck {
   needsCheck?: number;
   plannedAmountMissing?: number;
@@ -1444,6 +1547,7 @@ export interface BudgetOverview {
   monthly?: BudgetMonthRow[];
   canEdit?: boolean;
   amountVisible?: boolean;
+  balance?: BudgetBalance;
 }
 
 export interface Card {
@@ -1772,6 +1876,10 @@ export interface AuthConfig {
   mode?: string;
 }
 
+export interface WaUnmatchRequest {
+  reason?: string;
+}
+
 export interface DeleteRequest {
   /** @minLength 1 */
   reason: string;
@@ -1850,6 +1958,7 @@ export type ListWatchersParams = {
 export type ListWaTransactionsParams = {
   status?: string;
   cardId?: number;
+  match?: string;
 };
 
 export type ListTimelineParams = {

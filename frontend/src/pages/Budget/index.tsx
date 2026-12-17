@@ -145,6 +145,16 @@ export function BudgetPage() {
             {card('집행률', formatPercent(data.summary?.executionRate))}
             {card('지연 건수', String(data.summary?.delayed ?? 0), (data.summary?.delayed ?? 0) > 0 ? 'text-red-600' : undefined)}
           </div>
+          {data.balance && (wa?.enabled || (data.balance.pendingCount ?? 0) > 0) && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="잔액">
+              {card('잔액 (사업 전체)', data.amountVisible ? formatMillion(data.balance.remainingMillion) : '비공개',
+                data.amountVisible ? ((data.balance.remainingMillion ?? 0) < 0 ? 'text-red-600' : undefined) : 'text-slate-400')}
+              {card(`법인카드 집행 예정 (${data.balance.pendingCount ?? 0}건)`,
+                data.amountVisible ? formatMillion(data.balance.pendingMillion) : '비공개', data.amountVisible ? undefined : 'text-slate-400')}
+              {card('예상 잔액', data.amountVisible ? formatMillion(data.balance.expectedRemainingMillion) : '비공개',
+                data.amountVisible ? ((data.balance.expectedRemainingMillion ?? 0) < 0 ? 'text-red-600' : undefined) : 'text-slate-400')}
+            </div>
+          )}
 
           {items.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-300 py-12 text-center text-sm text-slate-400">

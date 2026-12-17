@@ -29,6 +29,8 @@ import java.util.*;
  *   <li>기준 이벤트·집행 항목 쓰기: <b>활성 PM만</b> (결정 B-3)</li>
  *   <li>이력: 실집행 입력은 사유 없이 PAYMENT_EXECUTED, 계획 변경·실집행 수정·삭제·기준일 변경은 사유 필수</li>
  *   <li>타임라인 요약에는 금액을 넣지 않는다 (결정 B-7). 금액은 전·후 상태에만 남고 타임라인 API가 권한에 따라 지운다</li>
+ *   <li>법인카드(WA) 집행 항목: 금액·날짜·비목은 WA가 기준이라 잠그고, 삭제 대신 법인카드 탭에서 연결을 푼다 (slice-wa.md 결정 C-22)</li>
+ *   <li>잔액: 사업 전체 기준(필터 무관) 잔액 = 계획 − 집행, 예상 잔액 = 잔액 − 법인카드 예정액 (결정 C-10)</li>
  * </ul>
  */
 @Service
@@ -37,6 +39,7 @@ import java.util.*;
 public class BudgetService {
 
     static final String REF_PAYMENT = "PAYMENT";
+    private static final String WA = "WA";
 
     private static final Map<String, String> PAY_TYPE_LABEL = Map.of(
         "ADVANCE", "선금", "INTERIM", "중도금", "FINAL", "잔금", "OTHER", "기타");
@@ -49,6 +52,7 @@ public class BudgetService {
     private final com.example.projtrack.evidence.EvidenceService evidenceService;
     private final GovGrantRepository grantRepo;
     private final BudgetLineRepository lineRepo;
+    private final com.example.projtrack.wa.txn.WaTxnStore waTxns;
     private final Clock clock;
 
     /** 필터 (모두 선택). executor = "NONE"이면 미지정만 */
@@ -93,7 +97,20 @@ public class BudgetService {
 
         return new BudgetDtos.Overview(toResponse(base), all.size(),
             shown.stream().map(p -> toResponse(p, baseDate, today, amount)).toList(),
-            summary, inputCheck, monthly, canEdit, amount);
+            summary, inputCheck, monthly, canEdit, amount, balance(projectId, all, today, amount));
+    }
+
+    /** 사업 전체 잔액·예상 잔액 (필터 무관, 입력 불완전 항목 제외는 합계와 같은 규칙) */
+    private BudgetDtos.Balance balance(Long projectId, List<Payment> all, LocalDate today, boolean amount) {
+        var s = PaymentCalculator.summarize(all.stream().map(BudgetService::item).toList(), today);
+        var pending = com.example.projtrack.wa.txn.WaTxnStatusCalculator.pending(waTxns.pendingRows(projectId).stream()
+            .map(r -> new com.example.projtrack.wa.txn.WaTxnStatusCalculator.Pending(r.budgetLineId(), r.waStatus(),
+                r.hasPayment(), r.amount()))
+            .toList());
+        BigDecimal remaining = s.plannedTotal().subtract(s.executedTotal());
+        return new BudgetDtos.Balance(BudgetAmountMasker.million(remaining, amount),
+            BudgetAmountMasker.million(pending.total(), amount), pending.count(),
+            BudgetAmountMasker.million(remaining.subtract(pending.total()), amount));
     }
 
     public BudgetDtos.Payment get(Long projectId, Long paymentId) {
@@ -168,6 +185,12 @@ public class BudgetService {
         validate(req);
         checkBudgetLine(projectId, req.budgetLineId());
         Payment p = load(projectId, paymentId);
+        if (WA.equals(p.getSource())
+            && (!Objects.equals(p.getPlannedDate(), req.plannedDate()) || !sameAmount(p.getPlannedAmount(), req.plannedAmount())
+                || !Objects.equals(p.getActualDate(), req.actualDate()) || !sameAmount(p.getActualAmount(), req.actualAmount())
+                || !Objects.equals(p.getBudgetLineId(), req.budgetLineId()))) {
+            throw new IllegalArgumentException("법인카드(WA) 집행 항목의 날짜·금액은 WA가 기준이라 고칠 수 없습니다. 비목은 법인카드 탭에서 바꾸세요.");
+        }
 
         boolean planChanged = !Objects.equals(p.getPlannedDate(), req.plannedDate())
             || !sameAmount(p.getPlannedAmount(), req.plannedAmount());
@@ -203,6 +226,9 @@ public class BudgetService {
         accessChecker.checkActivePm(projectId);
         requireReason(reason, "삭제 사유가 필요합니다.");
         Payment p = load(projectId, paymentId);
+        if (WA.equals(p.getSource())) {
+            throw new IllegalArgumentException("법인카드(WA) 집행 항목은 지울 수 없습니다. 법인카드 탭에서 거래 연결을 해제하세요.");
+        }
         Map<String, Object> before = state(p);
         collabCleanup.forTargets(REF_PAYMENT, List.of(p.getPaymentId()));
         evidenceService.deleteFor(REF_PAYMENT, List.of(p.getPaymentId()));

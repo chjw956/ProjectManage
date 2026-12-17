@@ -51,7 +51,9 @@ public final class GovDtos {
     public record Line(
         Long lineId, String name, BigDecimal budget, BigDecimal budgetMillion, BigDecimal executedMillion,
         BigDecimal remainingMillion, BigDecimal executionRate, int paidCount,
-        int evidenceMissing   // 이 비목에 연결된 집행 항목의 증빙 누락 수 (4b, 계산)
+        int evidenceMissing,  // 이 비목에 연결된 집행 항목의 증빙 누락 수 (4b, 계산)
+        BigDecimal pendingMillion,            // 법인카드 집행 예정액 (매칭된 결재 전 거래, slice-wa.md §E)
+        BigDecimal expectedRemainingMillion   // 예상 잔액 = 예산 − 집행 − 예정 (음수 허용)
     ) {}
 
     /**
@@ -62,6 +64,7 @@ public final class GovDtos {
     public record Overview(
         Grant grant, List<Line> lines,
         BigDecimal budgetMillion, BigDecimal executedMillion, BigDecimal remainingMillion, BigDecimal executionRate,
+        BigDecimal pendingMillion, BigDecimal expectedRemainingMillion,
         int unlinkedCount, int excludedCount, Boolean mismatch,
         boolean canEditGrant, boolean canEditLines, boolean amountVisible
     ) {}

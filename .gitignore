@@ -42,3 +42,6 @@ node_modules/
 
 # 배포 묶음 (scripts/build-release.sh)
 release/
+
+# 사내 명세서 원본 (호스트·사번·카드번호 등 사내 정보, 요약은 docs/plans/slice-wa.md §B-1)
+docs/references/

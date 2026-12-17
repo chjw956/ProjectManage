@@ -22,6 +22,10 @@ public class WaConfig {
             default -> throw new IllegalStateException("wa.client는 none | fake 중 하나여야 합니다: " + c);
         }
         statusMap(props); // 형식 오류면 시작 거부
+        String url = props.draftUrl();
+        if (url != null && !url.matches("(?i)https?://\\S+")) {
+            throw new IllegalStateException("wa.draft.url은 http:// 또는 https:// 주소여야 합니다.");
+        }
     }
 
     /** {@code "코드=상태"} 목록 → 맵. 상태 값이 틀리면 시작 거부 */

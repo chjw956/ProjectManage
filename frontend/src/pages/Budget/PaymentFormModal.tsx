@@ -15,6 +15,7 @@ const toMillion = (s: string) => {
 /**
  * 집행 항목 등록·수정 (slice-budget.md §B). 금액은 원 단위로 받는다(결정 B-8).
  * 사유: 계획일·계획금액 변경, 이미 집행된 항목의 실집행 수정·취소면 필수 (서버도 검사한다).
+ * 법인카드(WA)에서 생긴 항목은 날짜·금액·비목이 WA 기준이라 잠근다 (slice-wa.md 결정 C-22).
  */
 export function PaymentFormModal({ projectId, payment, lines, onClose, onSaved }: {
   projectId: number; payment?: PaymentResponse
@@ -41,6 +42,7 @@ export function PaymentFormModal({ projectId, payment, lines, onClose, onSaved }
   const update = useUpdatePayment({ mutation: { onSuccess: (p) => done(p.paymentId) } })
   const mutation = payment ? update : create
 
+  const fromWa = payment?.source === 'WA'
   const wasPaid = !!payment?.actualDate
   const needsReason = !!payment && (
     plannedDate !== (payment.plannedDate ?? '') || num(plannedAmount) !== (payment.plannedAmount ?? undefined)
@@ -77,6 +79,11 @@ export function PaymentFormModal({ projectId, payment, lines, onClose, onSaved }
         <button type="button" onClick={submit} disabled={mutation.isPending} className={primaryButtonClass}>저장</button>
       </>}>
       <div className="space-y-4 px-6 py-5">
+        {fromWa && (
+          <p role="note" className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-2.5 text-sm text-blue-800">
+            법인카드(WA)에서 생긴 항목입니다. 날짜·금액은 WA 값을 따르고, 비목은 예산 화면 법인카드 탭에서 바꿉니다.
+          </p>
+        )}
         <div>
           {label('pay-name', '항목명', true)}
           <input id="pay-name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
@@ -98,22 +105,22 @@ export function PaymentFormModal({ projectId, payment, lines, onClose, onSaved }
           </div>
           <div>
             {label('pay-planned-date', '계획일', true)}
-            <input id="pay-planned-date" type="date" value={plannedDate} onChange={(e) => setPlannedDate(e.target.value)} className={inputClass} />
+            <input id="pay-planned-date" disabled={fromWa} type="date" value={plannedDate} onChange={(e) => setPlannedDate(e.target.value)} className={inputClass} />
             <FormError message={touched && !plannedDate ? '계획일을 입력하세요' : null} />
           </div>
           <div>
             {label('pay-planned-amount', '계획금액(원)')}
-            <input id="pay-planned-amount" type="number" min={0} value={plannedAmount} onChange={(e) => setPlannedAmount(e.target.value)}
+            <input id="pay-planned-amount" disabled={fromWa} type="number" min={0} value={plannedAmount} onChange={(e) => setPlannedAmount(e.target.value)}
               placeholder="비우면 계획금액 미정" className={inputClass} />
             <p className="mt-1 text-xs text-slate-400">{toMillion(plannedAmount)}</p>
           </div>
           <div>
             {label('pay-actual-date', '실집행일')}
-            <input id="pay-actual-date" type="date" value={actualDate} onChange={(e) => setActualDate(e.target.value)} className={inputClass} />
+            <input id="pay-actual-date" disabled={fromWa} type="date" value={actualDate} onChange={(e) => setActualDate(e.target.value)} className={inputClass} />
           </div>
           <div>
             {label('pay-actual-amount', '집행금액(원)')}
-            <input id="pay-actual-amount" type="number" min={0} value={actualAmount} onChange={(e) => setActualAmount(e.target.value)} className={inputClass} />
+            <input id="pay-actual-amount" disabled={fromWa} type="number" min={0} value={actualAmount} onChange={(e) => setActualAmount(e.target.value)} className={inputClass} />
             <p className="mt-1 text-xs text-slate-400">{toMillion(actualAmount)}</p>
           </div>
         </div>
@@ -131,7 +138,7 @@ export function PaymentFormModal({ projectId, payment, lines, onClose, onSaved }
         {lines && (
           <div>
             {label('pay-line', '비목')}
-            <select id="pay-line" value={lineId} onChange={(e) => setLineId(e.target.value)} className={inputClass}>
+            <select id="pay-line" disabled={fromWa} value={lineId} onChange={(e) => setLineId(e.target.value)} className={inputClass}>
               <option value="">미연결</option>
               {lines.map((l) => <option key={l.lineId} value={String(l.lineId)}>{l.name}</option>)}
             </select>
